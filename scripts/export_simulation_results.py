@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Export mana simulation results as JSON for commander decks.
 
-Imports each simulation module under a namespace (they share function names),
-runs the simulations, and writes structured JSON to
+Runs each deck's mana simulation, the ``ENGINE`` of its module (``DECKS``), and
+its goldfish, and writes structured JSON to
 data/commanders/{id}/simulation.json.
 """
 
 import argparse
 import enum
+import importlib
 import itertools
 import json
 import math
@@ -18,36 +19,19 @@ import statistics
 import sys
 import traceback
 from collections import Counter
-from collections.abc import Mapping, Set
+from collections.abc import Callable, Iterable, Mapping, Set
 from datetime import date
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from types import ModuleType
+from typing import NamedTuple, Protocol, runtime_checkable
 
 # Add scripts dir to path for imports
 SCRIPTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-import mana_simulation_titan_convergence as sim_titan
-import mana_simulation_eternal_agony as sim_rakdos
-import mana_simulation_gathering_shadow as sim_grixis
-import mana_simulation_eternal_harvest as sim_golgari
-import mana_simulation_witherbloom_the_balancer as sim_witherbloom
-import mana_simulation_the_white_forge as sim_mono_white
-import mana_simulation_verdant_tide as sim_mono_green
-import mana_simulation_creeping_corruption as sim_wubg_poison
-import mana_simulation_hoard_and_bleed as sim_hoard_and_bleed
-import mana_simulation_hidden_legion as sim_hidden_legion
-import mana_simulation_zada_hedron_grinder as sim_zada
-import mana_simulation_exponential_growth as sim_exponential_growth
-import mana_simulation_stampede_acres as sim_stampede_acres
-import mana_simulation_tidal_legion as sim_tidal_legion
-import mana_simulation_broodfire_hatchery as sim_broodfire_hatchery
-import mana_simulation_anvil_chorus as sim_anvil_chorus
-import mana_simulation_perpetual_bloom as sim_perpetual_bloom
-import mana_simulation_chain_ignition as sim_chain_ignition
-import mana_simulation_scorched_orbit as sim_scorched_orbit
 import gate_tags_lib
 import mana_engine_lib
+import validate_deck_json
 from mana_engine_lib import Creature, Fetch, Land, ManaCreature, NeverPlayed, OnlyFor
 
 
@@ -63,24 +47,84 @@ class MulliganDeclaration(Protocol):
     counted_sources: Set[str]               # the cards beside its lands that its own mulligan counts
 
 
-# Each deck's mana declaration, by its id.
-MANA_DECKS = {module.DECK.deck_id: module.DECK for module in (
-    sim_rakdos, sim_grixis, sim_golgari, sim_witherbloom, sim_mono_white, sim_mono_green, sim_wubg_poison,
-    sim_hoard_and_bleed, sim_hidden_legion, sim_zada, sim_exponential_growth, sim_stampede_acres, sim_tidal_legion,
-    sim_broodfire_hatchery, sim_anvil_chorus, sim_perpetual_bloom, sim_chain_ignition, sim_scorched_orbit, sim_titan)}
+class Deck(NamedTuple):
+    """A deck of the fleet, as the export reads it beside its deck.json."""
+    name: str                               # its name in data/index.json
+    colours: list[str]                      # its colours there, in that order; none for a colourless deck
+    simulation: mana_engine_lib.Simulation  # its mana simulation, with its declaration (``deck``)
+
+
+def are_distinct_colours(colours: object) -> bool:
+    """Whether ``colours`` is a list of different colour letters; an empty one
+    is."""
+    return (isinstance(colours, list) and all(colour in tuple("WUBRG") for colour in colours)
+            and len(set(colours)) == len(colours))
+
+
+def index_colours(deck_id: str, row: Mapping[str, object]) -> list[str]:
+    """The colours of a deck's data/index.json row, in its order; none for
+    ``["C"]``, as a colourless deck's row has it."""
+    colours = row.get("colors")
+    if colours == ["C"]:
+        return []
+    if not colours or not are_distinct_colours(colours):
+        raise ValueError(f"{deck_id}: its colors in data/index.json, {colours!r}, are neither ['C'] nor different "
+                         "colours out of W, U, B, R and G")
+    return colours
+
+
+def fleet(index: Mapping[str, Mapping[str, object]], modules: Iterable[ModuleType]) -> dict[str, Deck]:
+    """Each deck by its id, in the order of the ``index`` rows of
+    data/index.json, with the ``ENGINE`` of its mana simulation module. Stops,
+    naming the deck or the module, on a deck that only one of the two has, on a
+    module without an ``ENGINE`` or not named for its deck, on a row without a
+    name or with no readable colours, and on a colour that the deck's mana
+    simulation keeps no figures of. ``check_colours`` holds the row's colours
+    against the commander's."""
+    simulations = {}
+    for module in modules:
+        name, simulation = module.__name__, getattr(module, "ENGINE", None)
+        if not isinstance(simulation, mana_engine_lib.Simulation):
+            raise TypeError(f"{name} has no ENGINE that is a mana_engine_lib.Simulation")
+        deck_id = simulation.deck.deck_id
+        if name != mana_engine_lib.module_name(deck_id):
+            raise ValueError(f"{name} declares {deck_id}, whose module is {mana_engine_lib.module_name(deck_id)}")
+        simulations[deck_id] = simulation
+    if unsimulated := [deck_id for deck_id in index if deck_id not in simulations]:
+        raise ValueError(f"{', '.join(unsimulated)}: in data/index.json, with no mana simulation module in scripts/")
+    if unlisted := sorted(simulations.keys() - index.keys()):
+        raise ValueError(f"{', '.join(unlisted)}: a mana simulation module in scripts/, and no entry in "
+                         "data/index.json")
+    decks = {}
+    for deck_id, row in index.items():
+        name, colours, simulation = row.get("name"), index_colours(deck_id, row), simulations[deck_id]
+        if not isinstance(name, str) or not name:
+            raise ValueError(f"{deck_id}: its name in data/index.json, {name!r}, is not a non-empty string")
+        if unread := [colour for colour in colours if colour not in simulation.deck.colours]:
+            raise ValueError(f"{deck_id}: data/index.json lists {', '.join(unread)}, which its mana simulation keeps "
+                             "no figures of")
+        decks[deck_id] = Deck(name, colours, simulation)
+    return decks
+
+
+PROJECT_ROOT = SCRIPTS_DIR.parent
+# The one list of the decks: a new deck is on it by its entry in
+# data/index.json and its scripts/mana_simulation_<deck id>.py.
+DECKS = fleet(validate_deck_json.load_index_entries(),
+              [importlib.import_module(path.stem) for path in sorted(SCRIPTS_DIR.glob("mana_simulation_*.py"))])
 
 
 def mana_declaration(deck_id: str) -> MulliganDeclaration:
     """The deck's mana declaration. A deck without one, or whose declaration
     lacks an answer, is refused: its mulligan would count every land."""
-    if deck_id not in MANA_DECKS:
-        raise ValueError(f"{deck_id!r} has no mana declaration: list its mana simulation's DECK in MANA_DECKS")
-    if not isinstance(MANA_DECKS[deck_id], MulliganDeclaration):
+    if deck_id not in DECKS:
+        raise ValueError(f"{deck_id!r} has no mana declaration: it is not on DECKS")
+    declaration = DECKS[deck_id].simulation.deck
+    if not isinstance(declaration, MulliganDeclaration):
         raise TypeError(f"{deck_id}: its mana declaration lacks an answer that MulliganDeclaration lists")
-    return MANA_DECKS[deck_id]
+    return declaration
 
 
-PROJECT_ROOT = SCRIPTS_DIR.parent
 METADATA_FILE = PROJECT_ROOT / "data" / "card-metadata.json"
 
 NUM_GAMES = 100_000
@@ -13633,224 +13677,160 @@ def validate_output(result: dict, deck_id: str) -> bool:
     return True
 
 
-# --- Deck-specific exporters ---
+# --- What a deck's export says beside every deck's ---
 
 
-def export_titan(metadata: dict) -> dict:
-    """Export Titan Convergence (colorless Eldrazi) simulation."""
-    deck_file = PROJECT_ROOT / "data" / "commanders" / "titan-convergence" / "deck.json"
-    with open(deck_file) as f:
+MINAS_TIRITH_METHOD = (
+    "Minas Tirith always enters tapped in the mana simulation, where the card enters tapped \"unless you control a "
+    "legendary creature\": the simulation casts neither the commander nor any other legendary creature, so no entry "
+    "check reads one. Reads low from the turn one would be out, here and in the mana and colour figures.")
+# commanderTiming.method, by deck: how the mana simulation reads the commander's
+# turns otherwise than the cards do. A deck that is not here publishes none.
+COMMANDER_TIMING_METHOD = {
+    # The numbers of LessPerCreature.assumed: write both from one measurement.
+    "witherbloom-the-balancer": (
+        "Her cost is an estimate: {1} less for each of Llanowar Elves, Elves of Deep Shadow and Birds of Paradise "
+        "the mana simulation has cast, and for a fixed number of other creatures: none on turns 1 and 2, one on "
+        "turns 3 and 4, two from turn 5 on. Those are the means of the deck's own goldfish as each of turns 1 to 7 "
+        "begins (0, 0.13, 0.56, 1.15, 1.62, 1.92, 2.05), rounded, over its games in which she is not cast yet; "
+        "measured on 2026-12-29. One number for every game misses the spread: as turn 4 begins 22% of the "
+        "goldfish's games have none and 32% two or more. The means are measured again, with "
+        "scripts/measure_witherbloom_creatures.py, after a change to the decklist."),
+    "anvil-chorus": MINAS_TIRITH_METHOD,
+    "the-white-forge": MINAS_TIRITH_METHOD,
+}
+
+
+def titan_figures(stats: dict, games: int) -> dict:
+    """The mana of the cascade engine, seven at one point of a turn."""
+    ready = stats["cascade_ready_turns"]
+    return {"cascadeReadiness": {
+        "byTurn": {str(t): cumulative_pct(ready, t, games) for t in range(1, NUM_TURNS + 1)},
+        "medianTurn": median_or_null(ready),
+    }}
+
+
+def hidden_legion_figures(stats: dict, games: int) -> dict:
+    """The Ur-Dragon beside a changeling, her cost alone, and the changelings."""
+    return {
+        "engineReadiness": {
+            "description": (
+                "Probability that, at one point of the turn, The Ur-Dragon's cost is payable from "
+                "the mana spendable then ({4}{W}{U}{B}{R}{G}, less {1} while Dragonlord's Servant "
+                "and {W}{U}{B}{R}{G} while Morophon is on the battlefield) and at least one "
+                "changeling is on the battlefield. The simulation does not cast The Ur-Dragon; "
+                "its eminence works from the command zone and needs neither."
+            ),
+            "byTurn": share_by_turn(stats["engine_ready_by_turn"], games),
+        },
+        "urDragonCastable": {
+            "description": (
+                "Probability The Ur-Dragon's cost ({4}{W}{U}{B}{R}{G}, less {1} while Dragonlord's "
+                "Servant and {W}{U}{B}{R}{G} while Morophon is on the battlefield) is payable at one "
+                "point of the turn from the mana spendable then; the simulation does not cast it. The tap "
+                "for mana that Manaweft Sliver gives each Sliver creature is counted for the creatures "
+                "the simulation casts, changelings among them; the other Slivers and the tokens it never "
+                "casts or makes add none (reads low)"
+            ),
+            "byTurn": share_by_turn(stats["ur_castable_by_turn"], games),
+        },
+        "changelingsInPlay": {
+            "description": "Changeling cards on the battlefield at the end of each turn (median and mean across "
+                           "games).",
+            "byTurn": {str(t): mana_stats(stats["changelings_by_turn"][t]) for t in range(1, NUM_TURNS + 1)},
+        },
+    }
+
+
+def verdant_tide_figures(stats: dict, games: int) -> dict:
+    """A creature card for Eladamri to cast off the top of the library."""
+    return {"creatureTopcast": {
+        "description": "Probability of creature on top of library (Eladamri free cast)",
+        "byTurn": share_by_turn(stats["creature_on_top_by_turn"], games),
+    }}
+
+
+# The hook of a deck with figures of its own: given the record of its mana
+# simulation and the number of games, the entries that its specialMetrics hold
+# beside every deck's, each with its figure ``byTurn``.
+OWN_FIGURES: dict[str, Callable[[dict, int], dict[str, dict]]] = {
+    "titan-convergence": titan_figures,
+    "hidden-legion": hidden_legion_figures,
+    "verdant-tide": verdant_tide_figures,
+}
+
+
+def share_by_turn(counts: Mapping[int, int], games: int) -> dict[str, float]:
+    """The share of the games counted on each turn, in per cent."""
+    return {str(t): pct(counts[t], games) for t in range(1, NUM_TURNS + 1)}
+
+
+def color_balance(stats: dict, colors: list[str], games: int) -> dict:
+    """The mana of each colour by turn, and the games with none of it."""
+    turns = range(1, NUM_TURNS + 1)
+    return {
+        "colors": colors,
+        "byTurn": {str(t): {color: {
+            "median": r1(statistics.median(stats[f"{color.lower()}_by_turn"][t])),
+            "mean": r1(statistics.mean(stats[f"{color.lower()}_by_turn"][t])),
+        } for color in colors} for t in turns},
+        "colorScrewByTurn": {str(t): {color: pct(stats[f"zero_{color.lower()}_by_turn"][t], games)
+                                      for color in colors} for t in turns},
+    }
+
+
+def check_colours(deck_id: str, commander_name: str, metadata: dict) -> None:
+    """Stop, naming the deck, where data/index.json lists other colours than
+    the commander has in the card data, or the card data has no readable ones:
+    the row decides which colours are published."""
+    listed, own = DECKS[deck_id].colours, metadata[commander_name].get("colors")
+    if not are_distinct_colours(own):
+        raise ValueError(f"{deck_id}: the colors of its commander, {commander_name}, in the card data, {own!r}, are "
+                         "not a list of different colours out of W, U, B, R and G")
+    if set(listed) != set(own):
+        raise ValueError(
+            f"{deck_id}: data/index.json lists {', '.join(listed) or 'no colour'}, and its commander, "
+            f"{commander_name}, is {', '.join(own) or 'colourless'} in the card data. A commander whose colour "
+            "identity is wider than its own colours needs this rule widened, which is the owner's decision")
+
+
+def export_deck(deck_id: str, metadata: dict) -> dict:
+    """One deck's simulation.json: its mana simulation run, its figures and its
+    goldfish's. The same for every deck of ``DECKS`` but for what
+    ``OWN_FIGURES`` and ``COMMANDER_TIMING_METHOD`` add."""
+    deck_name, colors, simulation = DECKS[deck_id]
+    with open(PROJECT_ROOT / "data" / "commanders" / deck_id / "deck.json") as f:
         deck_data = json.load(f)
+    commander_name = deck_data["commander"]
 
-    decklist = sim_titan.build_decklist(deck_data)
-    check_type_lines(decklist, "Zhulodok, Void Gorger", metadata)
-    classified = sim_titan.classify_cards(decklist, metadata)
-    avg_cmc = compute_avg_cmc(decklist, metadata)
-
-    print(f"  Running {NUM_GAMES:,} games for Titan Convergence...")
-    stats = run_parallel(sim_titan._run_chunk, sim_titan.merge_stats,
-                         decklist, metadata, NUM_GAMES)
-    total = NUM_GAMES
-
-    # manaByTurn
-    mana_by_turn = {}
-    for t in range(1, NUM_TURNS + 1):
-        mana_by_turn[str(t)] = mana_stats(stats["mana_by_turn"][t])
-
-    # mulliganStats
-    mull = stats["mulligan_attempts"]
-    mulligan_stats = {
-        "keptFirst": pct(mull.get(0, 0), total),
-        "freeMulligan": pct(mull.get(1, 0), total),
-        "paidMulligan": paid_mulligan_pct(mull, total),
-    }
-
-    # openingHand
-    land_dist = {}
-    for n in range(8):
-        count = stats["hand_land_counts"].get(n, 0)
-        if count > 0:
-            land_dist[str(n)] = pct(count, total)
-    opening_hand = {"landDistribution": land_dist}
-
-    # commanderTiming (Zhulodok = 6 CMC, cumulative % by turn)
-    cmd_by_turn = {}
-    for t in range(1, NUM_TURNS + 1):
-        cmd_by_turn[str(t)] = pct(stats["commander_by_turn"][t], total)
-
-    commander_timing = {
-        "name": "Zhulodok, Void Gorger",
-        "cmc": 6,
-        "byTurn": cmd_by_turn,
-        "medianTurn": median_turn_from_cumulative(cmd_by_turn),
-    }
-
-    # curveEfficiency
-    castable_by_turn = {}
-    for t in range(1, NUM_TURNS + 1):
-        castable_by_turn[str(t)] = pct(stats["castable_spell_by_turn"][t], total)
-
-    curve_efficiency = {
-        "castableByTurn": castable_by_turn,
-        "curveOutRate": pct(stats["curve_out_games"], total),
-    }
-
-    # specialMetrics: cascadeReadiness
-    cascade_by_turn = {}
-    for t in range(1, NUM_TURNS + 1):
-        cascade_by_turn[str(t)] = cumulative_pct(stats["cascade_ready_turns"], t, total)
-
-    # specialMetrics: etbTapped
-    etb_tapped = {}
-    for t in stats["tapped_land_turns"]:
-        etb_tapped[str(t)] = pct(stats["tapped_land_turns"][t], total)
-
-    special_metrics = {
-        "cascadeReadiness": {
-            "byTurn": cascade_by_turn,
-            "medianTurn": median_or_null(stats["cascade_ready_turns"]),
-        },
-        "etbTapped": etb_tapped,
-    }
-
-    result = {
-        "metadata": {
-            "numGames": NUM_GAMES,
-            "numTurns": NUM_TURNS,
-            "generatedAt": str(date.today()),
-        },
-        "deckComposition": {
-            "totalCards": len(decklist),
-            "lands": len(classified["lands"]),
-            "rocks": len(classified["rocks"]),
-            "spells": len(classified["spells"]),
-            "avgCmc": r1(avg_cmc),
-        },
-        "manaByTurn": mana_by_turn,
-        "mulliganStats": mulligan_stats,
-        "openingHand": opening_hand,
-        "commanderTiming": commander_timing,
-        "colorBalance": None,
-        "curveEfficiency": curve_efficiency,
-        "specialMetrics": special_metrics,
-        "assessment": {},
-    }
-    # Games by mana total each turn: the mana label and threat density read
-    # the whole distribution, not the median.
-    mana_counts = {t: Counter(stats["mana_by_turn"][t]) for t in range(1, NUM_TURNS + 1)}
-    result["assessment"] = derive_assessment(result, mana_counts)
-    return enrich_result(
-        result=result,
-        deck_id="titan-convergence",
-        deck_data=deck_data,
-        decklist=decklist,
-        metadata=metadata,
-        commander_name="Zhulodok, Void Gorger",
-        colors=[],
-        mana_counts=mana_counts,
-    )
-
-
-def _export_colored(sim_module, deck_id: str, deck_name: str,
-                    commander_name: str, commander_cmc: int,
-                    colors: list[str], metadata: dict, stats: dict | None = None) -> dict:
-    """Export a colored (Rakdos/Grixis) simulation, off the deck's mana
-    simulation ``stats`` where the caller has run it."""
-    deck_file = PROJECT_ROOT / "data" / "commanders" / deck_id / "deck.json"
-    with open(deck_file) as f:
-        deck_data = json.load(f)
-
-    decklist = sim_module.build_decklist(deck_data)
+    decklist = simulation.build_decklist(deck_data)
     check_type_lines(decklist, commander_name, metadata)
-    classified = sim_module.classify_cards(decklist, metadata)
+    if fault := mana_engine_lib.type_line_fault(metadata.get(commander_name)):
+        raise ValueError(f"{commander_name}: {fault}")
+    check_colours(deck_id, commander_name, metadata)
+    classified = simulation.classify_cards(decklist, metadata)
     avg_cmc = compute_avg_cmc(decklist, metadata)
 
-    if stats is None:
-        print(f"  Running {NUM_GAMES:,} games for {deck_name}...")
-        stats = run_parallel(sim_module._run_chunk, sim_module.merge_stats,
-                             decklist, metadata, NUM_GAMES)
+    print(f"  Running {NUM_GAMES:,} games for {deck_name}...")
+    stats = run_parallel(simulation.run_chunk, simulation.merge_stats, decklist, metadata, NUM_GAMES)
     total = NUM_GAMES
 
-    # manaByTurn
-    mana_by_turn = {}
-    for t in range(1, NUM_TURNS + 1):
-        mana_by_turn[str(t)] = mana_stats(stats["mana_by_turn"][t])
-
-    # mulliganStats
     mull = stats["mulligan_attempts"]
-    mulligan_stats = {
-        "keptFirst": pct(mull.get(0, 0), total),
-        "freeMulligan": pct(mull.get(1, 0), total),
-        "paidMulligan": paid_mulligan_pct(mull, total),
-    }
-
-    # openingHand
-    land_dist = {}
-    for n in range(8):
-        count = stats["hand_land_counts"].get(n, 0)
-        if count > 0:
-            land_dist[str(n)] = pct(count, total)
-    opening_hand = {"landDistribution": land_dist}
-
-    # commanderTiming (cumulative from commander_by_turn)
-    cmd_by_turn = {}
-    for t in range(1, NUM_TURNS + 1):
-        cmd_by_turn[str(t)] = pct(stats["commander_by_turn"][t], total)
-
+    cmd_by_turn = share_by_turn(stats["commander_by_turn"], total)
     commander_timing = {
         "name": commander_name,
-        "cmc": commander_cmc,
+        "cmc": int(metadata[commander_name]["cmc"]),
         "byTurn": cmd_by_turn,
         "medianTurn": median_turn_from_cumulative(cmd_by_turn),
     }
-
-    # colorBalance
-    color_keys = {c: c.lower() for c in colors}
-    color_by_turn = {}
-    for t in range(1, NUM_TURNS + 1):
-        turn_data = {}
-        for color in colors:
-            key = f"{color_keys[color]}_by_turn"
-            data = stats[key][t]
-            turn_data[color] = {
-                "median": r1(statistics.median(data)),
-                "mean": r1(statistics.mean(data)),
-            }
-        color_by_turn[str(t)] = turn_data
-
-    color_screw_by_turn = {}
-    for t in range(1, NUM_TURNS + 1):
-        turn_screw = {}
-        for color in colors:
-            key = f"zero_{color_keys[color]}_by_turn"
-            turn_screw[color] = pct(stats[key][t], total)
-        color_screw_by_turn[str(t)] = turn_screw
-
-    color_balance = {
-        "colors": colors,
-        "byTurn": color_by_turn,
-        "colorScrewByTurn": color_screw_by_turn,
-    }
-
-    # curveEfficiency
-    castable_by_turn = {}
-    for t in range(1, NUM_TURNS + 1):
-        castable_by_turn[str(t)] = pct(stats["castable_spell_by_turn"][t], total)
-
-    curve_efficiency = {
-        "castableByTurn": castable_by_turn,
-        "curveOutRate": pct(stats["curve_out_games"], total),
-    }
-
-    # specialMetrics: etbTapped
-    etb_tapped = {}
-    for t in stats["tapped_land_turns"]:
-        etb_tapped[str(t)] = pct(stats["tapped_land_turns"][t], total)
-
+    if deck_id in COMMANDER_TIMING_METHOD:
+        commander_timing["method"] = COMMANDER_TIMING_METHOD[deck_id]
     special_metrics = {
         "cascadeReadiness": None,
-        "etbTapped": etb_tapped,
+        "etbTapped": {str(t): pct(count, total) for t, count in stats["tapped_land_turns"].items()},
     }
+    if deck_id in OWN_FIGURES:
+        special_metrics.update(OWN_FIGURES[deck_id](stats, total))
 
     result = {
         "metadata": {
@@ -13865,12 +13845,21 @@ def _export_colored(sim_module, deck_id: str, deck_name: str,
             "spells": len(classified["spells"]),
             "avgCmc": r1(avg_cmc),
         },
-        "manaByTurn": mana_by_turn,
-        "mulliganStats": mulligan_stats,
-        "openingHand": opening_hand,
+        "manaByTurn": {str(t): mana_stats(stats["mana_by_turn"][t]) for t in range(1, NUM_TURNS + 1)},
+        "mulliganStats": {
+            "keptFirst": pct(mull.get(0, 0), total),
+            "freeMulligan": pct(mull.get(1, 0), total),
+            "paidMulligan": paid_mulligan_pct(mull, total),
+        },
+        "openingHand": {"landDistribution": {
+            str(n): pct(stats["hand_land_counts"][n], total) for n in range(8)
+            if stats["hand_land_counts"].get(n, 0) > 0}},
         "commanderTiming": commander_timing,
-        "colorBalance": color_balance,
-        "curveEfficiency": curve_efficiency,
+        "colorBalance": color_balance(stats, colors, total) if colors else None,
+        "curveEfficiency": {
+            "castableByTurn": share_by_turn(stats["castable_spell_by_turn"], total),
+            "curveOutRate": pct(stats["curve_out_games"], total),
+        },
         "specialMetrics": special_metrics,
         "assessment": {},
     }
@@ -13890,372 +13879,13 @@ def _export_colored(sim_module, deck_id: str, deck_name: str,
     )
 
 
-def export_rakdos(metadata: dict) -> dict:
-    """Export Eternal Agony (Rakdos) simulation."""
-    return _export_colored(
-        sim_module=sim_rakdos,
-        deck_id="eternal-agony",
-        deck_name="Eternal Agony",
-        commander_name="Valgavoth, Harrower of Souls",
-        commander_cmc=4,
-        colors=["B", "R"],
-        metadata=metadata,
-    )
-
-
-def export_grixis(metadata: dict) -> dict:
-    """Export Gathering Shadow (Grixis) simulation."""
-    return _export_colored(
-        sim_module=sim_grixis,
-        deck_id="gathering-shadow",
-        deck_name="Gathering Shadow",
-        commander_name="Sauron, the Dark Lord",
-        commander_cmc=6,
-        colors=["U", "B", "R"],
-        metadata=metadata,
-    )
-
-
-def export_golgari(metadata: dict) -> dict:
-    """Export Eternal Harvest (Golgari) simulation."""
-    return _export_colored(
-        sim_module=sim_golgari,
-        deck_id="eternal-harvest",
-        deck_name="Eternal Harvest",
-        commander_name="Meren of Clan Nel Toth",
-        commander_cmc=4,
-        colors=["B", "G"],
-        metadata=metadata,
-    )
-
-
-
-
-def export_witherbloom(metadata: dict) -> dict:
-    """Export Witherbloom Balance (Golgari aristocrats) simulation."""
-    result = _export_colored(
-        sim_module=sim_witherbloom,
-        deck_id="witherbloom-the-balancer",
-        deck_name="Witherbloom Balance",
-        commander_name="Witherbloom, the Balancer",
-        commander_cmc=8,
-        colors=["B", "G"],
-        metadata=metadata,
-    )
-    # The numbers of LessPerCreature.assumed: write both from one measurement.
-    result["commanderTiming"]["method"] = (
-        "Her cost is an estimate: {1} less for each of Llanowar Elves, Elves of Deep Shadow and Birds of Paradise "
-        "the mana simulation has cast, and for a fixed number of other creatures: none on turns 1 and 2, one on "
-        "turns 3 and 4, two from turn 5 on. Those are the means of the deck's own goldfish as each of turns 1 to 7 "
-        "begins (0, 0.13, 0.56, 1.15, 1.62, 1.92, 2.05), rounded, over its games in which she is not cast yet; "
-        "measured on 2026-12-29. One number for every game misses the spread: as turn 4 begins 22% of the "
-        "goldfish's games have none and 32% two or more. The means are measured again, with "
-        "scripts/measure_witherbloom_creatures.py, after a change to the decklist.")
-    return result
-
-
-# commanderTiming.method of the two decks with the land, anvil-chorus and
-# the-white-forge.
-MINAS_TIRITH_METHOD = (
-    "Minas Tirith always enters tapped in the mana simulation, where the card enters tapped \"unless you control a "
-    "legendary creature\": the simulation casts neither the commander nor any other legendary creature, so no entry "
-    "check reads one. Reads low from the turn one would be out, here and in the mana and colour figures.")
-
-
-def export_mono_white(metadata: dict) -> dict:
-    """Export The White Forge (mono-white Gandalf) simulation."""
-    result = _export_colored(
-        sim_module=sim_mono_white,
-        deck_id="the-white-forge",
-        deck_name="The White Forge",
-        commander_name="Gandalf the White",
-        commander_cmc=5,
-        colors=["W"],
-        metadata=metadata,
-    )
-    result["commanderTiming"]["method"] = MINAS_TIRITH_METHOD
-    return result
-
-
-def export_hidden_legion(metadata: dict) -> dict:
-    """Export Hidden Legion (5-color Ur-Dragon changeling tribal) simulation."""
-    deck_file = PROJECT_ROOT / "data" / "commanders" / "hidden-legion" / "deck.json"
-    with open(deck_file) as f:
-        deck_data = json.load(f)
-    decklist = sim_hidden_legion.build_decklist(deck_data)
-
-    print(f"  Running {NUM_GAMES:,} games for Hidden Legion...")
-    stats = run_parallel(sim_hidden_legion._run_chunk, sim_hidden_legion.merge_stats,
-                         decklist, metadata, NUM_GAMES)
-    result = _export_colored(
-        sim_module=sim_hidden_legion,
-        deck_id="hidden-legion",
-        deck_name="Hidden Legion",
-        commander_name="The Ur-Dragon",
-        commander_cmc=9,
-        colors=["W", "U", "B", "R", "G"],
-        metadata=metadata,
-        stats=stats,
-    )
-
-    # Add Ur-Dragon-specific metrics: engine readiness, changelings curve, Ur castability
-    total = NUM_GAMES
-
-    engine_ready = {}
-    for t in range(1, NUM_TURNS + 1):
-        engine_ready[str(t)] = pct(stats["engine_ready_by_turn"][t], total)
-
-    ur_castable = {}
-    for t in range(1, NUM_TURNS + 1):
-        ur_castable[str(t)] = pct(stats["ur_castable_by_turn"][t], total)
-
-    changelings_curve = {}
-    for t in range(1, NUM_TURNS + 1):
-        changelings_curve[str(t)] = mana_stats(stats["changelings_by_turn"][t])
-
-    result["specialMetrics"]["engineReadiness"] = {
-        "description": (
-            "Probability that, at one point of the turn, The Ur-Dragon's cost is payable from "
-            "the mana spendable then ({4}{W}{U}{B}{R}{G}, less {1} while Dragonlord's Servant "
-            "and {W}{U}{B}{R}{G} while Morophon is on the battlefield) and at least one "
-            "changeling is on the battlefield. The simulation does not cast The Ur-Dragon; "
-            "its eminence works from the command zone and needs neither."
-        ),
-        "byTurn": engine_ready,
-    }
-    result["specialMetrics"]["urDragonCastable"] = {
-        "description": ("Probability The Ur-Dragon's cost ({4}{W}{U}{B}{R}{G}, less {1} while Dragonlord's "
-                        "Servant and {W}{U}{B}{R}{G} while Morophon is on the battlefield) is payable at one "
-                        "point of the turn from the mana spendable then; the simulation does not cast it. The tap "
-                        "for mana that Manaweft Sliver gives each Sliver creature is counted for the creatures "
-                        "the simulation casts, changelings among them; the other Slivers and the tokens it never "
-                        "casts or makes add none (reads low)"),
-        "byTurn": ur_castable,
-    }
-    result["specialMetrics"]["changelingsInPlay"] = {
-        "description": "Changeling cards on the battlefield at the end of each turn (median and mean across games).",
-        "byTurn": changelings_curve,
-    }
-
-    return result
-
-
-def export_zada(metadata: dict) -> dict:
-    """Export Hedron Storm (mono-R — Zada, Hedron Grinder) simulation."""
-    return _export_colored(
-        sim_module=sim_zada,
-        deck_id="zada-hedron-grinder",
-        deck_name="Hedron Storm",
-        commander_name="Zada, Hedron Grinder",
-        commander_cmc=4,
-        colors=["R"],
-        metadata=metadata,
-    )
-
-
-def export_tidal_legion(metadata: dict) -> dict:
-    """Export Tidal Legion (mono-U — Namor the Sub-Mariner) simulation."""
-    return _export_colored(
-        sim_module=sim_tidal_legion,
-        deck_id="tidal-legion",
-        deck_name="Tidal Legion",
-        commander_name="Namor the Sub-Mariner",
-        commander_cmc=3,
-        colors=["U"],
-        metadata=metadata,
-    )
-
-
-def export_chain_ignition(metadata: dict) -> dict:
-    """Export Chain Ignition (Izzet Vivi Ornitier spellslinger) simulation."""
-    return _export_colored(
-        sim_module=sim_chain_ignition,
-        deck_id="chain-ignition",
-        deck_name="Chain Ignition",
-        commander_name="Vivi Ornitier",
-        commander_cmc=3,
-        colors=["U", "R"],
-        metadata=metadata,
-    )
-
-
-def export_scorched_orbit(metadata: dict) -> dict:
-    """Export Scorched Orbit (Jund lands-matter — Hearthhull, the Worldseed) simulation."""
-    return _export_colored(
-        sim_module=sim_scorched_orbit,
-        deck_id="scorched-orbit",
-        deck_name="Scorched Orbit",
-        commander_name="Hearthhull, the Worldseed",
-        commander_cmc=4,
-        colors=["B", "R", "G"],
-        metadata=metadata,
-    )
-
-
-def export_hoard_and_bleed(metadata: dict) -> dict:
-    """Export Hoard and Bleed (Rakdos Smaug Treasure-aristocrats) simulation."""
-    return _export_colored(
-        sim_module=sim_hoard_and_bleed,
-        deck_id="hoard-and-bleed",
-        deck_name="Hoard and Bleed",
-        commander_name="Smaug, Wicked Worm",
-        commander_cmc=5,
-        colors=["B", "R"],
-        metadata=metadata,
-    )
-
-
-def export_exponential_growth(metadata: dict) -> dict:
-    """Export Exponential Growth (Simic Zimone +1/+1 counters / Hydra) simulation."""
-    return _export_colored(
-        sim_module=sim_exponential_growth,
-        deck_id="exponential-growth",
-        deck_name="Exponential Growth",
-        commander_name="Zimone, Infinite Analyst",
-        commander_cmc=3,
-        colors=["U", "G"],
-        metadata=metadata,
-    )
-
-
-def export_stampede_acres(metadata: dict) -> dict:
-    """Export Field of Blades (Naya tokens — Baylen, the Haymaker) simulation."""
-    return _export_colored(
-        sim_module=sim_stampede_acres,
-        deck_id="stampede-acres",
-        deck_name="Field of Blades",
-        commander_name="Baylen, the Haymaker",
-        commander_cmc=3,
-        colors=["R", "G", "W"],
-        metadata=metadata,
-    )
-
-
-def export_broodfire_hatchery(metadata: dict) -> dict:
-    """Export Broodfire Hatchery (Naya eggs — Atla Palani, Nest Tender) simulation."""
-    return _export_colored(
-        sim_module=sim_broodfire_hatchery,
-        deck_id="broodfire-hatchery",
-        deck_name="Broodfire Hatchery",
-        commander_name="Atla Palani, Nest Tender",
-        commander_cmc=4,
-        colors=["R", "G", "W"],
-        metadata=metadata,
-    )
-
-
-def export_anvil_chorus(metadata: dict) -> dict:
-    """Export Anvil Chorus (mono-white Fíli Dwarf ETB/token) simulation."""
-    result = _export_colored(
-        sim_module=sim_anvil_chorus,
-        deck_id="anvil-chorus",
-        deck_name="Anvil Chorus",
-        commander_name="Fíli the Pathfinder",
-        commander_cmc=4,
-        colors=["W"],
-        metadata=metadata,
-    )
-    result["commanderTiming"]["method"] = MINAS_TIRITH_METHOD
-    return result
-
-
-def export_perpetual_bloom(metadata: dict) -> dict:
-    """Export Perpetual Bloom (Selesnya life gain — Kwia Vigorbloom) simulation."""
-    return _export_colored(
-        sim_module=sim_perpetual_bloom,
-        deck_id="perpetual-bloom",
-        deck_name="Perpetual Bloom",
-        commander_name="Kwia Vigorbloom",
-        commander_cmc=6,
-        colors=["G", "W"],
-        metadata=metadata,
-    )
-
-
-def export_wubg_poison(metadata: dict) -> dict:
-    """Export Creeping Corruption (WUBG Atraxa poison/proliferate) simulation."""
-    return _export_colored(
-        sim_module=sim_wubg_poison,
-        deck_id="creeping-corruption",
-        deck_name="Creeping Corruption",
-        commander_name="Atraxa, Praetors' Voice",
-        commander_cmc=4,
-        colors=["W", "U", "B", "G"],
-        metadata=metadata,
-    )
-
-
-def export_verdant_tide(metadata: dict) -> dict:
-    """Export Verdant Tide (mono-green Eladamri) simulation."""
-    deck_file = PROJECT_ROOT / "data" / "commanders" / "verdant-tide" / "deck.json"
-    with open(deck_file) as f:
-        deck_data = json.load(f)
-    decklist = sim_mono_green.build_decklist(deck_data)
-
-    print(f"  Running {NUM_GAMES:,} games for Verdant Tide...")
-    stats = run_parallel(sim_mono_green._run_chunk, sim_mono_green.merge_stats,
-                         decklist, metadata, NUM_GAMES)
-    result = _export_colored(
-        sim_module=sim_mono_green,
-        deck_id="verdant-tide",
-        deck_name="Verdant Tide",
-        commander_name="Eladamri, Korvecdal",
-        commander_cmc=3,
-        colors=["G"],
-        metadata=metadata,
-        stats=stats,
-    )
-
-    # Add Eladamri-specific: creature topcast probability
-    total = NUM_GAMES
-
-    creature_on_top = {}
-    for t in range(1, NUM_TURNS + 1):
-        creature_on_top[str(t)] = pct(stats["creature_on_top_by_turn"][t], total)
-
-    result["specialMetrics"]["creatureTopcast"] = {
-        "description": "Probability of creature on top of library (Eladamri free cast)",
-        "byTurn": creature_on_top,
-    }
-
-    return result
-
-
 # --- Main ---
 
 
-DECKS = [
-    ("titan-convergence", "Titan Convergence", export_titan),
-    ("eternal-agony", "Eternal Agony", export_rakdos),
-    ("gathering-shadow", "Gathering Shadow", export_grixis),
-    ("eternal-harvest", "Eternal Harvest", export_golgari),
-    ("witherbloom-the-balancer", "Witherbloom Balance", export_witherbloom),
-    ("the-white-forge", "The White Forge", export_mono_white),
-    ("verdant-tide", "Verdant Tide", export_verdant_tide),
-    ("creeping-corruption", "Creeping Corruption", export_wubg_poison),
-    ("hidden-legion", "Hidden Legion", export_hidden_legion),
-    ("zada-hedron-grinder", "Hedron Storm", export_zada),
-    ("exponential-growth", "Exponential Growth", export_exponential_growth),
-    ("stampede-acres", "Field of Blades", export_stampede_acres),
-    ("tidal-legion", "Tidal Legion", export_tidal_legion),
-    ("hoard-and-bleed", "Hoard and Bleed", export_hoard_and_bleed),
-    ("broodfire-hatchery", "Broodfire Hatchery", export_broodfire_hatchery),
-    ("anvil-chorus", "Anvil Chorus", export_anvil_chorus),
-    ("perpetual-bloom", "Perpetual Bloom", export_perpetual_bloom),
-    ("chain-ignition", "Chain Ignition", export_chain_ignition),
-    ("scorched-orbit", "Scorched Orbit", export_scorched_orbit),
-]
-
-
-DECK_MAP = {deck_id: (deck_name, export_fn) for deck_id, deck_name, export_fn in DECKS}
-
-
-def resolve_decks(deck_ids: list[str] | None) -> list[tuple[str, str, object]]:
-    """Return selected deck tuples in canonical order."""
-    if not deck_ids:
-        return DECKS
-    requested = set(deck_ids)
-    return [deck for deck in DECKS if deck[0] in requested]
+def resolve_decks(deck_ids: list[str] | None) -> list[str]:
+    """The ids of the selected decks, all with none selected, in the order of
+    ``DECKS``."""
+    return [deck_id for deck_id in DECKS if not deck_ids or deck_id in deck_ids]
 
 
 def output_path_for(deck_id: str, output_dir: Path | None) -> Path:
@@ -14265,15 +13895,15 @@ def output_path_for(deck_id: str, output_dir: Path | None) -> Path:
     return output_dir / deck_id / "simulation.json"
 
 
-def export_selected_decks(metadata: dict, selected_decks: list[tuple[str, str, object]],
-                          output_dir: Path | None) -> int:
+def export_selected_decks(metadata: dict, selected_decks: list[str], output_dir: Path | None) -> int:
     """Export selected decks. Return number of failures."""
     failures = 0
 
-    for deck_id, deck_name, export_fn in selected_decks:
+    for deck_id in selected_decks:
+        deck_name = DECKS[deck_id].name
         try:
             print(f"[{deck_name}]")
-            result = export_fn(metadata)
+            result = export_deck(deck_id, metadata)
 
             if not validate_output(result, deck_id):
                 print(f"  SKIPPED: validation failed\n")
@@ -14305,7 +13935,7 @@ def main():
         "--deck",
         dest="deck_ids",
         action="append",
-        choices=sorted(DECK_MAP),
+        choices=sorted(DECKS),
         help="Export only the specified deck id. Repeat to select multiple decks.",
     )
     parser.add_argument(

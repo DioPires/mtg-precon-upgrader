@@ -38,7 +38,7 @@ FILLER = "Beast Within"
 
 
 def one_game(seven, draws=(), bottom=(), metadata=METADATA, filler=FILLER):
-    """run_simulation (the function the exporter runs for this deck, twice)
+    """run_simulation (the function the exporter runs for this deck)
     over one pinned game: ``seven`` padded with fillers is the opening hand
     (the deck's last seven cards), ``draws`` are the draws of turns 1, 2, ...
     in order, and ``bottom`` sits at the library's bottom under twelve

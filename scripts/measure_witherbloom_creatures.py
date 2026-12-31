@@ -7,7 +7,8 @@ in mana_simulation_witherbloom_the_balancer.py) are these means, rounded.
 
 After a change to the deck's list, first re-export its simulation.json, then
 run this, write the rounded means into the declaration with the date, in the
-module's notes and in the exporter's ``export_witherbloom``, and export again.
+module's notes and in the exporter's ``COMMANDER_TIMING_METHOD``, and export
+again.
 
 It plays the exporter's own goldfish, its games and seeds unchanged, and reads
 the battlefield at the first pricing of the commander each turn: after the land

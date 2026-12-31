@@ -89,6 +89,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import mana_engine_lib as engine
 
 METADATA_FILE = ROOT / "data" / "card-metadata.json"
+INDEX_FILE = ROOT / "data" / "index.json"
 ENGINE_FILE = ROOT / "scripts" / "mana_engine_lib.py"
 METADATA = json.loads(METADATA_FILE.read_text())
 # The decks on the engine and the colours their records report.
@@ -5166,7 +5167,8 @@ def copied_repo(test, deck_id) -> Path:
     shutil.copytree(ROOT / "scripts", repo / "scripts", ignore=lambda path, names: [
         name for name in names if not name.endswith(".py")])
     shutil.copytree(deck_file(deck_id).parent, repo / deck_file(deck_id).parent.relative_to(ROOT))
-    shutil.copy(METADATA_FILE, repo / METADATA_FILE.relative_to(ROOT))
+    for path in (METADATA_FILE, INDEX_FILE):
+        shutil.copy(path, repo / path.relative_to(ROOT))
     return repo
 
 

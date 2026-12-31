@@ -10,8 +10,7 @@ what it would copy from the lands out),
 which land a fetch finds (the same order, but of lands that bring as many new
 colours one that costs no life first), and which Forest-typed land Three Visits
 and Nature's Lore find (the same order). Each game runs
-through _run_chunk, the function the exporter calls (twice for this deck:
-the mana figures and the engine figures), with the shuffle pinned.
+through _run_chunk, the function the exporter calls, with the shuffle pinned.
 The Ur-Dragon's colour identity is {W}{U}{B}{R}{G}.
 """
 

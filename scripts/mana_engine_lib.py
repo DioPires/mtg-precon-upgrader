@@ -584,6 +584,11 @@ class PayoffsCast:
     least: int
 
 
+def module_name(deck_id: str) -> str:
+    """The name of a deck's module in scripts/, the fleet's one naming rule."""
+    return "mana_simulation_" + deck_id.replace("-", "_")
+
+
 def is_count(number) -> bool:
     """Whether ``number`` is a whole number of 1 or more."""
     return type(number) is int and number > 0
@@ -1064,12 +1069,8 @@ class ManaDeck:
         if any(pair.isdisjoint(self.colours) for pair in self.parse_mana_cost(cost)["hybrid"]):
             raise self.refusal(f"{name}: {cost!r} holds a hybrid symbol of which neither colour is the deck's")
 
-    @property
-    def module(self) -> str:
-        return "mana_simulation_" + self.deck_id.replace("-", "_")
-
     def refusal(self, why: str) -> ValueError:
-        return ValueError(f"{self.module}: {why}")
+        return ValueError(f"{module_name(self.deck_id)}: {why}")
 
     def parse_mana_cost(self, mana_cost: str) -> dict:
         """The front half's symbols: {3}{W} -> generic 3, W 1, total 4. {X}
@@ -1117,7 +1118,7 @@ class OwnTurns:
     never_counted: Mapping[str, str]
     first_turns: tuple[str, ...]
     colours, figures, creatures = "", MappingProxyType({}), MappingProxyType({})
-    module, refusal, __reduce__ = ManaDeck.module, ManaDeck.refusal, ManaDeck.__reduce__
+    refusal, __reduce__ = ManaDeck.refusal, ManaDeck.__reduce__
 
     def __post_init__(self):
         for table in ("lands", "sources", "never_counted"):
@@ -2627,10 +2628,9 @@ class Simulation(ABC):
 
         if args.json:
             import export_simulation_results as exporter
-            export = exporter.DECK_MAP[self.deck.deck_id][1]
-            result = export(metadata)
+            result = exporter.export_deck(self.deck.deck_id, metadata)
             if not exporter.validate_output(result, self.deck.deck_id):
-                raise ValueError(f"{export.__name__} produced invalid simulation output")
+                raise ValueError(f"{self.deck.deck_id}: the export produced invalid simulation output")
             text = json.dumps(result, indent=2)
             (folder / "simulation.json").write_text(text)
             print(f"Written: {folder / 'simulation.json'}")

@@ -30,10 +30,9 @@ GOLDFISH_GAMES = 160
 
 def export_without_date(metadata: dict) -> dict:
     """Export DECK_ID at the small game counts; drop generatedAt."""
-    _name, export_fn = exporter.DECK_MAP[DECK_ID]
     with patch.object(exporter, "NUM_GAMES", GAMES), \
             patch.object(exporter, "GOLDFISH_GAMES", GOLDFISH_GAMES):
-        result = copy.deepcopy(export_fn(metadata))
+        result = copy.deepcopy(exporter.export_deck(DECK_ID, metadata))
     result["metadata"].pop("generatedAt")
     return result
 
@@ -75,7 +74,7 @@ class BloomTenderOrderTests(unittest.TestCase):
         # third changeling out if that one is left.
         # With no colour out the old module read {G}: no game gets there, as
         # the Tender is a green creature card herself.
-        sim = exporter.sim_hidden_legion
+        sim = exporter.DECKS[DECK_ID].simulation
         with open(exporter.METADATA_FILE) as f:
             metadata = json.load(f)
         changeling = {"type_line": "Creature — Shapeshifter", "oracle_text": "Changeling", "cmc": 4, "colors": []}
@@ -89,8 +88,8 @@ class BloomTenderOrderTests(unittest.TestCase):
             metadata["Payer"] = {**changeling, "mana_cost": f"{{{generic + 1}}}"}
             for colour in "WUBRG":
                 metadata["Reader"] = {**changeling, "mana_cost": f"{{{colour}}}" * 4}
-                with patch.object(sim.random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
-                    out = sim._run_chunk((order, metadata, 1))["changelings_by_turn"]
+                with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
+                    out = sim.run_chunk((order, metadata, 1))["changelings_by_turn"]
                 self.assertEqual((out[2], out[3]), ([0], [1]))
                 self.assertIn(out[4], ([2], [3]))
                 left[generic] = left.get(generic, "") + colour * (out[4] == [3])

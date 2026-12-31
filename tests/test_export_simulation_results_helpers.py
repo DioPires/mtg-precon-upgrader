@@ -70,13 +70,11 @@ DEPLOY_ENGINE = {
 class ExportSimulationResultsHelperTests(unittest.TestCase):
     def test_resolve_decks_defaults_to_all(self):
         resolved = exporter.resolve_decks(None)
-        self.assertEqual([deck_id for deck_id, _, _ in resolved],
-                         [deck_id for deck_id, _, _ in exporter.DECKS])
+        self.assertEqual(resolved, list(exporter.DECKS))
 
     def test_resolve_decks_preserves_canonical_order(self):
         resolved = exporter.resolve_decks(["gathering-shadow", "titan-convergence"])
-        self.assertEqual([deck_id for deck_id, _, _ in resolved],
-                         ["titan-convergence", "gathering-shadow"])
+        self.assertEqual(resolved, ["titan-convergence", "gathering-shadow"])
 
     def test_output_path_for_default_location(self):
         path = exporter.output_path_for("gathering-shadow", None)
@@ -87,44 +85,6 @@ class ExportSimulationResultsHelperTests(unittest.TestCase):
         base = Path("/tmp/sim-exports")
         path = exporter.output_path_for("gathering-shadow", base)
         self.assertEqual(path, base / "gathering-shadow" / "simulation.json")
-
-    def test_export_selected_decks_writes_output_on_success(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            output_dir = Path(tmpdir)
-            result = {"metadata": {"ok": True}}
-            selected = [("gathering-shadow", "Gathering Shadow", lambda _: result)]
-
-            with patch("builtins.print"), patch.object(exporter, "validate_output", return_value=True):
-                failures = exporter.export_selected_decks({}, selected, output_dir)
-
-            self.assertEqual(failures, 0)
-            path = output_dir / "gathering-shadow" / "simulation.json"
-            self.assertTrue(path.exists())
-            self.assertEqual(json.loads(path.read_text()), result)
-
-    def test_export_selected_decks_counts_validation_failures(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            output_dir = Path(tmpdir)
-            selected = [("gathering-shadow", "Gathering Shadow", lambda _: {"metadata": {"ok": True}})]
-
-            with patch("builtins.print"), patch.object(exporter, "validate_output", return_value=False):
-                failures = exporter.export_selected_decks({}, selected, output_dir)
-
-            self.assertEqual(failures, 1)
-            self.assertFalse((output_dir / "gathering-shadow" / "simulation.json").exists())
-
-    def test_export_selected_decks_counts_exceptions(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            output_dir = Path(tmpdir)
-
-            def boom(_):
-                raise RuntimeError("broken export")
-
-            selected = [("gathering-shadow", "Gathering Shadow", boom)]
-            with patch("builtins.print"), patch.object(exporter.traceback, "print_exc"):
-                failures = exporter.export_selected_decks({}, selected, output_dir)
-
-            self.assertEqual(failures, 1)
 
 
 class CopyEngineHelperTests(unittest.TestCase):
@@ -2622,7 +2582,7 @@ class TurnOneDrawTests(unittest.TestCase):
         # drop or drawing two on turn 2 would leave turn 1 at 0 too; drawing
         # two on turn 1 would reach the basic in the control.
         self.assertTrue(exporter.DECKS)
-        for deck_id, _name, _export in exporter.DECKS:
+        for deck_id in exporter.DECKS:
             with self.subTest(deck=deck_id):
                 module = importlib.import_module(
                     "mana_simulation_" + deck_id.replace("-", "_"))
@@ -2684,7 +2644,7 @@ class ManaSimMulliganBottomTests(unittest.TestCase):
         # mana 0, 1, ..., 9. Lost instead of bottomed, turn 10 would have
         # nothing castable; kept in hand as well, turn 9 would.
         self.assertTrue(exporter.DECKS)
-        for deck_id, _name, _export in exporter.DECKS:
+        for deck_id in exporter.DECKS:
             with self.subTest(deck=deck_id):
                 module = importlib.import_module(
                     "mana_simulation_" + deck_id.replace("-", "_"))
@@ -2770,7 +2730,7 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
         # Kept with seven cards the hand would hold seven lands and turn 7
         # seven mana.
         self.assertTrue(exporter.DECKS)
-        for deck_id, _name, _export in exporter.DECKS:
+        for deck_id in exporter.DECKS:
             with self.subTest(deck=deck_id):
                 module, land, _rock, metadata = self._setup(deck_id)
                 blanks = [self.BLANK] * 7
@@ -2795,7 +2755,7 @@ class ManaSimPaidMulliganCountTests(unittest.TestCase):
         # bottomed card at index 0 of the library, the end ordinary draws
         # reach last.
         self.assertTrue(exporter.DECKS)
-        for deck_id, _name, _export in exporter.DECKS:
+        for deck_id in exporter.DECKS:
             for label, shape, bottomed in (("sources", (0, 7), "rock"),
                                            ("one land", (1, 6), "rock"),
                                            ("four lands", (4, 3), "rock"),
@@ -6558,18 +6518,6 @@ class ManaLegalityReplayTests(unittest.TestCase):
     K  whether a mana taps its source agrees with the table (a land's and
        Urza's grant to an artifact do)."""
 
-    DECKS = {"titan-convergence": "sim_titan", "eternal-agony": "sim_rakdos", "gathering-shadow": "sim_grixis",
-             "eternal-harvest": "sim_golgari", "witherbloom-the-balancer": "sim_witherbloom",
-             "the-white-forge": "sim_mono_white", "verdant-tide": "sim_mono_green",
-             "creeping-corruption": "sim_wubg_poison",
-             "hidden-legion": "sim_hidden_legion", "zada-hedron-grinder": "sim_zada",
-             "exponential-growth": "sim_exponential_growth",
-             "stampede-acres": "sim_stampede_acres", "tidal-legion": "sim_tidal_legion",
-             "hoard-and-bleed": "sim_hoard_and_bleed",
-             "broodfire-hatchery": "sim_broodfire_hatchery", "anvil-chorus": "sim_anvil_chorus",
-             # Utopia Sprawl's and Gathering Place's gates, Jadzia's trigger mana.
-             "perpetual-bloom": "sim_perpetual_bloom",
-             "chain-ignition": "sim_chain_ignition"}
     GAMES = 30
     # armory-protocol (Urza, Lord High Artificer beside artifact creatures,
     # 100 games for review round 5's control mutant) left the fleet on
@@ -6834,7 +6782,7 @@ class ManaLegalityReplayTests(unittest.TestCase):
         if deck is None:
             deck = json.loads((self.ROOT / "data" / "commanders" / deck_id / "deck.json").read_text())
             index = {e["id"]: e for e in json.loads((self.ROOT / "data" / "index.json").read_text())["commanders"]}
-            decklist = getattr(exporter, self.DECKS[deck_id]).build_decklist(deck)
+            decklist = exporter.DECKS[deck_id].simulation.build_decklist(deck)
             colours = list(index[deck_id]["colors"]) or ["C"]
         context = exporter.build_goldfish_context(decklist, deck, self.meta, deck["commander"], colours, deck_id,
                                                   made_up)
@@ -6999,7 +6947,7 @@ class ManaLegalityReplayTests(unittest.TestCase):
         return violations, st["spent"]
 
     def test_no_seeded_game_spends_mana_the_table_does_not_give(self):
-        for deck_id in self.DECKS:
+        for deck_id in exporter.DECKS:
             with self.subTest(deck=deck_id):
                 violations, spent = self.run_deck(deck_id)
                 self.assertGreater(spent, 200)
@@ -7042,15 +6990,14 @@ class ManaOnOfferInvariantTests(unittest.TestCase):
     floating (no source, or a source this turn has used) plus board_mana for
     the battlefield as it stands."""
 
-    DECKS = {"titan-convergence": "sim_titan", "the-white-forge": "sim_mono_white",
-             "verdant-tide": "sim_mono_green",
+    DECKS = ("titan-convergence", "the-white-forge", "verdant-tide",
              # Chrome Mox; the hatch engine with High Market.
-             "gathering-shadow": "sim_grixis", "broodfire-hatchery": "sim_broodfire_hatchery",
+             "gathering-shadow", "broodfire-hatchery",
              # In place of slivers (removed 2026-11-27): Reflecting Pool, the
              # one board term (landColors) slivers gave that the five above
              # lack. armory-protocol's (Urza's idleArtifacts count) is
              # URZA_DECK's: no fleet deck plays Urza now.
-             "hidden-legion": "sim_hidden_legion"}
+             "hidden-legion")
     GAMES = 12
 
     @staticmethod
@@ -7068,7 +7015,7 @@ class ManaOnOfferInvariantTests(unittest.TestCase):
         if deck is None:
             deck = json.loads((root / "data" / "commanders" / deck_id / "deck.json").read_text())
             index = {e["id"]: e for e in json.loads((root / "data" / "index.json").read_text())["commanders"]}
-            decklist = getattr(exporter, self.DECKS[deck_id]).build_decklist(deck)
+            decklist = exporter.DECKS[deck_id].simulation.build_decklist(deck)
             colours = list(index[deck_id]["colors"]) or ["C"]
         context = exporter.build_goldfish_context(decklist, deck, metadata, deck["commander"], colours, deck_id,
                                                   made_up)
@@ -13333,7 +13280,7 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
 
     def test_the_goldfish_counts_the_cards_its_mana_simulation_counts(self):
         """The case no game shows: which cards the two simulators count, deck
-        by deck. Every deck is on ``MANA_DECKS``, and what
+        by deck. What
         its declaration names in ``never_counted`` is no source here either; each other
         difference is listed, read by hand off what each simulator plays. Only
         the goldfish plays The Great Henge, eternal-agony's Mana Vault and
@@ -13344,16 +13291,13 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
         here_alone.update({"eternal-agony": {"Mana Vault"}, "eternal-harvest": {"Sakura-Tribe Elder"},
                            "tidal-legion": {"Hydro-Channeler"}})
         there_alone = {"eternal-agony": {"Crypt Ghast"}}
-        index = json.loads((Path(__file__).resolve().parent.parent / "data" / "index.json").read_text())
-        decks = {entry["id"] for entry in index["commanders"]}
-        self.assertEqual(set(exporter.MANA_DECKS), decks)
         no_land = {}
-        for deck_id in sorted(decks):
+        for deck_id in exporter.DECKS:
             deck, context = SubstituteFleetTests().deck_context(deck_id)
             names = {entry["name"] for entry in deck["decklist"]}
             no_land[deck_id] = {name for name in names if context["profiles"][name]["isLand"]
                                 } - context["mulliganLands"]
-            there = exporter.MANA_DECKS[deck_id].counted_sources & names
+            there = exporter.DECKS[deck_id].simulation.deck.counted_sources & names
             with self.subTest(deck_id):
                 self.assertEqual(
                     context["mulliganSources"],
@@ -13365,25 +13309,32 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
         # A deck that is not listed stops, and so does one whose declaration
         # lacks one of the four answers the mulligan reads. With the four and
         # nothing else, no other is asked for: the text is the deck's own.
-        export, whole = exporter.DECK_MAP["titan-convergence"][1], exporter.MANA_DECKS["titan-convergence"]
-        with patch.dict(exporter.MANA_DECKS), self.assertRaisesRegex(
+        titan = "titan-convergence"
+        with patch.dict(exporter.DECKS), self.assertRaisesRegex(
                 ValueError, "'titan-convergence' has no mana declaration"):
-            del exporter.MANA_DECKS["titan-convergence"]
-            small_export(export)
+            del exporter.DECKS[titan]
+            SubstituteFleetTests().deck_context(titan)
+        entry, whole = exporter.DECKS[titan], exporter.DECKS[titan].simulation.deck
+
+        def declaring(names):
+            """The deck listed with a declaration of these answers alone, its
+            mana simulation's games as they are."""
+            simulation = SimpleNamespace(deck=SimpleNamespace(**{name: getattr(whole, name) for name in names}), **{
+                name: getattr(entry.simulation, name)
+                for name in ("build_decklist", "classify_cards", "run_chunk", "merge_stats")})
+            return patch.dict(exporter.DECKS, {titan: entry._replace(simulation=simulation)})
         answers = ("lands", "creatures", "never_counted", "counted_sources")
         for lacking in answers:
-            part = SimpleNamespace(**{name: getattr(whole, name) for name in answers if name != lacking})
-            with self.subTest(lacking), patch.dict(exporter.MANA_DECKS, {"titan-convergence": part}), \
+            with self.subTest(lacking), declaring([name for name in answers if name != lacking]), \
                     self.assertRaisesRegex(TypeError, "titan-convergence: its mana declaration lacks an answer"):
-                small_export(export)
-        four = SimpleNamespace(**{name: getattr(whole, name) for name in answers})
-        read = small_export(export)["goldfish"]
-        with patch.dict(exporter.MANA_DECKS, {"titan-convergence": four}):
-            self.assertEqual(small_export(export)["goldfish"], read)
+                small_export(titan)
+        read = small_export(titan)["goldfish"]
+        with declaring(answers):
+            self.assertEqual(small_export(titan)["goldfish"], read)
 
     def test_the_method_text_states_the_rule_and_the_decks_own_cards(self):
         texts = {deck_id: exporter.goldfish_mulligan_methodology(SubstituteFleetTests().deck_context(deck_id)[1], deck_id)
-                 for deck_id in exporter.MANA_DECKS}
+                 for deck_id in exporter.DECKS}
         for deck_id, text in texts.items():
             with self.subTest(deck_id):
                 self.assertIn("kept with 2 mana sources or more that it can cast, 1 or more of them a land, and with 5 "
@@ -13514,8 +13465,8 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
                  "land first. ")
         kept = ("The spells a paid mulligan keeps, bottoming them last of the spells, after the other mana sources "
                 "the hand can cast, are the line pieces ")
-        for deck_id in exporter.MANA_DECKS:
-            text = small_export(exporter.DECK_MAP[deck_id][1])["goldfish"]["methodology"]
+        for deck_id in exporter.DECKS:
+            text = small_export(deck_id)["goldfish"]["methodology"]
             deploy = " and a deploy engine's configured Equipment" * (deck_id in exporter.COMMANDER_DEPLOY_ENGINE)
             with self.subTest(deck_id):
                 self.assertEqual([text.count(part) for part in (
@@ -13714,7 +13665,7 @@ class GoldfishManaTableGuardTests(unittest.TestCase):
         index = json.loads((root / "data" / "index.json").read_text())
         colours = {entry["id"]: entry["colors"] for entry in index["commanders"]}
         problems, in_decks = [], set()
-        for deck_id, _, _ in exporter_module.DECKS:
+        for deck_id in exporter_module.DECKS:
             deck = json.loads((root / "data" / "commanders" / deck_id / "deck.json").read_text())
             decklist = [card["name"] for card in deck["decklist"]]
             cmd = frozenset(colours[deck_id])
@@ -13754,7 +13705,7 @@ class GoldfishManaTableGuardTests(unittest.TestCase):
     def deck_cards(root: Path, exporter_module) -> set:
         """(card, deck id) for every card of the fleet's decks."""
         pairs = set()
-        for deck_id, _, _ in exporter_module.DECKS:
+        for deck_id in exporter_module.DECKS:
             deck = json.loads((root / "data" / "commanders" / deck_id / "deck.json").read_text())
             pairs |= {(card["name"], deck_id) for card in deck["decklist"]}
         return pairs
@@ -17132,7 +17083,7 @@ class SubstituteFleetTests(unittest.TestCase):
         # sooner, as any card's does (the next test). As an instant,
         # a sorcery or a kindred instant the deck exports, and Entomb feeds
         # Reanimate ({B} + {B}, turn 2: GraveyardRecursionTests).
-        export, printed = exporter.DECK_MAP["eternal-harvest"][1], FLEET_METADATA["Entomb"]
+        printed = FLEET_METADATA["Entomb"]
         no_line = "^Entomb: no type line in the card data$"
         for label, entomb, words in (
                 ("missing", {key: value for key, value in printed.items() if key != "type_line"}, no_line),
@@ -17140,10 +17091,10 @@ class SubstituteFleetTests(unittest.TestCase):
                 ("unknown", dict(printed, type_line="Conspiracy"), "eternal-harvest: Entomb: .*type line"),
                 ("null", dict(printed, type_line=None), no_line)):
             with self.subTest(label), self.assertRaisesRegex(ValueError, words):
-                small_export(export, {**FLEET_METADATA, "Entomb": entomb})
+                small_export("eternal-harvest", {**FLEET_METADATA, "Entomb": entomb})
         for type_line in ("Instant", "Sorcery", "Kindred Instant — Zombie"):
             with self.subTest(type_line), patch.dict(FLEET_METADATA, {"Entomb": dict(printed, type_line=type_line)}):
-                small_export(export)
+                small_export("eternal-harvest")
                 rules = GraveyardRecursionTests()
                 self.assertEqual(rules.ready([rules.RELIC, "Entomb", "Reanimate"], ["Swamp"] * 8), rules.from_turn(2))
 
@@ -17164,7 +17115,7 @@ class SubstituteFleetTests(unittest.TestCase):
         # spell with a land back, in a deck on its own mana module and in one
         # on the shared engine, whose own check comes later.
         cases = []
-        for deck_id in exporter.DECK_MAP:
+        for deck_id in exporter.DECKS:
             commander, land, removal = self.three_cards(deck_id)
             cases += [(deck_id, name, repr(line), dict(FLEET_METADATA[name], type_line=line),
                        "no type line in the card data")
@@ -17176,19 +17127,19 @@ class SubstituteFleetTests(unittest.TestCase):
         for deck_id, name, label, card, said in cases:
             with self.subTest(label, deck=deck_id, name=name), patch.object(random, "shuffle") as shuffle:
                 with self.assertRaises(Exception) as stopped:
-                    small_export(exporter.DECK_MAP[deck_id][1], {**FLEET_METADATA, name: card})
+                    small_export(deck_id, {**FLEET_METADATA, name: card})
                 self.assertEqual((type(stopped.exception), str(stopped.exception)), (ValueError, f"{name}: {said}"))
                 self.assertFalse(shuffle.called)
 
     def test_a_card_with_no_entry_in_the_card_data_stops_every_deck_s_export_and_is_named(self):
         # The readers' own refusals: the shared mana engine's, or the
         # goldfish's, which finds no mana cost.
-        for deck_id in exporter.DECK_MAP:
+        for deck_id in exporter.DECKS:
             for name in self.three_cards(deck_id):
                 metadata = {key: value for key, value in FLEET_METADATA.items() if key != name}
                 with self.subTest(deck=deck_id, name=name), \
                         self.assertRaisesRegex(ValueError, f"^{re.escape(name)}: no (type line|rule reads)"):
-                    small_export(exporter.DECK_MAP[deck_id][1], metadata)
+                    small_export(deck_id, metadata)
 
     def test_every_deck_file_loads_through_the_vocabulary(self):
         gate_tags_lib = importlib.import_module("scripts.gate_tags_lib")
@@ -18425,7 +18376,7 @@ class HeldForComboTests(unittest.TestCase):
         found = {}
         for deck_id in ("titan-convergence", "the-white-forge", "eternal-agony", "zada-hedron-grinder",
                         "broodfire-hatchery", "gathering-shadow"):
-            text = small_export(exporter.DECK_MAP[deck_id][1])["goldfish"]["methodology"]
+            text = small_export(deck_id)["goldfish"]["methodology"]
             named = re.search(r"is cast like any other card\. In this deck: (.*?)\. Their own searches and returns are "
                               r"not performed \(reads low\)", text)
             self.assertEqual([part in text for part in (zones, limits, decided, bottomed, waits)], [True] * 5, deck_id)
@@ -18475,7 +18426,7 @@ class HeldForComboTests(unittest.TestCase):
                      "the deck casts it early for its mill; the goldfish casts it at its full cost and performs "
                      "neither the mill nor the return (reads low). ")
         after = "Not counted: life paid"
-        text = {deck_id: small_export(exporter.DECK_MAP[deck_id][1])["goldfish"]["methodology"]
+        text = {deck_id: small_export(deck_id)["goldfish"]["methodology"]
                 for deck_id in ("eternal-harvest", "the-white-forge")}
         self.assertEqual({deck_id: (rule + exception + after in value, rule + after in value)
                           for deck_id, value in text.items()},
@@ -19608,7 +19559,7 @@ class ExportManaCountsWiringTests(unittest.TestCase):
     the expected counts. Every turn is checked, and each turn's games differ
     from the next turn's, so counts taken from a neighbouring turn fail."""
 
-    def run_export(self, export_fn):
+    def run_export(self, deck_id):
         returned, handed = [], {}
         originals = {name: getattr(exporter, name)
                      for name in ("run_parallel", "derive_assessment", "compute_threat_density")}
@@ -19632,11 +19583,11 @@ class ExportManaCountsWiringTests(unittest.TestCase):
                 patch.object(exporter, "derive_assessment", derive_assessment), \
                 patch.object(exporter, "compute_threat_density", compute_threat_density), \
                 patch("builtins.print"):
-            export_fn(FLEET_METADATA)
+            exporter.export_deck(deck_id, FLEET_METADATA)
         return returned, handed
 
-    def check(self, export_fn):
-        returned, handed = self.run_export(export_fn)
+    def check(self, deck_id):
+        returned, handed = self.run_export(deck_id)
         self.assertEqual(len(returned), 1)
         games = returned[0]
         turns = range(1, exporter.NUM_TURNS + 1)
@@ -19648,12 +19599,12 @@ class ExportManaCountsWiringTests(unittest.TestCase):
                 with self.subTest(turn=turn, receiver=receiver):
                     self.assertEqual(handed[receiver][turn], games[turn])
 
-    def test_export_titan_hands_each_turn_its_own_games(self):
-        self.check(exporter.export_titan)
+    def test_a_colourless_export_hands_each_turn_its_own_games(self):
+        self.check("titan-convergence")
 
     def test_a_coloured_export_hands_each_turn_its_own_games(self):
-        # eternal-agony, through _export_colored (one mana-simulation run).
-        self.check(exporter.export_rakdos)
+        # eternal-agony (one mana-simulation run).
+        self.check("eternal-agony")
 
 
 class HybridManaCostTests(unittest.TestCase):
@@ -23732,12 +23683,28 @@ class CreatureEntryTableTests(unittest.TestCase):
                                 "Probe Dragon Commander", ["G"], "synthetic-henge")
 
 
-def small_export(export, metadata=FLEET_METADATA) -> dict:
+def small_export(deck_id, metadata=FLEET_METADATA) -> dict:
     """A deck's export as the fleet run makes it, with few games: only figures
     that do not depend on the number of games are read."""
     with patch.object(exporter, "NUM_GAMES", exporter.MANA_SIM_CHUNKS), \
             patch.object(exporter, "GOLDFISH_GAMES", 16), patch("multiprocessing.Pool", SerialPool):
-        return export(metadata)
+        return exporter.export_deck(deck_id, metadata)
+
+
+class FleetTests(unittest.TestCase):
+    """The two things that no run of the export shows of its list of decks and
+    of its tables by deck. What a run shows:
+    tests/test_simulation_json_exports.py."""
+
+    def test_every_deck_folder_is_on_the_list(self):
+        # A folder that neither data/index.json nor a module names is not
+        # exported, and no output says so.
+        folders = {path.parent.name for path in (exporter.PROJECT_ROOT / "data" / "commanders").glob("*/deck.json")}
+        self.assertEqual(set(exporter.DECKS), folders)
+
+    def test_the_tables_by_deck_name_decks_of_the_fleet(self):
+        # An entry under another id is never read, so no export shows it.
+        self.assertLessEqual({*exporter.OWN_FIGURES, *exporter.COMMANDER_TIMING_METHOD}, set(exporter.DECKS))
 
 
 class CommanderTimingMethodExportTests(unittest.TestCase):
@@ -23746,21 +23713,20 @@ class CommanderTimingMethodExportTests(unittest.TestCase):
     enters tapped in its two decks' mana simulations."""
 
     def test_the_decks_with_minas_tirith_say_it_reads_low_and_why(self):
-        for deck_id, export in (("anvil-chorus", exporter.export_anvil_chorus),
-                                ("the-white-forge", exporter.export_mono_white)):
+        for deck_id in ("anvil-chorus", "the-white-forge"):
             # No export shows it: the text is set whatever the deck holds.
             deck = json.loads((exporter.PROJECT_ROOT / "data" / "commanders" / deck_id / "deck.json").read_text())
             self.assertIn("Minas Tirith", [card["name"] for card in deck["decklist"]],
-                          f"{deck_id} no longer holds the card: take MINAS_TIRITH_METHOD out of its export")
-            method = small_export(export)["commanderTiming"]["method"]
+                          f"{deck_id} no longer holds the card: take it out of COMMANDER_TIMING_METHOD")
+            method = small_export(deck_id)["commanderTiming"]["method"]
             for part in ("Minas Tirith always enters tapped", "\"unless you control a legendary creature\"",
                          "no entry check reads one", "Reads low"):
-                with self.subTest(export=export.__name__, part=part):
+                with self.subTest(deck=deck_id, part=part):
                     self.assertIn(part, method)
 
     def test_the_export_writes_the_numbers_assumed(self):
         # The numbers are the declaration's (commander_less), by turn.
-        method = small_export(exporter.export_witherbloom)["commanderTiming"]["method"]
+        method = small_export("witherbloom-the-balancer")["commanderTiming"]["method"]
         for part in ("Llanowar Elves, Elves of Deep Shadow and Birds of Paradise",
                      "a fixed number of other creatures: none on turns 1 and 2, one on turns 3 and 4, two from "
                      "turn 5 on. ", "scripts/measure_witherbloom_creatures.py"):
@@ -23773,10 +23739,10 @@ class ColoredSourceAdequacyFetchlandTests(unittest.TestCase):
     of the lands it can find in the deck (the mana-table fix's addition,
     owner-approved 2026-11-30), not the basic land types printed on it."""
 
-    def by_color(self, export) -> dict:
+    def by_color(self, deck_id) -> dict:
         # The deck's export: the turn-3, turn-4 and turn-5 source counts it
         # publishes for each colour (read from deck text, not from games).
-        result = small_export(export)["reliabilityMetrics"]["coloredSourceAdequacy"]
+        result = small_export(deck_id)["reliabilityMetrics"]["coloredSourceAdequacy"]
         return {colour: (row["turn3Sources"], row["turn4Sources"], row["turn5Sources"])
                 for colour, row in result["byColor"].items()}
 
@@ -23822,7 +23788,7 @@ class ColoredSourceAdequacyFetchlandTests(unittest.TestCase):
         # value 3). Utopia
         # Sprawl is left out by another rule: an Aura is no mana permanent
         # here.
-        self.assertEqual(self.by_color(exporter.export_perpetual_bloom),
+        self.assertEqual(self.by_color("perpetual-bloom"),
                          {"G": (32, 32, 32), "W": (33, 33, 33)})
 
     def test_scorched_orbit_counts_each_fetchland_for_the_colours_it_finds(self):
@@ -23862,7 +23828,7 @@ class ColoredSourceAdequacyFetchlandTests(unittest.TestCase):
         # end step) and Horizon Explorer (mana value 3: its Lander token's
         # search for a basic land). Squandered Resources is left out by
         # another rule: an enchantment is no mana permanent here.
-        self.assertEqual(self.by_color(exporter.export_scorched_orbit),
+        self.assertEqual(self.by_color("scorched-orbit"),
                          {"B": (22, 23, 23), "R": (20, 22, 22), "G": (25, 26, 26)})
 
 
@@ -23888,7 +23854,7 @@ class ColoredSourceAdequacyFetchlandTests(unittest.TestCase):
         # Shrine, Indatha Triome and the others) are not basic. The Passage
         # counts for no white. The published white turn-3, turn-4 and turn-5
         # sources: 22, 23, 23 (23, 24, 24 if it counted).
-        self.assertEqual(self.by_color(exporter.export_wubg_poison)["W"], (22, 23, 23))
+        self.assertEqual(self.by_color("creeping-corruption")["W"], (22, 23, 23))
 
 
 class SpellLandFaceColourTests(unittest.TestCase):
@@ -23902,8 +23868,8 @@ class SpellLandFaceColourTests(unittest.TestCase):
     no deck's export reaches: a search finding a Pathway, and a spell // land
     card whose front makes mana."""
 
-    def by_color(self, export) -> dict:
-        result = small_export(export)["reliabilityMetrics"]["coloredSourceAdequacy"]
+    def by_color(self, deck_id) -> dict:
+        result = small_export(deck_id)["reliabilityMetrics"]["coloredSourceAdequacy"]
         return {colour: (row["turn3Sources"], row["turn4Sources"], row["turn5Sources"])
                 for colour, row in result["byColor"].items()}
 
@@ -23924,7 +23890,7 @@ class SpellLandFaceColourTests(unittest.TestCase):
         # Indulgence (mana value 2) and Rubble Rouser (3: "{T}, Exile a card
         # from your graveyard: Add {R}."). Red 23, 24, 24; without the
         # Pathway's back 22, 23, 23.
-        self.assertEqual(self.by_color(exporter.export_rakdos)["R"], (23, 24, 24))
+        self.assertEqual(self.by_color("eternal-agony")["R"], (23, 24, 24))
 
     def test_hoard_and_bleed_counts_its_spell_land_cards_named_by_their_fronts(self):
         # The deck lists Malakir Rebirth and Fell the Profane by their front
@@ -23941,7 +23907,7 @@ class SpellLandFaceColourTests(unittest.TestCase):
         # Pitiless Plunderer, Storm-Kiln Artist (4), whose Treasure reminder
         # text reads "Add one mana of any color". Black 32, 33, 35; without
         # the two backs 30, 31, 33.
-        self.assertEqual(self.by_color(exporter.export_hoard_and_bleed)["B"], (32, 33, 35))
+        self.assertEqual(self.by_color("hoard-and-bleed")["B"], (32, 33, 35))
 
     def test_eternal_harvest_counts_both_faces_of_its_pathway_named_by_its_front(self):
         # The deck lists Darkbore Pathway by its front name; its back,
@@ -23966,7 +23932,7 @@ class SpellLandFaceColourTests(unittest.TestCase):
         # Mana permanents: Birds of Paradise (1) and The Soul Stone (2:
         # "{T}: Add {B}."); Phyrexian Altar and Warren Soultrader (3). Black
         # 27, 29, 29; without the Pathway's front 26, 28, 28.
-        by_color = self.by_color(exporter.export_golgari)
+        by_color = self.by_color("eternal-harvest")
         self.assertEqual((by_color["G"], by_color["B"]), ((24, 26, 26), (27, 29, 29)))
 
     def sources(self, decklist: list, metadata: dict, colours: list) -> dict:
@@ -24009,7 +23975,7 @@ class TransformLandBackFrontFaceTests(unittest.TestCase):
     def verdant(self) -> tuple:
         deck = json.loads((Path(__file__).resolve().parent.parent / "data" / "commanders" / "verdant-tide"
                            / "deck.json").read_text())
-        return deck, exporter.sim_mono_green.build_decklist(deck)
+        return deck, exporter.DECKS["verdant-tide"].simulation.build_decklist(deck)
 
     def test_the_published_composition_reads_growing_rites_as_a_spell(self):
         """The exact average, which the export cannot show: it publishes one
@@ -24020,14 +23986,14 @@ class TransformLandBackFrontFaceTests(unittest.TestCase):
         # Freyalise), 64 other cards whose mana values sum to 219, Growing
         # Rites of Itlimoc's 3 among them.
         deck, decklist = self.verdant()
-        classified = exporter.sim_mono_green.classify_cards(decklist, FLEET_METADATA)
+        classified = exporter.DECKS["verdant-tide"].simulation.classify_cards(decklist, FLEET_METADATA)
         self.assertEqual((len(classified["lands"]), exporter.compute_avg_cmc(decklist, FLEET_METADATA)),
                          (35, 219 / 64))
 
     def test_the_export_publishes_growing_rites_as_a_spell(self):
         # verdant-tide's export: the composition counted by hand (99 cards,
         # 35 lands, mana value 219 / 64 = 3.42 over the 64 others).
-        result = small_export(exporter.export_verdant_tide)
+        result = small_export("verdant-tide")
         composition = result["deckComposition"]
         self.assertEqual((composition["totalCards"], composition["lands"], composition["avgCmc"]), (99, 35, 3.4))
 
@@ -24058,7 +24024,7 @@ class TransformLandBackFrontFaceTests(unittest.TestCase):
         # Anthropological Mission is an engine but an enchantment, and Samut
         # has the protection role alone.
         # The published examples (the first eight threats) name Ojer Axonil.
-        density = small_export(exporter.export_chain_ignition)["reliabilityMetrics"]["threatDensity"]
+        density = small_export("chain-ignition")["reliabilityMetrics"]["threatDensity"]
         self.assertEqual((density["count"], "Ojer Axonil, Deepest Might // Temple of Power" in density["examples"]),
                          (18, True))
 
@@ -24067,31 +24033,31 @@ class CompositionExportTests(unittest.TestCase):
     """The published composition: a spell // land card is a land (owner-approved
     2026-12-22, for every deck since 2026-12-29), a mana creature a spell."""
 
-    def composition(self, export) -> tuple:
-        composition = small_export(export)["deckComposition"]
+    def composition(self, deck_id) -> tuple:
+        composition = small_export(deck_id)["deckComposition"]
         return composition["lands"], composition["spells"], composition["rocks"]
 
     def test_hoard_and_bleed_publishes_fell_and_malakir_as_lands(self):
         # Counted by hand from the 99: 38 land cards, Fell the Profane and
         # Malakir Rebirth; five rocks; 54 others.
-        self.assertEqual(self.composition(exporter.export_hoard_and_bleed), (40, 54, 5))
+        self.assertEqual(self.composition("hoard-and-bleed"), (40, 54, 5))
 
     def test_zada_publishes_valakut_awakening_as_a_land(self):
         # Counted by hand from the 99: 33 land cards and Valakut Awakening;
         # Sol Ring; 64 others.
-        self.assertEqual(self.composition(exporter.export_zada), (34, 64, 1))
+        self.assertEqual(self.composition("zada-hedron-grinder"), (34, 64, 1))
 
     def test_perpetual_bloom_publishes_its_two_spell_land_cards_as_lands(self):
         # Counted by hand from the 99: 34 land cards, Witch Enchanter and Bala
         # Ged Recovery; Sol Ring and Arcane Signet; 61 others, the mana
         # creatures and Utopia Sprawl among them.
-        self.assertEqual(self.composition(exporter.export_perpetual_bloom), (36, 61, 2))
+        self.assertEqual(self.composition("perpetual-bloom"), (36, 61, 2))
 
     def test_verdant_tide_publishes_its_mana_creatures_as_spells(self):
         # Counted by hand from the 99: 34 land cards and Disciple of Freyalise;
         # Sol Ring and Necklace of Girion; 62 others, the nine mana
         # creatures among them.
-        self.assertEqual(self.composition(exporter.export_verdant_tide), (35, 62, 2))
+        self.assertEqual(self.composition("verdant-tide"), (35, 62, 2))
 
 
 class TransformFrontManaSourceTests(unittest.TestCase):
@@ -24132,7 +24098,7 @@ class TitanLandExportTests(unittest.TestCase):
     def export(self, hand, draws):
         deck = json.loads((Path(__file__).resolve().parent.parent / "data" / "commanders" / "titan-convergence"
                            / "deck.json").read_text())
-        rest = exporter.sim_titan.build_decklist(deck)
+        rest = exporter.DECKS["titan-convergence"].simulation.build_decklist(deck)
         for card in hand + draws:
             rest.remove(card)
         order = rest + list(reversed(draws)) + hand
@@ -24142,12 +24108,12 @@ class TitanLandExportTests(unittest.TestCase):
             def pinned(cards):
                 self.assertEqual(sorted(cards), sorted(order))
                 cards[:] = order
-            with patch.object(exporter.sim_titan.random, "shuffle", pinned):
+            with patch.object(random, "shuffle", pinned):
                 return real_run(*args)
 
         with patch.object(exporter, "NUM_GAMES", 1), patch.object(exporter, "GOLDFISH_GAMES", 16), \
                 patch("multiprocessing.Pool", SerialPool), patch.object(exporter, "run_parallel", pinned_run):
-            result = exporter.export_titan(FLEET_METADATA)
+            result = exporter.export_deck("titan-convergence", FLEET_METADATA)
         return ([result["manaByTurn"][str(turn)]["median"] for turn in (1, 2, 3)],
                 result["specialMetrics"]["etbTapped"])
 

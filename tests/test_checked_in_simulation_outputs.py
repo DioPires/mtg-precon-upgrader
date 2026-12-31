@@ -11,7 +11,7 @@ COMMANDERS_DIR = PROJECT_ROOT / "data" / "commanders"
 
 class CheckedInSimulationOutputTests(unittest.TestCase):
     def test_all_checked_in_simulation_outputs_validate(self):
-        expected_ids = [deck_id for deck_id, _, _ in exporter.DECKS]
+        expected_ids = list(exporter.DECKS)
         actual_ids = sorted(path.parent.name for path in COMMANDERS_DIR.glob("*/simulation.json"))
 
         self.assertEqual(actual_ids, sorted(expected_ids))
