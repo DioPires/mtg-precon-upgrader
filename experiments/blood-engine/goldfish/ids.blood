@@ -19,7 +19,7 @@ pub struct CardId {
 }
 
 /// A permanent of a game, from when it enters and for good, as `id(record)` is
-/// Python's: no later one gets it, whether or not this one leaves. `Entries` gives
+/// Python's: no later one gets it once this one has left (`Board.leave_last`). `Entries` gives
 /// them out, and the board alone has one.
 ///
 /// Four bytes: a game has no more permanents than the deck has cards, which
@@ -115,6 +115,13 @@ pub fn CardSet.new() -> CardSet {
     CardSet { words: [0; 4] }
 }
 
+/// The one card.
+pub fn CardSet.of(card: CardId) -> CardSet {
+    let set = CardSet.new()
+    set.insert(card)
+    set
+}
+
 pub fn CardSet.insert(mut set: CardSet, card: CardId) {
     let word = (card.raw >> 6).to_u64()
     set.words[word] |= 1u64 << (card.raw & 63)
@@ -122,6 +129,17 @@ pub fn CardSet.insert(mut set: CardSet, card: CardId) {
 
 pub fn CardSet.contains(set: CardSet, card: CardId) -> bool {
     set.words[(card.raw >> 6).to_u64()] >> (card.raw & 63) & 1 == 1
+}
+
+/// How many of them are among the others.
+pub fn CardSet.common(set: CardSet, others: CardSet) -> u64 {
+    let common: u64 = 0
+    for word in 0..4 { common += (set.words[word] & others.words[word]).popcount() }
+    common
+}
+
+pub fn CardSet.meets(set: CardSet, others: CardSet) -> bool {
+    set.common(others) > 0
 }
 
 pub fn CardSet.remove(mut set: CardSet, card: CardId) {

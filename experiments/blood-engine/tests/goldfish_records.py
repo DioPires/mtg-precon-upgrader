@@ -8,7 +8,7 @@ import goldfish_reference
 import python_baseline
 from records import GAMES
 
-RANDOM_DECKS = int(os.environ.get("BLOOD_RANDOM_DECKS", "40"))      # of goldfish_decks.at_random: seeds from 0
+RANDOM_DECKS = int(os.environ.get("BLOOD_RANDOM_DECKS", "40"))      # each way to draw them: seeds from 0
 GOLDFISH_GAMES = min(GAMES, goldfish_reference.exporter.GOLDFISH_GAMES)      # a deck; the export's 10,000 at most
 EXPORTED = 10_000               # the games a deck of the committed figures
 

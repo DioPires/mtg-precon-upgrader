@@ -177,11 +177,51 @@ def wrong_values(value, kind) -> Iterator[tuple[str, Callable]]:
 # --- The three things that cross, right ---
 
 
+EVERY_MANA = dict.fromkeys(("generic", *goldfish_tables.COLOURS), 1)
+
+
+def hybrid(value) -> None:
+    """Each cost in it, a cost that has a hybrid symbol too."""
+    if isinstance(value, dict) and "total" in value and "hybrid" not in value:
+        value |= {"hybrid": [frozenset("RG")], "total": value["total"] + 1}
+    for each in value.values() if isinstance(value, dict) else value if isinstance(value, list) else ():
+        hybrid(each)
+
+
+def engines(names: list[str]) -> dict:
+    """The engines that zada-hedron-grinder has not, of its cards: another in each place that names one."""
+    cards = iter(names)
+
+    def one(*keys: str) -> dict:
+        return {key: next(cards) for key in keys}
+
+    def some(*keys: str) -> dict:
+        return {key: {next(cards)} for key in keys}
+    return {
+        "hatchEngine": {
+            "activationCost": EVERY_MANA, "sorceryOutletCost": EVERY_MANA, "maxEggsPerTurn": 1,
+            "maxHatchesPerTurn": 3, "sorceryOutletDraw": 2, "untapStepActivations": 3,
+            "entryEggNames": {next(cards): 2},
+            **one("sorceryOutletName", "untapperName", "untapperRequiresName", "untapStepName",
+                  "entryEggDoublerName", "legendaryTriggerDoublerName"),
+            **some("instantOutletNames", "limitedOutletNames", "combatOutletNames", "tokenDoublerNames",
+                   "extraHatchNames", "landfallEggNames", "combatHatchNames")},
+        "hasteSources": {**some("printedHasteNames", "entryGatedNames"), "staticNames": set(),
+                         "staticPairs": [(names[0], names[1])]},
+        "combatModifiers": {
+            "maxCombatPhases": 3, "powerGateThreshold": 4, "paidCombatCost": EVERY_MANA,
+            "exertCombatNames": set(), **one("legendaryTriggerDoublerName", "paidCombatName"),
+            **some("teamDoublerNames", "largestDoublerNames", "doubleStrikeGrantNames", "extraCombatAttackerNames",
+                   "powerGatedCombatNames")}}
+
+
 def set_up() -> dict:
     """zada-hedron-grinder's, with what it lacks: a value for each key that may be
     missing, a land search, a card that makes every creature every type, a land that
     a legendary creature lets in untapped, convoke, a card's reducer for which the
-    deck has no card."""
+    deck has no card; and what broodfire-hatchery's has: a fetch land, a hybrid symbol,
+    a creature by devotion, a trigger as a creature enters, a spell that the greatest
+    power makes cheaper, haste from an Equipment, and three engines."""
     context = copy.deepcopy(ZADA.context)
     first, *_, last = context["profiles"].values()
     last["landRamp"] = {"count": 1, "toHand": 1, "basicOnly": True, "allowedSubtypes": {"Mountain"},
@@ -189,12 +229,23 @@ def set_up() -> dict:
     context["spellCostReducers"]["allCreatureTypes"] = (last["name"],)
     context["profiles"]["Mountain"]["landEntry"] = ("legendaryCreature",)
     for card in (first, last):
-        card.update(tapUsed=False, manaReserve=False, landEngineHeld=False, stationBody=False, xPaid=0, urzaKeep=True)
+        card.update(tapUsed=False, manaReserve=card is last, landEngineHeld=False, stationBody=False, xPaid=0,
+                    urzaKeep=True)
     context["spellCostReducers"]["reducers"].update({
         "Absent": {"amount": 1, "spells": "creature", "creatureType": "Elf"},
-        "Absent too": {"amount": "convoke", "self": True}, first["name"]: {"amount": "convoke", "self": True}})
+        "Absent too": {"amount": "convoke", "self": True}, first["name"]: {"amount": "convoke", "self": True},
+        last["name"]: {"amount": "greatestPower", "self": True}})
+    context["profiles"]["Mountain"]["landCrack"] = {
+        "count": 1, "toHand": 0, "basicOnly": True, "allowedSubtypes": {"Mountain"}, "entersTapped": False,
+        "untapIf": None, "perType": [], "sharedType": False}
+    last.update(conditionalCreature=True, creatureDevotion=(frozenset("RG"), 7))
+    context["comboLines"][0]["readyHaste"]["equip"] = {"Skullclamp": last["manaCost"]}
+    hybrid(context)
+    context.update(engines(sorted(context["profiles"])))
     return {"decklist": ZADA.decklist, "context": context, "meaningful_threshold": ZADA.threshold,
-            "the exporter": {name: vars(exporter)[name] for name in goldfish_tables.MODULE.keys}}
+            "the exporter": {name: vars(exporter)[name] for name in goldfish_tables.MODULE.keys} | {
+                "CREATURE_ENTRY_TRIGGERS": {first["name"]: {"counters": 1, "draws": 1}},
+                "ENTRY_TRIGGER_DOUBLER": last["name"]}}
 
 
 def tables_of(whole: dict):
@@ -233,22 +284,40 @@ FLAGS = {
     "the set-up": {f"{PROFILE}.{key}" for key in (
         "isLand", "isPermanent", "isThreat", "isDraw", "isInteraction", "manaTapsSelf", "vigilance", "entersTapped",
         "drawTapsSelf", "libraryLand", "libraryBasic", "changeling", "isColorless", "targetsOnlyCreature", "tapUsed",
-        "landRamp|1.basicOnly", "landRamp|1.entersTapped")} | {
+        "landRamp|1.basicOnly", "landRamp|1.entersTapped", "landCrack|1.basicOnly", "manaReserve",
+        "conditionalCreature")} | {
             ".context.spellCostReducers|1.reducers.*|1.self", f"{FETCH}.use.frontPermanent",
             f"{DELIVERY}.use.frontPermanent"},
     "the request": {f".tables.cards.*.{key}" for key in (
         "is_land", "is_permanent", "is_creature", "is_legendary", "is_interaction", "is_threat", "is_draw",
         "taps_for_mana", "vigilance", "enters_tapped", "library_land", "library_basic", "tap_used", "reserved",
         "mulligan_keep", "line_member", "early", "search|0.basic_only", "search|0.enters_tapped")} | {
-            ".tables.combo_lines.*.pieces.*.cast_from_hand"},
+            ".tables.combo_lines.*.pieces.*.cast_from_hand", ".tables.cracks.*.basic_only"},
     "the answer": set(),
 }
+SETS = {        # the names of an engine's cards
+    "hatchEngine": ("instantOutletNames", "limitedOutletNames", "combatOutletNames", "tokenDoublerNames",
+                    "extraHatchNames", "landfallEggNames", "combatHatchNames"),
+    "hasteSources": ("printedHasteNames", "entryGatedNames"),
+    "combatModifiers": ("teamDoublerNames", "largestDoublerNames", "doubleStrikeGrantNames",
+                        "extraCombatAttackerNames", "powerGatedCombatNames")}
+ONES = {        # and of its one card of a kind
+    "hatchEngine": ("sorceryOutletName", "untapperName", "untapperRequiresName", "untapStepName",
+                    "entryEggDoublerName", "legendaryTriggerDoublerName"),
+    "combatModifiers": ("legendaryTriggerDoublerName", "paidCombatName")}
+ABILITY_COSTS = {".context.hatchEngine|1.activationCost", ".context.hatchEngine|1.sorceryOutletCost",
+                 ".context.combatModifiers|1.paidCombatCost"}
 TEXTS = {
     # Any text, for its kind. A name of no card is refused by another rule.
     "the set-up": {".decklist.*", ".context.commanderName", f"{PROFILE}.name", f"{PROFILE}.typeLine",
                    f"{PROFILE}.typeWords.*", ".context.assemblyLines.*.slots.*.members.*",
                    ".context.spellCostReducers|1.allCreatureTypes.*",
                    ".context.spellCostReducers|1.reducers.*|0.creatureType",
+                   # Of an engine's cards, one that the deck has not.
+                   *(f".context.{engine}|1.{key}.*" for engine, keys in SETS.items() for key in keys),
+                   *(f".context.{engine}|1.{key}" for engine, keys in ONES.items() for key in keys),
+                   ".context.hasteSources|1.staticPairs.*.0", ".context.hasteSources|1.staticPairs.*.1",
+                   ".the exporter.ENTRY_TRIGGER_DOUBLER",
                    *(f".context.{key}.*" for key in ("mulliganKeep", "reservedPieces", "lineMembers", "earlyCasts",
                                                      "handOnlyPieces"))},
     "the request": {".tables.cards.*.name"},
@@ -259,14 +328,20 @@ NONE = {
                    f"{PROFILE}.landEntry",      # of a card that is no land: a rule of its own for the others
                    *(f"{PROFILE}.{key}" for key in (
                        "onceRearm", "manaTurns", "imprint", "landEntryCost", "landFaces", "landFetch", "landCrack",
-                       "eachLandIs", "landGrant", "enchantsLandType", "creatureDevotion")),
+                       "eachLandIs", "landGrant", "enchantsLandType", "creatureDevotion", "landCrack|1.untapIf")),
                    *(f".context.{key}" for key in (
                        "cascade", "copyEngine", "tokenEngine", "deployEngine", "drawEngines", "amassEngine",
                        "hatchEngine", "tokenMakers", "lifeGainEngine", "hasteSources", "combatModifiers",
                        "pingEngine", "landEngine")),
                    f"{COMBO}.startPiece", f"{COMBO}.extraCost", f"{FETCH}.use.extra", f"{DELIVERY}.use.extra"},
-    "the request": {".tables.cards.*.entry", ".tables.cards.*.search", ".tables.copy_engine"},
-    "the answer": {".chunks.*.*.assembly.*"},
+    "the request": {".tables.cards.*.entry", ".tables.cards.*.search", *(f".tables.{field}" for field in (
+        "copy_engine", "entry_triggers", "haste_sources", "hatch_engine", "combat_modifiers")),
+                    ".tables.entry_triggers|0.doubler",
+                    *(f".tables.hatch_engine|0.{field}" for field in (
+                        "sorcery_outlet", "entry_doubler", "legendary_doubler", "untapper", "untapper_requires",
+                        "untap_step")),
+                    ".tables.combat_modifiers|0.legendary_doubler", ".tables.combat_modifiers|0.paid_combat"},
+    "the answer": {".chunks.*.*.assembly.*", ".chunks.*.*.work|0.searches"},
 }
 EMPTY = {       # what may hold nothing
     "the set-up": {".decklist", ".context.commanderColors", ".context.assemblyLines", f"{PROFILE}.typeLine",
@@ -275,18 +350,28 @@ EMPTY = {       # what may hold nothing
                    ".the exporter.CREATURE_ENTRY_TRIGGERS", f"{PROFILE}.landEntry|4.1",
                    ".context.comboLines", ".context.assemblyLines.*.fetches.*", f"{COMBO}.deliveries.*",
                    f"{DELIVERY}.parts", f"{COMBO}.readyPieces", f"{COMBO}.castFromHand",
-                   f"{COMBO}.readyHaste.static", f"{COMBO}.readyHaste.instant",
+                   f"{COMBO}.readyHaste.static", f"{COMBO}.readyHaste.instant", f"{COMBO}.readyHaste.equip",
+                   *(f".context.{engine}|1.{key}" for engine, keys in SETS.items() for key in keys),
+                   ".context.hatchEngine|1.entryEggNames", ".context.hasteSources|1.staticPairs", *ABILITY_COSTS,
                    *(f".context.{key}" for key in ("mulliganKeep", "reservedPieces", "lineMembers", "earlyCasts",
                                                    "handOnlyPieces")),
                    *(f"{PROFILE}.{key}" for key in ("typeWords", "colors", "manaAtoms", "manaOnCast", "landTypes",
-                                                    "librarySubtypes", "landRamp|1.allowedSubtypes"))},
+                                                    "librarySubtypes", "landRamp|1.allowedSubtypes",
+                                                    "landCrack|1.allowedSubtypes", "devotionSymbols"))},
     "the request": {".chunks", ".tables.commander_colours", ".tables.reducers", ".tables.reducers.*.matches",
                     ".tables.convoke", ".tables.every_type_cards", ".tables.assembly_lines",
                     ".tables.assembly_lines.*.slots.*", ".tables.assembly_lines.*.fetches.*",
                     ".tables.assembly_lines.*.fetches",     # a line that no tutor fills
-                    ".tables.combo_lines", ".tables.mana_on_cast",
-                    *(f".tables.combo_lines.*.{key}" for key in ("ready", "haste_static", "haste_instants",
-                                                                 "pieces.*.supplies")),
+                    *(f".tables.{field}" for field in ("combo_lines", "mana_on_cast", "cracks", "reserves",
+                                                       "symbols", "greatest_power")), ".tables.cracks.*.types",
+                    *(f".tables.hatch_engine|0.{key}" for key in (
+                        "instant_outlets", "limited_outlets", "combat_outlets", "entry_eggs", "landfall_eggs",
+                        "token_doublers", "extra_hatches", "combat_hatches")),
+                    *(f".tables.haste_sources|0.{key}" for key in ("printed", "entering", "pairs")),
+                    *(f".tables.combat_modifiers|0.{key}" for key in (
+                        "team_doublers", "largest_doublers", "double_strikes", "extra_combats", "gated_combats")),
+                    *(f".tables.combo_lines.*.{key}" for key in (
+                        "ready", "haste_static", "haste_equip", "haste_instants", "pieces.*.supplies")),
                     *(f".tables.copy_engine|0.{key}" for key in ("spells", "copied", "creatures", "makers")),
                     *(f".tables.cards.*.{key}" for key in ("colours", "makes", "land_types", "library_types",
                                                            "entry|3.types", "search|0.types"))},
@@ -294,12 +379,16 @@ EMPTY = {       # what may hold nothing
 }
 MAY_LACK = {(PROFILE, f"no {key}") for key in (
     "tapUsed", "manaReserve", "landEngineHeld", "stationBody", "xPaid", "urzaKeep")} | {
+    (cost, "no hybrid") for cost in (f"{FETCH}.use.useCost",)} | {        # the fetch's own is what is read
     (".context.spellCostReducers", "no allCreatureTypes"), (".context.spellCostReducers", "no notModeled"),
     (".context.spellCostReducers|1.reducers.*", "no creatureType"),
+    (".context.hatchEngine|1.entryEggNames", "a dict"),         # {"a": 1}: a card that the deck has not
+    (".chunks.*.*.work", "no searches")} | {(cost, f"no {mana}") for cost in ABILITY_COSTS for mana in EVERY_MANA} | {
     (".the exporter.CAST_TURN_ACTIVATION_DRAW", "a dict")}          # {"a": 1}: a card that draws one
 # Of the kind declared, and refused by a rule between parts: with the path to the part that misses it,
 ELSEWHERE = {"the set-up": {(".context.profiles", "an empty one"): ("the set-up", "the decklist and the commander")},
-             "the request": {(".tables.cards", "an empty one"): ("the request", "tables", "commander")},
+             "the request": {(".tables.cards", "an empty one"): ("the request", "tables", "commander"),
+                             (".tables.gods", "an empty one"): ("the request", "tables", "symbols")},
              "the answer": {}}
 # or in the rule's own words, with no path: how they begin, "{N}" for the key N of the place.
 PERMUTATION = "deal: game {3} is not a permutation of the decklist: too many of [], too few of ["
@@ -326,7 +415,7 @@ ANOTHER_RULE = {
 NOT_CARRIED = {
     *(f".context.{key}" for key in ("imprintKeep", "heldAlternatives", "castSubstitutes", "earlyMoved")),
     *(f"{PROFILE}.{key}" for key in (
-        "landOutputs", "printedPower", "devotionSymbols", "subtypes", "isBasic", "libraryTypeWords", "wastedAhead",
+        "landOutputs", "subtypes", "isBasic", "libraryTypeWords", "wastedAhead",
         "tapAbility", "libraryColors", "libraryChangeling", "manaVerdicts", "urzaKeep")),
     *(f"{place}.use.{key}" for place in (FETCH, DELIVERY) for key in (
         "abilityCost", "mode", "targets", "subtypes", "colors", "mvCap", "mvExact", "mvOdd", "bargain", "xCount",
@@ -335,7 +424,7 @@ NOT_CARRIED = {
     *(f".context.assemblyLines.*.{key}" for key in ("name", "pieces", "requiresCommander", "description", "xRefused")),
     ".context.assemblyLines.*.slots.*.noPriority", ".context.spellCostReducers|1.notModeled",
     *(f".the exporter.{key}" for key in (
-        "ENTRY_TRIGGER_DOUBLER", "LOTUS_TOKEN", "X_SPELL_DRAW", "X_SPELL_MIN_X", "CARD_TYPE_WORDS",
+        "LOTUS_TOKEN", "X_SPELL_DRAW", "X_SPELL_MIN_X", "CARD_TYPE_WORDS",
         "LAND_SUBTYPE_COLORS", "gate_tags_lib")),
 }
 
@@ -357,7 +446,7 @@ def right(tree: str, spot: Spot, said: str) -> bool:
     path = spot.path
     return (said == "a bool" and path in FLAGS[tree] or said == "a text" and path in TEXTS[tree]
             or said == "None" and path in NONE[tree] or said == "an empty one" and path in EMPTY[tree]
-            or tree == "the set-up" and (path, said) in MAY_LACK)
+            or tree != "the request" and (path, said) in MAY_LACK)
 
 
 def at(value, keys: tuple):
@@ -417,7 +506,7 @@ def path_to(tree: str, whole, spot: Spot, said: str, value) -> list[tuple]:
         into = ["a"]
     elif said == "a name that is not the key":
         return [(*path, f"{name}'", "name") for path in paths for name in value]
-    elif said == "a subclass of text in it" and isinstance(spot.kind, Each):
+    elif said == "a subclass of text in it" and isinstance(spot.kind, (Each, Items)):
         first = next(index for index, each in enumerate(value) if type(each) is str)
         into = range(len(value)) if isinstance(value, (set, frozenset)) else [first]
     return [(*path, key) for path in paths for key in into] if into else paths

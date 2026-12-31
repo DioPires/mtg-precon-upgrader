@@ -10,6 +10,9 @@ field at a time, and with values drawn at random.
 BLOOD_PARITY_GAMES sets the games a deck, the export's 10,000 at most: only those
 are held to the committed figures, fewer to an export of as many run now.
 BLOOD_RANDOM_DECKS sets how many decks are drawn at random (default: 40).
+BLOOD_PYTHON_PROCESSES sets how many processes play Python's games of those, ahead
+of their tests (default: 8; 0: none, each game is played in its test, where a
+count of what Python does can see it).
 
 Python plays its own seeded games; the binary plays the libraries that their
 shuffles gave. A game is compared whole: every figure of every turn, the assembly
@@ -26,7 +29,8 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, replace
 from functools import cache, partial
 from itertools import combinations_with_replacement
@@ -44,13 +48,16 @@ import goldfish_reference
 import goldfish_run
 import run
 from goldfish_records import GOLDFISH_GAMES, RANDOM_DECKS, published
-from goldfish_tables import MOST, AssemblyLine, ComboLine, Fetch, Piece, Reducer, Tables, TokenMaker, tables_of
-from goldfish_wire import TURN_FIELDS, Dealt, Game, Orders, Seeded, Start, encode, request_of
+from goldfish_tables import (
+    MOST, AssemblyLine, CombatModifiers, ComboLine, Fetch, HasteSources, NeedsLandType, Piece, Reducer, Tables,
+    TokenMaker, tables_of)
+from goldfish_wire import TURN_FIELDS, Dealt, Game, Orders, Request, Seeded, Start, encode, request_of
 
-DECKS = {deck_id: goldfish_reference.load(deck_id) for deck_id in goldfish_run.PLAYS[goldfish_run.ZADA]}
+DECKS = {deck_id: goldfish_reference.load(deck_id) for deck_id in goldfish_run.PLAYS[goldfish_run.BROODFIRE]}
 TABLES_OF = {deck_id: tables_of(deck.decklist, deck.context, deck.threshold) for deck_id, deck in DECKS.items()}
 ANVIL, TABLES = DECKS["anvil-chorus"], TABLES_OF["anvil-chorus"]
 ZADA, WITH_LINES = DECKS["zada-hedron-grinder"], TABLES_OF["zada-hedron-grinder"]
+HATCHING = TABLES_OF["broodfire-hatchery"]
 DECK = TABLES.decklist
 PLAINS, SOL_RING, STOIC = map(ANVIL.names.index, ("Plains", "Sol Ring", "Stoic Farmer"))
 MANY = len(TABLES.cards)
@@ -75,6 +82,15 @@ class Plays(NamedTuple):
     @property
     def binary(self) -> Path:
         return run.binary_of(self.label, stages=goldfish_run.STAGES)
+
+    def answers(self, request: Request, python: list[list[Game]]) -> bool:
+        """Whether the binary's games are Python's, with the searches where it counts them."""
+        return answers(self.binary, request, python)
+
+
+def answers(binary: Path, request: Request, python: list[list[Game]]) -> bool:
+    found = goldfish_run.played(binary, request).answer.chunks
+    return found == [goldfish_run.as_counted_by(binary, games) for games in python]
 
 
 PLAYS = [Plays(label, DECKS[deck_id], TABLES_OF[deck_id])
@@ -115,6 +131,7 @@ def test_the_exports_games_and_the_published_figures(plays, monkeypatch):
     monkeypatch.setattr(goldfish_reference.exporter, "GOLDFISH_GAMES", GOLDFISH_GAMES)
     label, deck, tables = plays
     games, orders, python = exports(deck.deck_id)
+    games = [goldfish_run.as_counted_by(plays.binary, chunk) for chunk in games]
     assert sum(map(len, games)) == GOLDFISH_GAMES
     loads = os.getloadavg()[0]
     traced = goldfish_run.played(plays.binary, request_of(tables, orders, "digest"))
@@ -142,9 +159,10 @@ def test_each_question_and_each_kind_of_deal(plays):
     _, deck, tables = plays
     seeded = Seeded(seed=5, games=60)
     games, orders = goldfish_reference.play(deck, seeded, "full")
+    games = goldfish_run.as_counted_by(plays.binary, games)
     kept = [game[0] for game in orders.games if len(game) == 1]
     hands = Dealt(games=[Start(hand=order[:-8:-1], library=order[:-7]) for order in kept])
-    dealt, _ = goldfish_reference.play(deck, hands, "full")
+    dealt = goldfish_run.as_counted_by(plays.binary, goldfish_reference.play(deck, hands, "full")[0])
     alone = [Orders(games=[game]) for game in orders.games]     # no game leaves the next one anything
     found = goldfish_run.played(plays.binary, request_of(
         tables, [orders, hands, *alone, orders], "full")).answer.chunks
@@ -156,13 +174,20 @@ def test_each_question_and_each_kind_of_deal(plays):
     assert {game.shuffles for game in games} == {1, 2, 3} and all(game.work.questions for game in games)
 
 
-@pytest.mark.parametrize("plays, changed", each_with(lambda plays: goldfish_fields.variants(plays.tables)))
-def test_a_deck_without_one_field(plays, changed):
+@cache
+def without(deck_id: str, field: str) -> tuple[list[Game], Orders]:
+    """Python's games of the deck's tables without it: once for all the binaries that play them."""
+    with goldfish_fields.playing_from(dict(goldfish_fields.variants(TABLES_OF[deck_id]))[field]) as deck:
+        return goldfish_reference.play(deck, Seeded(seed=14599011, games=20), "digest")
+
+
+@pytest.mark.parametrize("plays, field, changed", each_with(lambda plays: (
+    (field, field, changed) for field, changed in goldfish_fields.variants(plays.tables))))
+def test_a_deck_without_one_field(plays, field, changed):
     """Each field of the tables put to a value that says nothing (bench/goldfish_fields.py): other games, on
     which the two agree again."""
-    with goldfish_fields.playing_from(changed) as deck:
-        games, orders = goldfish_reference.play(deck, Seeded(seed=14599011, games=20), "digest")
-    assert goldfish_run.played(plays.binary, request_of(changed, [orders], "digest")).answer.chunks == [games]
+    games, orders = without(plays.deck.deck_id, field)
+    assert plays.answers(request_of(changed, [orders], "digest"), [games])
 
 
 @pytest.mark.parametrize("turns", [0, 1])
@@ -170,15 +195,34 @@ def test_a_game_of_no_turns_and_of_one(plays, turns):
     changed = replace(plays.tables, turns=turns)
     with goldfish_fields.playing_from(changed) as deck:
         games, orders = goldfish_reference.play(deck, Seeded(seed=1, games=5), "full")
-    assert goldfish_run.played(plays.binary, request_of(changed, [orders], "full")).answer.chunks == [games]
+    assert plays.answers(request_of(changed, [orders], "full"), [games])
     assert {len(game.turns) for game in games} == {turns}
+
+
+PROCESSES = int(os.environ.get("BLOOD_PYTHON_PROCESSES", "8"))
+
+
+@pytest.fixture(scope="module")
+def pythons_games(request):
+    """``goldfish_decks.games_of``: what this run asks of it is played ahead, by ``PROCESSES`` of them."""
+    if not PROCESSES:
+        yield goldfish_decks.games_of
+        return
+    of_the_test = [item.callspec.params for item in request.session.items
+                   if getattr(item, "originalname", "") == "test_a_deck_drawn_at_random"]
+    pool = ProcessPoolExecutor(PROCESSES)
+    played = {which: pool.submit(goldfish_decks.games_of, *which) for which in dict.fromkeys(
+        (params["plays"].deck.deck_id, params["draw"], params["seed"]) for params in of_the_test)}
+    yield lambda *which: played[which].result()
+    pool.shutdown(cancel_futures=True)
 
 
 def drawn(plays: Plays) -> Iterable[tuple]:
     """How a deck's tables are drawn at random, and the seeds."""
-    lines = (goldfish_decks.with_lines, goldfish_decks.short_of_a_colour) if plays.tables.combo_lines else ()
-    return ((f"{draw.__name__}-{seed}", draw, seed) for draw in (goldfish_decks.at_random, *lines)
-            for seed in (*range(RANDOM_DECKS), *FURTHER.get(draw.__name__, ())))
+    lines = ("with_lines", "short_of_a_colour") if plays.tables.combo_lines else ()
+    engines = ("with_engines",) if plays.tables.hatch_engine else ()
+    return ((f"{draw}-{seed}", draw, seed) for draw in ("at_random", *lines, *engines)
+            for seed in (*range(RANDOM_DECKS), *FURTHER.get(draw, ())))
 
 
 # Decks that show what none of the first forty does: two ways that cost as much, in their order (52); a second copy of a
@@ -188,14 +232,12 @@ FURTHER = {"with_lines": (52, 215, 658), "short_of_a_colour": (79, 259)}
 
 
 @pytest.mark.parametrize("plays, draw, seed", each_with(drawn))
-def test_a_deck_drawn_at_random(plays, draw, seed):
-    changed = draw(seed, plays.tables)
-    with goldfish_fields.playing_from(changed) as deck:
-        games, orders = goldfish_reference.play(deck, Seeded(seed=seed, games=10), "full")
+def test_a_deck_drawn_at_random(pythons_games, plays, draw, seed):
+    changed, games, orders = pythons_games(plays.deck.deck_id, draw, seed)
     found = goldfish_run.played(plays.binary, request_of(changed, [orders], "full")).answer.chunks
     for number, (question, asked) in enumerate(zip(*(game.work.questions for game in (games[0], found[0][0])))):
         assert asked == question, f"question {number} of the first game"
-    assert found == [games]
+    assert found == [goldfish_run.as_counted_by(plays.binary, games)]
 
 
 @pytest.mark.parametrize("medallion, horn", [("colourless", "noncreature"), ("colourless7", "artifact"),
@@ -215,7 +257,7 @@ def test_other_reducers_and_a_tap_that_draws_nothing(binary, medallion, horn):
     games, orders = goldfish_reference.play(changed, seeded, "full")
     assert games != goldfish_reference.play(ANVIL, seeded, "full")[0]
     tables = tables_of(changed.decklist, context, changed.threshold)
-    assert goldfish_run.played(binary, request_of(tables, [orders], "full")).answer.chunks == [games]
+    assert answers(binary, request_of(tables, [orders], "full"), [games])
 
 
 # --- Games worked out by hand, for what the decks above do not show ---
@@ -247,7 +289,7 @@ def game_of_a_hand(binary, hand: list[int], cards: dict[int, dict], library: lis
         games, _ = goldfish_reference.play(deck, deal, "full")
     found = goldfish_run.played(binary, request_of(changed, [deal], "full")).answer.chunks[0][0]
     assert found.work.questions == games[0].work.questions
-    assert found == games[0]
+    assert [found] == goldfish_run.as_counted_by(binary, games)
     return games[0]
 
 
@@ -315,18 +357,177 @@ def test_of_two_symbols_as_scarce_the_first_is_paid_first(binary):
     assert pays[28].endswith(f":{used}:{used}") and len(pays) == 29
 
 
+# The same of what a deck with more than one combat a turn has.
+
+
+@pytest.mark.parametrize("copies, later, dealt", [(True, False, 3), (False, False, 4), (True, True, 4)],
+                         ids=["twins", "two cards", "a copy that entered later"])
+def test_a_creature_kept_home_that_is_as_one_that_attacked_attacks_in_the_next_combat(copies, later, dealt):
+    # Two creatures of power 1 that tap for {R}{R}, and one more combat for {R}, each time. In turn 3 the first attacks
+    # and the second stays home for the {R}: 1. What it leaves would keep the second home again, 1, for one combat more,
+    # 2. But Python asks whether it is among the first attackers by what it is (10591 to 10595), and a second copy that
+    # entered with the first is as it is: both attack in the second combat, 2, with no mana left for a third.
+    first, second, sells, blank = OTHERS
+    second = first if copies else second
+    creature = CREATURE | dict(combat=1, mana_delay=1, makes=["R", "R"], taps_for_mana=True, vigilance=False)
+    drawn = [second if later else blank, blank]          # the last is the first drawn, in turn 1
+    game = game_of_a_hand(
+        run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
+        [first, blank if later else second, sells], {
+            first: creature, second: creature, sells: CREATURE | dict(is_creature=False, combat=0),
+            blank: dict(cost=replace(FREE, generic=30)), TABLES.commander: dict(cost=replace(FREE, generic=30))},
+        library=drawn, powers=[0] * MANY, combat_modifiers=CombatModifiers(
+            most_phases=4, team_doublers=[], largest_doublers=[], double_strikes=[], extra_combats=[], gated_combats=[],
+            gate_power=7, legendary_doubler=None, paid_combat=sells, paid_combat_cost=replace(FREE, R=1)))
+    assert game.turns[2][TURN_FIELDS.index("combat")] == dealt
+
+
+def test_only_the_attackers_up_to_the_first_of_enough_power_are_looked_at():
+    # Three creatures for nothing, of printed power 1, 7 and 0, attack from turn 2, the first two turns' combats one
+    # after another; with the first among them each turn adds a combat, since the second has the 7. The third is not
+    # looked at: 2 a turn, for 9 turns. In the added combat the three are looked for among the first's attackers.
+    gated, strong, weak, _ = OTHERS
+    binary = run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES)
+    game = game_of_a_hand(
+        binary, [gated, strong, weak], {**{card: CREATURE | dict(combat=1, vigilance=False) for card in OTHERS[:3]},
+                                        TABLES.commander: dict(cost=replace(FREE, generic=30))},
+        powers=[{gated: 1, strong: 7}.get(card, 0) for card in range(MANY)], combat_modifiers=CombatModifiers(
+            most_phases=4, team_doublers=[], largest_doublers=[], double_strikes=[], extra_combats=[],
+            gated_combats=[gated], gate_power=7, legendary_doubler=None, paid_combat=None, paid_combat_cost=FREE))
+    assert [turn[TURN_FIELDS.index("combat")] for turn in game.turns] == [0] + [6] * 9
+    assert (game.work.searches.powers_compared, game.work.searches.first_attackers) == (18, 27)
+
+
+def test_haste_for_a_spell_that_is_no_permanent_is_looked_for_on_an_empty_battlefield():
+    # A deck without lands, whose commander costs {30}: the spell, for nothing, resolves with nothing out.
+    spell = OTHERS[0]
+    game = game_of_a_hand(
+        run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES), [spell], {
+            spell: dict(cost=FREE, search=None, is_permanent=False, is_creature=False),
+            TABLES.commander: dict(cost=replace(FREE, generic=30))},
+        haste_sources=HasteSources(printed=[spell], entering=[], pairs=[]))
+    assert {tuple(turn) for turn in game.turns} == {(0,) * len(TURN_FIELDS)}
+    assert (game.work.searches.set_entry_ready_turn, game.work.searches.team_haste_active) == (1, 0)
+
+
+# broodfire-hatchery's own tables, but for the cards of the deck: what Python looks for though it is known.
+
+
+def of_the_hatchery(hand: list[str], library: list[str], tables: Tables = HATCHING) -> Game:
+    """A game from this hand and this library, whose first card is its top: Python's, which the binary gives."""
+    numbers = [card.name for card in tables.cards].index
+    deal = Dealt(games=[Start(hand=list(map(numbers, hand)), library=list(map(numbers, reversed(library))))])
+    changed = replace(tables, decklist=deal.games[0].hand + deal.games[0].library)
+    with goldfish_fields.playing_from(changed) as deck:
+        [game], _ = goldfish_reference.play(deck, deal, "full")
+    [[found]] = goldfish_run.played(run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
+                                    request_of(changed, [deal], "full")).answer.chunks
+    assert found.work.searches == game.work.searches        # by itself, so that a failure names the count
+    assert found == game
+    return game
+
+
+HELD = ["Krosan Grip"] * 12         # never cast
+
+
+def test_an_outlet_is_looked_for_with_no_egg_left_for_it():
+    # Off Sol Ring and a land a turn: she, {1}{R}{G}{W}, and Skullclamp, {1}, in turn 3, High Market in turn 4. From
+    # then on she makes an Egg for {2} and the Clamp kills it for {1}, each turn: none is left for the Market, which is
+    # looked for all the same (10437) before it is asked whether there is one (10441). Without the Clamp the Market
+    # has it: its {T}, a payment of nothing, once a turn.
+    hand = ["Sol Ring", "Forest", "Mountain", "Plains", "High Market"]
+    clamped, bare = (of_the_hatchery([*hand, *clamp, *HELD[:3 - len(clamp)]], HELD) for clamp in (["Skullclamp"], []))
+    for game, taps in ((clamped, 0), (bare, 7)):
+        assert game.work.searches.limited_outlet == 7
+        assert sum(asked.startswith("pay ") and asked.split(" ")[2] == "0" for asked in game.work.questions) == taps
+
+
+def test_an_added_combat_of_a_deck_with_no_egg_and_with_nobody_at_home():
+    # Aurelia, {2}{R}{R}{W}{W}, off four lands and Sol Ring in turn 4, attacks from turn 5 and adds a combat each time,
+    # six: the cards that add a hatch are counted in each (9329), with no Egg there, and she is looked for among the
+    # attackers of the first (10595), where all that could attack did.
+    game = of_the_hatchery(
+        ["Sol Ring", "Mountain", "Mountain", "Plains", "Plains", "Aurelia, the Warleader", *HELD[:1]], HELD)
+    assert [turn[TURN_FIELDS.index("combat")] for turn in game.turns] == [0] * 4 + [14] * 6
+    searches = game.work.searches
+    assert (searches.extra_hatches_combat, searches.first_attackers, searches.hatch_from_library) == (6, 6, 0)
+
+
+def test_how_a_land_that_a_fetch_land_finds_enters_is_asked_twice():
+    # Sacred Foundry, here tapped unless a Forest is out. Turn 1: Windswept Heath, the one land, is scored by the one
+    # land that it finds, and is played: each time the Foundry is judged once as it is found and once more (6791), four
+    # questions, and it enters tapped. Turn 2: Command Tower, drawn, is scored and is played: two more, and two lands
+    # make mana.
+    foundry = [card.name for card in HATCHING.cards].index("Sacred Foundry")
+    changed = replace(HATCHING, cards=[replace(card, entry=NeedsLandType(types=["Forest"])) if number == foundry
+                                       else card for number, card in enumerate(HATCHING.cards)])
+    game = of_the_hatchery(["Windswept Heath", *HELD[:6]],
+                           ["Krosan Grip", "Command Tower", *HELD[:9], "Sacred Foundry"], changed)
+    assert [turn[TURN_FIELDS.index("availableMana")] for turn in game.turns[:2]] == [0, 2]
+    searches = game.work.searches
+    assert (searches.crack_target, searches.crack_target_entry, searches.land_enters_tapped) == (2, 2, 6)
+
+
+def test_a_deck_without_the_single_cards_that_its_engines_name():
+    """What doubles a trigger, untaps the commander or sells a combat is looked for in a deck that lacks it too."""
+    changed = replace(
+        HATCHING, entry_triggers=replace(HATCHING.entry_triggers, doubler=None),
+        hatch_engine=replace(HATCHING.hatch_engine, untapper=None, untapper_requires=None, entry_doubler=None,
+                             untap_step=None, legendary_doubler=None, sorcery_outlet=None),
+        combat_modifiers=replace(HATCHING.combat_modifiers, paid_combat=None, legendary_doubler=None))
+    with goldfish_fields.playing_from(changed) as deck:
+        games, orders = goldfish_reference.play(deck, Seeded(seed=14599011, games=80), "digest")
+    assert answers(run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
+                   request_of(changed, [orders], "digest"), [games])
+    for name in ("entry_trigger_times", "untapper", "engine_hold_combat", "assault_hold_combat"):
+        assert sum(getattr(game.work.searches, name) for game in games) > 0, name
+
+
+def test_a_commander_who_is_no_permanent_is_cast_and_never_there():
+    """She makes no Egg, but what another card lays hatches: Python asks for her permanent and finds none (9382,
+    10460)."""
+    changed = replace(HATCHING, cards=[replace(card, is_permanent=False) if number == HATCHING.commander else card
+                                       for number, card in enumerate(HATCHING.cards)])
+    with goldfish_fields.playing_from(changed) as deck:
+        games, orders = goldfish_reference.play(deck, Seeded(seed=14599011, games=80), "digest")
+    assert answers(run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
+                   request_of(changed, [orders], "digest"), [games])
+    assert sum(game.work.searches.hatch_from_library for game in games) > 0
+
+
 # The same of what a deck with combo lines has.
 
 
-@pytest.fixture(scope="module")
-def with_lines():
-    return run.binary_of(goldfish_run.ZADA, stages=goldfish_run.STAGES)
+SINCE_ZADA = [goldfish_run.ZADA, goldfish_run.BROODFIRE]
+
+
+@pytest.fixture(scope="module", params=SINCE_ZADA)
+def with_lines(request):
+    return run.binary_of(request.param, stages=goldfish_run.STAGES)
 
 
 def line_of(card: int, cost=FREE, cast_from_hand: bool = False) -> dict:
     """A combo of this one card."""
     return dict(combo_lines=[ComboLine(pieces=[Piece(card=card, cost=cost, cast_from_hand=cast_from_hand, supplies=[])],
-                                       ready=[], haste_static=[], haste_instants=[])])
+                                       ready=[], haste_static=[], haste_equip=[], haste_instants=[])])
+
+
+@pytest.mark.parametrize("haste, searches", [([], False), (["Lightning Greaves"], True),
+                                             (["Rhythm of the Wild"], True),
+                                             (["Lightning Greaves", "Rhythm of the Wild"], True)],
+                         ids=["neither", "greaves", "rhythm", "both"])
+def test_what_gives_haste_readies_the_commander_the_turn_she_enters(haste, searches):
+    # The other two pieces of her line, Thornbite Staff and Ashnod's Altar, are cast by turn 3, off a land a turn and
+    # Sol Ring; the first Plains comes in turn 4, and she, {1}{R}{G}{W}, with it. The line is ready that turn where the
+    # Greaves can be put on her, for {0}, or the enchantment is out, and a turn later without.
+    game = of_the_hatchery(
+        ["Forest", "Sol Ring", "Thornbite Staff", "Ashnod's Altar", *haste, "Path to Exile", "Swords to Plowshares"],
+        ["Mountain", "Mountain", "Mountain", "Plains", *HELD[:8]])
+    cast, ready = ([turn[TURN_FIELDS.index(field)] for turn in game.turns] for field in (
+        "commanderCast", "comboLethal"))
+    assert cast == [0] * 3 + [1] * 7
+    assert ready == ([0] * 3 + [1] * 7 if haste else [0] * 4 + [1] * 6)
+    assert bool(game.work.searches.payable_assignments_search) == searches
 
 
 @pytest.mark.parametrize("cast_from_hand", [False, True])
@@ -435,7 +636,7 @@ def test_a_card_that_targets_a_creature_and_is_no_instant_or_sorcery(with_lines,
     assert (number in tables.copy_engine.copied, number in tables.copy_engine.spells) == (waits, waits)
     games, orders = goldfish_reference.play(changed, Seeded(seed=3, games=200), "full")
     assert (games == goldfish_reference.play(ZADA, Seeded(seed=3, games=200), "full")[0]) == waits
-    assert goldfish_run.played(with_lines, request_of(tables, [orders], "full")).answer.chunks == [games]
+    assert answers(with_lines, request_of(tables, [orders], "full"), [games])
 
 
 # --- Seeded chunks ---
@@ -530,7 +731,8 @@ KEPT = LANDS[3:] + SPELLS[4:] + LANDS[:3] + SPELLS[:4]
 SMALLEST = json.loads(encode(request_of(TABLES, [Orders(games=[[KEPT]])])))
 CARD, CHUNK = ("tables", "cards", STOIC), ("chunks", 0)
 NAMES = [card.name for card in TABLES.cards]
-OUT_OF_ORDER = [asdict(card) for card in (TABLES.cards[1], TABLES.cards[0], *TABLES.cards[2:])]
+CARDS = SMALLEST["tables"]["cards"]
+OUT_OF_ORDER = [CARDS[1], CARDS[0], *CARDS[2:]]
 SIX = DECK[:6]
 
 
@@ -539,8 +741,7 @@ def with_deals(**deals) -> dict:
 
 
 def more_cards(count: int) -> dict:
-    cards = [asdict(card) for card in TABLES.cards]
-    return raw("tables", "cards", cards + [cards[-1] | {"name": f"~{index:03}"} for index in range(count - len(cards))])
+    return raw("tables", "cards", CARDS + [CARDS[-1] | {"name": f"~{index:03}"} for index in range(count - len(CARDS))])
 
 
 def mana_at_once(last: int) -> dict:
@@ -677,20 +878,34 @@ LINE_FAULTS = {
     "a role that there is not": (put(LINED, *COMBO, "pieces", 0, "supplies", 0, "role", "permission"), "role"),
     # What the encoder refuses by Python's name of it (tests/test_goldfish_tables.py) has no word on the wire.
     **{f"a line's {word}": (put(LINED, *COMBO, word, 1), word)
-       for word in ("start_piece", "min_x", "needs_creature", "extra_cost", "haste_equip")},
+       for word in ("start_piece", "min_x", "needs_creature", "extra_cost")},
     # As the exporter has a tutor that is bargained, and one that a card in the graveyard needs first.
-    **{f"a way's {word}": (put(LINED, *COMBO, "pieces", 0, "supplies", 0, word, value), word)
-       for word, value in (("route", "bargain"), ("kinds", ["bargain"]), ("feeders", ["Entomb"]))},
+    **{f"a way's {word}, {value}": (put(LINED, *COMBO, "pieces", 0, "supplies", 0, word, value), word)
+       for word, value in (("route", "bargain"), ("route", "battlefield"), ("kinds", ["bargain"]),
+                           ("feeders", ["Entomb"]))},
     **{f"a card's {word}": (put(LINED, "tables", "cards", 0, word, value), word)
        for word, value in (("mana_reserve", True), ("mana_once", ["C"]), ("once_leaves", True),
-                           ("mana_one_colour", True), ("land_fetch", 1), ("land_crack", 1), ("rank", 1.5),
+                           ("mana_one_colour", True), ("mana_board", ["extra"]), ("mana_landfall", ["G"]),
+                           ("mana_turns", 3), ("imprint", 1), ("land_fetch", 1), ("land_crack", 1), ("rank", 1.5),
                            ("conditional_creature", True), ("creature_devotion", 1))},
-    "a hybrid symbol": (put(LINED, "tables", "cards", 0, "cost", "RG", 1), "RG"),
+    "a hybrid symbol of other colours": (put(LINED, "tables", "cards", 0, "cost", "GW", 1), "GW"),
+    "a cost with {X}": (put(LINED, "tables", "cards", 0, "cost", "X", 1), "X"),
+    "a slot that the commander fills": (put(LINED, "tables", "assembly_lines", 0, "is_commander", True),
+                                        "is_commander"),
     "a reduction read off the board": (put(LINED, "tables", "reducers", [
         {"card": 0, "amount": "greatestPower", "matches": [], "matches_every_type": []}]), "amount"),
     **{f"the deck's {word}": (put(LINED, "tables", word, 1), word)
-       for word in ("hatch_engine", "haste_sources", "combat_modifiers", "creature_entry_triggers",
-                    "held_activations")},
+       for word in ("cascade", "token_engine", "deploy_engine", "draw_engines", "amass_engine", "token_makers",
+                    "life_gain_engine", "ping_engine", "land_engine", "held_activations")},
+}
+# What broodfire-hatchery's tables have beside: the binary from before them refuses the word.
+SINCE_BROODFIRE = {
+    "a hybrid symbol": (put(LINED, "tables", "cards", 0, "cost", "RG", 1), "RG"),
+    "a line's haste_equip": (put(LINED, *COMBO, "haste_equip", []), "haste_equip"),
+    **{f"the deck's {word}": (put(LINED, "tables", word, value), word) for word, value in (
+        ("cracks", []), ("reserves", []), ("gods", []), ("symbols", []), ("greatest_power", []),
+        ("powers", [0] * len(WITH_LINES.cards)), ("entry_triggers", None), ("haste_sources", None),
+        ("hatch_engine", None), ("combat_modifiers", None))},
 }
 
 
@@ -703,14 +918,109 @@ def test_a_binary_from_before_a_part_of_the_tables_refuses_it(part):
     assert part in done.stderr
 
 
+@pytest.mark.parametrize("how", SINCE_BROODFIRE)
+def test_the_binary_from_before_the_engines_refuses_their_words(how):
+    # Not reached through the adapter, as above. The control: the later one takes each.
+    request, word = SINCE_BROODFIRE[how]
+    before, since = (answered(run.binary_of(label, stages=goldfish_run.STAGES), json.dumps(request))
+                     for label in SINCE_ZADA)
+    assert (before.returncode, before.stdout, len(before.stderr.splitlines())) == (run.REFUSED, "", 1)
+    assert word in before.stderr
+    assert (since.returncode, since.stderr) == (0, "")
+
+
 @pytest.mark.parametrize("how", LINE_FAULTS)
-def test_a_refusal_of_a_deck_with_combo_lines(how):
+def test_a_refusal_of_a_deck_with_combo_lines(with_lines, how):
     # Not reached through the adapter, as above.
     request, words = LINE_FAULTS[how]
-    done = answered(run.binary_of(goldfish_run.ZADA, stages=goldfish_run.STAGES), json.dumps(request))
+    done = answered(with_lines, json.dumps(request))
     assert (done.returncode, done.stdout) == (run.REFUSED, ""), done.stderr
     assert len(done.stderr.splitlines()) == 1
     assert words in done.stderr
+
+
+def leaves(value, path=()) -> Iterator[tuple]:
+    """The path to each number, flag and text of a request's part, and what is there: the last alone of a list."""
+    parts = value.items() if isinstance(value, dict) else [*enumerate(value)][-1:] if isinstance(value, list) else None
+    if parts is None:
+        yield path, value
+    for key, part in parts or ():
+        yield from leaves(part, (*path, key))
+
+
+HATCHED = json.loads(encode(request_of(HATCHING, [])))
+ENGINES = [word for word in HATCHED["tables"] if word not in LINED["tables"]]
+
+
+def test_every_value_of_the_engines_is_checked():
+    # Not reached through the adapter, as above: too large a number, no place of a card, no letter of a colour.
+    binary = run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES)
+    assert ENGINES == ["cracks", "reserves", "gods", "symbols", "greatest_power", "powers", "entry_triggers",
+                       "haste_sources", "hatch_engine", "combat_modifiers"]
+    paths = [(("tables", word, *path), held) for word in ENGINES for path, held in leaves(HATCHED["tables"][word])]
+    assert len(paths) == 68 and answered(binary, json.dumps(HATCHED)).returncode == 0
+    wrong = {int: (MOST + 1, "is not a place in the cards|is past 2147483647|mana, past 2147483647"),
+             bool: (1, "expected bool"), str: ("x", 'tables: "x" is (no land type|not of the letters)')}
+    for path, held in paths:
+        value, words = wrong[type(held)]
+        done = answered(binary, json.dumps(put(HATCHED, *path, value)))
+        assert (done.returncode, done.stdout, len(done.stderr.splitlines())) == (run.REFUSED, "", 1), path
+        assert re.search(words, done.stderr), (path, done.stderr)
+
+
+@pytest.mark.parametrize("path, value, words", [
+    (("powers",), [0], "tables: 1 powers for 87 cards"), (("powers",), [0] * 88, "tables: 88 powers for 87 cards"),
+    (("haste_sources", "pairs", 0), [1], "tables: a pair of 1 cards that give haste"),
+    (("haste_sources", "pairs", 0), [1, 2, 3], "tables: a pair of 3 cards that give haste"),
+    (("hatch_engine", "eggs"), 1, "eggs"), (("combat_modifiers", "exert_combats"), [], "exert_combats"),
+    (("haste_sources", "statics"), [], "statics"), (("cracks", 0, "untap_if"), ["lands", 4], "untap_if"),
+    (("cracks", 0, "count"), 2, "count"), (("cracks", 0, "enters_tapped"), True, "enters_tapped"),
+    # Of the bounds the last two are of what the trace writes out, and of what the binary shifts by.
+    (("cards", 0, "cost", "W"), 101, "tables: a cost of 101 symbols of one kind, past 100: Aggravated Assault"),
+    (("cards", 0, "cost", "RG"), 101, "tables: a cost of 101 symbols of one kind, past 100: Aggravated Assault"),
+    (("hatch_engine", "activation_cost", "C"), 101, "tables: a cost of 101 symbols of one kind, past 100: an Egg"),
+    (("hatch_engine", "token_doublers"), list(range(31)),
+     "tables: 31 token doublers: what they make of one Egg is past 2147483647")])
+def test_a_refusal_of_a_deck_with_a_hatch_engine(path, value, words):
+    # Not reached through the adapter, as above.
+    done = answered(run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
+                    json.dumps(put(HATCHED, "tables", *path, value)))
+    assert (done.returncode, done.stdout, len(done.stderr.splitlines())) == (run.REFUSED, "", 1)
+    assert words in done.stderr
+
+
+def test_what_is_right_beside_those_of_the_engines():
+    """The controls, at the bounds, and a doubler listed twice, which is one."""
+    for path, value in ((("cards", 0, "cost", "W"), 100), (("cards", 0, "cost", "RG"), 100),
+                        (("hatch_engine", "token_doublers"), [*range(30), 0])):
+        done = answered(run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
+                        json.dumps(put(HATCHED, "tables", *path, value)))
+        assert (done.returncode, done.stderr) == (0, "")
+
+
+def test_thirty_token_doublers_in_a_game_that_makes_no_egg():
+    # As many as either side takes (goldfish_tables.py). They, an outlet and the commander cost nothing: from turn 2 on
+    # it is worked out what an Egg would be, 2^30, and she makes none. Past 63 the binary, which shifts by them, would
+    # stop; Python has numbers of any size.
+    she = HATCHING.commander
+    out = [number for number in range(len(HATCHING.cards)) if number != she][:31]
+    none = dict.fromkeys(("sorcery_outlet", "entry_doubler", "legendary_doubler", "untapper", "untapper_requires",
+                          "untap_step"))
+    lists = {name: [] for name in ("limited_outlets", "combat_outlets", "entry_eggs", "landfall_eggs", "extra_hatches",
+                                   "combat_hatches")}
+    changed = replace(
+        TABLES_OF["anvil-chorus"], commander=she, commander_colours="", reducers=[], convoke=[], every_type_cards=[],
+        assembly_lines=[], decklist=out, cards=[replace(TABLES.cards[STOIC], name=card.name, cost=FREE, search=None,
+                                                       is_permanent=True, is_creature=number == she, combat=0)
+                                               for number, card in enumerate(HATCHING.cards)],
+        hatch_engine=replace(HATCHING.hatch_engine, creatures=[she], most_activations=0, untap_step_activations=0,
+                             instant_outlets=out[:1], token_doublers=out[1:], **none, **lists))
+    deal = Dealt(games=[Start(hand=out, library=[])])
+    with goldfish_fields.playing_from(changed) as deck:
+        games, _ = goldfish_reference.play(deck, deal, "full")
+    assert answers(run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES),
+                   request_of(changed, [deal], "full"), [games])
+    assert games[0].work.searches.hatch_egg_multiplier == 9
 
 
 def with_a_dear_piece(generic: int) -> Tables:
@@ -743,14 +1053,13 @@ def with_one_maker(copied: bool, tokens: int) -> Tables:
     # 101 creatures, each a copy, and the spell itself: 101 + 101 * 21262213 = 2147483614; one token more is 101 more.
     pytest.param(partial(with_one_maker, True), 21262213, 2147483715, "the creatures that a spell is copied for",
                  id="tokens of a spell that is copied")])
-def test_a_deck_at_the_bound_of_a_games_sums(deck_of, most, past, said):
+def test_a_deck_at_the_bound_of_a_games_sums(with_lines, deck_of, most, past, said):
     """What only the adapter bounds: a deck at it is played, and one past it is not sent. No record shows how many
     tokens there are: the last two show that such a game is played, not their number."""
     at_most = deck_of(most)
     with goldfish_fields.playing_from(at_most) as deck:
         games, orders = goldfish_reference.play(deck, Seeded(seed=14599011, games=200), "full")
-    zada = run.binary_of(goldfish_run.ZADA, stages=goldfish_run.STAGES)
-    assert goldfish_run.played(zada, request_of(at_most, [orders], "full")).answer.chunks == [games]
+    assert answers(with_lines, request_of(at_most, [orders], "full"), [games])
     # The line is asked for with its piece that costs so much.
     assert deck_of != with_a_dear_piece or any("21474836" in question for game in games
                                                for question in game.work.questions)
@@ -758,7 +1067,7 @@ def test_a_deck_at_the_bound_of_a_games_sums(deck_of, most, past, said):
         request_of(deck_of(most + 1), [orders])
 
 
-def pieces_in_the_hand(*costs: int) -> subprocess.CompletedProcess:
+def pieces_in_the_hand(binary, *costs: int) -> subprocess.CompletedProcess:
     """A line whose pieces cost so much generic mana, all in the hand of a game: a request as the adapter does not
     send it."""
     pieces = [{"card": card, "cost": dict.fromkeys("WUBRGC", 0) | {"generic": cost}, "cast_from_hand": False,
@@ -766,33 +1075,33 @@ def pieces_in_the_hand(*costs: int) -> subprocess.CompletedProcess:
     line = {"pieces": pieces, "ready": [], "haste_static": [], "haste_instants": []}
     request = put(raw("tables", "combo_lines", [line]), "tables", "decklist", OTHERS) | {
         "trace": "full", "chunks": [{"kind": "dealt", "games": [{"hand": OTHERS, "library": []}]}]}
-    return answered(run.binary_of(goldfish_run.ZADA, stages=goldfish_run.STAGES), json.dumps(request))
+    return answered(binary, json.dumps(request))
 
 
 @pytest.mark.parametrize("costs, asked", [((MOST, 1), "2147483648"), ((MOST, MOST), "4294967294"),
                                           ((MOST, MOST, 1), "4294967295")])
-def test_a_line_past_what_the_adapter_sends_that_32_bits_hold(costs, asked):
+def test_a_line_past_what_the_adapter_sends_that_32_bits_hold(with_lines, costs, asked):
     # Not reached through the adapter, which refuses a line past 2^31 - 1. It is played, with the sum as it is.
-    done = pieces_in_the_hand(*costs)
+    done = pieces_in_the_hand(with_lines, *costs)
     assert done.returncode == 0, done.stderr
     [[game]] = json.loads(done.stdout)["chunks"]
     questions = {question.split(" ")[2] for question in game["work"]["questions"] if question.startswith("can")}
     assert asked in questions
 
 
-def test_a_line_past_32_bits_stops_the_binary():
+def test_a_line_past_32_bits_stops_the_binary(with_lines):
     # Not reached through the adapter, as above: 2^32 mana. No answer, no games, and not as a refusal ends.
-    done = pieces_in_the_hand(MOST, MOST, 2)
+    done = pieces_in_the_hand(with_lines, MOST, MOST, 2)
     assert (done.returncode, done.stdout) == (101, "")
     assert done.stderr.splitlines()[0].startswith("blood trap: integer_overflow in goldfish:goldfish.Cost.plus at ")
 
 
-def test_what_is_right_beside_those_refusals():
+def test_what_is_right_beside_those_refusals(with_lines):
     for request in (LINED, put(LINED, *FETCH, DROP), put(LINED, *ENGINE, DROP),
                     put(LINED, "tables", "combo_lines", DROP),
                     put(LINED, *COMBO, "pieces", 1, "cost", FAR | {"generic": MOST - 1}),
                     put(LINED, *ENGINE, "makers", 0, "tokens", MOST)):
-        done = answered(run.binary_of(goldfish_run.ZADA, stages=goldfish_run.STAGES), json.dumps(request))
+        done = answered(with_lines, json.dumps(request))
         assert (done.returncode, done.stderr) == (0, "")
 
 
@@ -823,7 +1132,7 @@ def test_the_first_chunk_with_a_fault_is_named(binary):
 
 def free_creatures(turns: int, *figures: tuple[int, int]) -> dict:
     """A deck of creatures that cost nothing, all in the hand, each of a combat value and an impact."""
-    nothing = asdict(TABLES.cards[STOIC]) | {
+    nothing = CARDS[STOIC] | {
         "cost": dict.fromkeys(["generic", *"WUBRGC"], 0), "is_threat": False, "is_draw": False, "makes": [], "draws": 0,
         "mana_delay": 0, "taps_for_mana": False, "vigilance": False, "enters_tapped": False, "search": None,
         "is_interaction": False, "reserved": False, "line_member": False, "early": False}
@@ -901,7 +1210,8 @@ EARLY_STOPS = {
 
 @pytest.mark.parametrize("back", EARLY_STOPS)
 def test_every_early_exit_has_a_verdict(tmp_path, back):
-    # Not reached end to end: a search that stops early gives the same game, and no counter of the trace sees it.
+    # Not reached end to end: a search that stops early gives the same game. Of these three a counter of the trace
+    # would show each; not every search has one (goldfish_trace.py), so every exit keeps a verdict.
     file, text, early = EARLY_STOPS[back]
     for path in (run.EXPERIMENT / "goldfish").glob("*.blood"):
         source = path.read_text()
@@ -916,7 +1226,7 @@ def test_a_number_becomes_an_id_in_one_place():
     """A pattern check on the source: it catches an id made of a number where that is written plainly, not one hidden
     on purpose. The compiler does not enforce the rest of what is counted here."""
     # Not reached end to end: a permanent's number and its place on the board are the same until one leaves, which
-    # none does in anvil-chorus. The compiler refuses `CardId { raw }` outside goldfish.ids and any part of `Entries`
+    # none does but a fetch land. The compiler refuses `CardId { raw }` outside goldfish.ids and any part of `Entries`
     # outside board.blood. The rest is held by name, whatever a call of it looks like: an alias, a parameter or a
     # function kept as a value has to name one of these once more.
     assert times_named("Ordinal") == {}                                     # the trait that makes an id of a number
@@ -927,10 +1237,10 @@ def test_a_number_becomes_an_id_in_one_place():
     assert times_named("mint_permanent") == {"board": 3}                    # its declaration, a spell, a land
     assert times_named("Entries") == {"board": 9}                           # its declaration, the board's, a new game's
     # Its declaration; the tables' own and the three readings of a request's numbers.
-    assert times_named("Numbers") == {"ids": 10, "tables": 7}
+    assert times_named("Numbers") == {"ids": 10, "tables": 14}
     # Free functions that make ids of numbers: `priv` keeps them in the namespace, not in the file. Each one's
     # declaration and calls, and every use of a `Numbers`, without which none of them can be called.
-    assert times_named("card_at") == {"tables": 12}
-    assert times_named("cards_at") == {"tables": 8}
-    assert times_named("card_set") == {"tables": 5}
-    assert times_named("numbers") == {"deals": 5, "ids": 6, "tables": 35, "trace": 6}     # trace: its own list
+    assert times_named("card_at") == {"tables": 20}
+    assert times_named("cards_at") == {"tables": 11}
+    assert times_named("card_set") == {"tables": 19}
+    assert times_named("numbers") == {"deals": 5, "ids": 6, "tables": 83, "trace": 6}     # trace: its own list

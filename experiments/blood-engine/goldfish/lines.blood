@@ -56,8 +56,8 @@ pub fn Zones.of(
     zones
 }
 
-/// One way to have one thing that a line lacks: its cost, and the card of the hand that
-/// it takes, which can help one thing only.
+/// One way to have one thing that a line lacks: its cost, and the card that it takes, of
+/// the hand or an Equipment that is out, which can help one thing only.
 @derive(Copy)
 priv struct Way {
     cost: Cost
@@ -124,10 +124,14 @@ priv fn Lacking.close(mut lacking: Lacking) -> bool {
 
 /// Adds the costs of every way to have all that lacks beside `fixed`, but for those that
 /// another is within in every kind of mana, in the order they are found
-/// (`payable_assignments`).
-priv fn Lacking.cheapest(lacking: Lacking, fixed: Cost, mut costs: Vec<Cost>) {
+/// (`payable_assignments`); where nothing lacks there is one way, and none is looked for.
+priv fn Lacking.cheapest(lacking: Lacking, fixed: Cost, mut costs: Vec<Cost>, mut trace: Trace) {
+    if lacking.ends.is_empty() {
+        costs.push(fixed)
+        return
+    }
     let from = costs.len()
-    lacking.try_from(0, goldfish.ids.CardSet.new(), fixed, from, mut costs)
+    lacking.try_from(0, goldfish.ids.CardSet.new(), fixed, from, mut costs, mut trace)
 }
 
 /// `used`: the cards that the ways taken so far use; `cost`: what they cost, and what is
@@ -140,7 +144,9 @@ priv fn Lacking.try_from(
     cost: Cost,
     from: u64,
     mut costs: Vec<Cost>,
+    mut trace: Trace,
 ) {
+    trace.searches.ways_tried += 1
     for place in from..costs.len() {
         if costs[place].is_within(cost) { return }
     }
@@ -163,7 +169,7 @@ priv fn Lacking.try_from(
             if used.contains(card) { continue }
             now.insert(card)
         }
-        lacking.try_from(index + 1, now, cost.plus(way.cost), from, mut costs)
+        lacking.try_from(index + 1, now, cost.plus(way.cost), from, mut costs, mut trace)
     }
 }
 
@@ -175,12 +181,13 @@ pub fn combo_costs(
     library: Vec<goldfish.ids.CardId>,
     mut lacking: Lacking,
     mut costs: Vec<Cost>,
+    mut trace: Trace,
 ) {
     for line in tables.combo_lines {
         if fixed_cost(line, zones) is .Some(fixed) {
             lacking.clear()
-            if line.add_haste(zones, mut lacking) && line.add_supplies(tables, zones, library, mut lacking) {
-                lacking.cheapest(fixed, mut costs)
+            if line.add_haste(zones, mut lacking) && line.add_supplies(tables, zones, library, mut lacking, mut trace) {
+                lacking.cheapest(fixed, mut costs, mut trace)
             }
         }
     }
@@ -207,6 +214,11 @@ priv fn ComboLine.add_haste(line: ComboLine, zones: Zones, mut lacking: Lacking)
         for card in line.haste_static {
             if zones.out_as_spell.contains(card) { lacking.ways.push(Way { cost: Cost.nothing(), card: .None }) }
         }
+        for equipment in line.haste_equip {
+            if zones.out_as_spell.contains(equipment.card) {
+                lacking.ways.push(Way { cost: equipment.cost, card: .Some(equipment.card) })
+            }
+        }
         for instant in line.haste_instants {
             if zones.hand.contains(instant.card) {
                 lacking.ways.push(Way { cost: instant.cost, card: .Some(instant.card) })
@@ -224,12 +236,14 @@ priv fn ComboLine.add_supplies(
     zones: Zones,
     library: Vec<goldfish.ids.CardId>,
     mut lacking: Lacking,
+    mut trace: Trace,
 ) -> bool {
     // Python finds out where every one of them is, and then looks for ways to have each.
     lacking.missing.clear()
     for place in 0..line.pieces.len() {
         let piece = line.pieces[place].card
         if zones.out_as_spell.contains(piece) || zones.hand.contains(piece) { continue }
+        trace.searches.zones += 1
         lacking.missing.push((place, whereabouts(piece, tables, zones, library)))
     }
     for index in 0..lacking.missing.len() {
@@ -256,11 +270,13 @@ pub fn assembly_costs(
     library: Vec<goldfish.ids.CardId>,
     mut lacking: Lacking,
     mut costs: Vec<Cost>,
+    mut trace: Trace,
 ) {
     lacking.clear()
     // Python asks every slot whether it is open, and then looks for tutors for each.
     lacking.open.clear()
     for place in 0..line.slots.len() {
+        trace.searches.slots += 1
         if !line.slots[place].members.any({ card => zones.hand.contains(card) || zones.out.contains(card) }) {
             lacking.open.push(place)
         }
@@ -276,7 +292,7 @@ pub fn assembly_costs(
             if !lacking.close() { return }
         }
     }
-    lacking.cheapest(Cost.nothing(), mut costs)
+    lacking.cheapest(Cost.nothing(), mut costs, mut trace)
 }
 
 priv fn set_of(cards: Vec<goldfish.ids.CardId>) -> goldfish.ids.CardSet {

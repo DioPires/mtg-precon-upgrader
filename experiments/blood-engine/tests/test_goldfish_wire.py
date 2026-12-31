@@ -17,10 +17,12 @@ import pytest
 import goldfish_fields
 import goldfish_reference
 import goldfish_run
+import goldfish_tables
 import run
 from goldfish_schema import Only, Refused
-from goldfish_tables import (PROFILE, AssemblyLine, ComboLine, CopyEngine, Fetch, Haste, LandSearch, ManaOnCast,
-                             NeedsLandType, OtherLandsAtMost, Piece, Supply, Tapped, TokenMaker, canonical, tables_of)
+from goldfish_tables import (PROFILE, AssemblyLine, ComboLine, CopyEngine, Crack, EggMaker, EntryTrigger, Fetch, God,
+                             Haste, LandSearch, ManaOnCast, NeedsLandType, OtherLandsAtMost, Piece, Supply, Tapped,
+                             TokenMaker, canonical, tables_of)
 from goldfish_wire import TURN_FIELDS, Answer, Dealt, Orders, Request, Seeded, Start, checked, encode, request_of
 
 ANVIL = goldfish_reference.load("anvil-chorus")
@@ -28,6 +30,8 @@ TABLES = tables_of(ANVIL.decklist, ANVIL.context, ANVIL.threshold)
 DECK = TABLES.decklist
 ZADA = goldfish_reference.load("zada-hedron-grinder")
 WITH_LINES = tables_of(ZADA.decklist, ZADA.context, ZADA.threshold)
+BROOD = goldfish_reference.load("broodfire-hatchery")
+HATCHING = tables_of(BROOD.decklist, BROOD.context, BROOD.threshold)
 PLAINS = ANVIL.names.index("Plains")
 SOL_RING = ANVIL.names.index("Sol Ring")
 
@@ -129,6 +133,11 @@ def test_what_says_nothing_is_not_sent():
     half = json.loads(encode(request_of(half, [])))["tables"]
     assert later & half.keys() == set()
     assert ["fetches" in line for line in half["assembly_lines"]] == [True, False]
+    # Nor to the other two what broodfire-hatchery's alone has.
+    latest = {"cracks", "reserves", "gods", "symbols", "greatest_power", "powers", "entry_triggers", "haste_sources",
+              "hatch_engine", "combat_modifiers", "haste_equip", "RG"}
+    assert latest & (keys(sent) | keys(more)) == set()
+    assert latest <= keys(json.loads(encode(request_of(HATCHING, []))))
 
 
 def number(name: str) -> int:
@@ -155,7 +164,7 @@ def combo(ready=(), static=(), haste=(), **piece) -> dict:
     """Anvil-chorus with a line of the Sol Ring alone."""
     held = dict(card=SOL_RING, cost=FREE, cast_from_hand=False, supplies=[]) | piece
     return dict(combo_lines=[ComboLine(pieces=[Piece(**held)], ready=[*ready], haste_static=[*static],
-                                       haste_instants=[Haste(card=card, cost=FREE) for card in haste])])
+                                       haste_equip=[], haste_instants=[Haste(card=card, cost=FREE) for card in haste])])
 
 
 def fetched(tutor: int, member: int) -> dict:
@@ -192,9 +201,6 @@ APART = {
     "a card twice": (dict(cards=[TABLES.cards[0], *TABLES.cards]), "cards", "is not in name order, each once"),
     "a card with no name": (of_card(ANVIL.names[0], name=""), "cards 0 name",
                             "='' is not a UTF-8 text of 1 or more letters"),
-    "a card with a trigger as a creature enters": (
-        of_card("The One Ring", name="The Great Henge"), f"cards {number('The One Ring')} name",
-        "='The Great Henge' is not a card that the port plays"),
     "two reducers for a card": (dict(reducers=[*TABLES.reducers, TABLES.reducers[-1]]), f"reducers {LAST + 1} card",
                                 "is not a card with one reducer"),
     "a reducer with convoke": (dict(convoke=[*TABLES.convoke, HORN.card]), f"convoke {len(TABLES.convoke)}",
@@ -278,11 +284,55 @@ APART = {
 }
 
 
-@pytest.mark.parametrize("fault", APART)
-def test_tables_that_no_set_up_gives(fault):
+def engine(name: str, **changes) -> dict:
+    return {name: replace(getattr(HATCHING, name), **changes)}
+
+
+NO_PLACE = f"=500 is not a place in {len(HATCHING.cards)} cards"
+HENGE = HATCHING.greatest_power[0]
+# The same of broodfire-hatchery's tables.
+HATCH_APART = {
+    **{said: (change, path, NO_PLACE) for said, change, path in (
+        ("a fetch land", dict(cracks=[replace(HATCHING.cracks[0], card=500)]), "cracks 0 card"),
+        ("a card whose mana is spent late", dict(reserves=[500]), "reserves 0"),
+        ("a god", dict(gods=[replace(HATCHING.gods[0], card=500)]), "gods 0 card"),
+        ("a card with symbols", dict(symbols=[replace(HATCHING.symbols[0], card=500)]), "symbols 0 card"),
+        ("a card for the greatest power", dict(greatest_power=[500]), "greatest_power 0"),
+        ("one that sees creatures enter", engine("entry_triggers", cards=[EntryTrigger(card=500, counters=1, draws=1)]),
+         "entry_triggers cards 0 card"),
+        ("its doubler", engine("entry_triggers", doubler=500), "entry_triggers doubler"),
+        ("a card of a pair", engine("haste_sources", pairs=[[0, 500]]), "haste_sources pairs 0 1"),
+        ("an outlet", engine("hatch_engine", instant_outlets=[500]), "hatch_engine instant_outlets 0"),
+        ("the outlet that draws", engine("hatch_engine", sorcery_outlet=500), "hatch_engine sorcery_outlet"),
+        ("a maker of Eggs", engine("hatch_engine", entry_eggs=[EggMaker(card=500, eggs=1)]),
+         "hatch_engine entry_eggs 0 card"),
+        ("a card that doubles power", engine("combat_modifiers", team_doublers=[500]),
+         "combat_modifiers team_doublers 0"),
+        ("a combat that is paid for", engine("combat_modifiers", paid_combat=500), "combat_modifiers paid_combat"))},
+    "a power for some of the cards": (dict(powers=HATCHING.powers[1:]), "powers", "is not as its set-up is encoded"),
+    "powers that nothing reads": (dict(greatest_power=[], combat_modifiers=None), "powers",
+                                  "is not as its set-up is encoded"),
+    "symbols with no god": (dict(gods=[]), "symbols", "is not as its set-up is encoded"),
+    "fetch lands in another order": (dict(cracks=HATCHING.cracks[::-1]), "cracks 0 card", "as its set-up is encoded"),
+    "a card with two reductions": (dict(convoke=[HENGE]), "greatest_power 0",
+                                   f"={HENGE} is not a card with no reducer"),
+    "Eggs past 32 bits": (engine("hatch_engine", most_activations=2**31 - 1), "hatch_engine",
+                          "is not 2147483647 or less: the cards that its Eggs could hatch"),
+    "counters past 32 bits": (engine("entry_triggers", cards=[EntryTrigger(card=HENGE, counters=2**20, draws=1)]),
+                              "cards", "is not 2147483647 or less: the deck's damage over 10 turns"),
+    "combats past 32 bits": (engine("combat_modifiers", most_phases=30), "cards", "or less: the deck's damage"),
+    "an ability past 32 bits": (
+        engine("combat_modifiers", paid_combat_cost=replace(FREE, generic=2**31 - 1)), "combo_lines",
+        "is not 2147483647 or less: a card with all that a line can cost"),
+}
+
+
+@pytest.mark.parametrize("tables, faults, fault", [
+    (tables, faults, fault) for tables, faults in ((TABLES, APART), (HATCHING, HATCH_APART)) for fault in faults])
+def test_tables_that_no_set_up_gives(tables, faults, fault):
     # Not reached end to end: those of the exporter's set-up are given by one.
-    change, path, words = APART[fault]
-    changed = replace(TABLES, **change)
+    change, path, words = faults[fault]
+    changed = replace(tables, **change)
     with pytest.raises(Refused, match=re.escape(words)) as refusal:
         request_of(changed, [Seeded(seed=1, games=1)])
     assert refusal.value.path[:2] == ["the request", "tables"]
@@ -329,6 +379,26 @@ def test_tables_built_by_hand_that_a_set_up_gives():
         assert changed != TABLES and request_of(changed, []).tables is changed
 
 
+def test_engines_built_by_hand_that_a_set_up_gives():
+    # Not reached end to end, as above: the control of the cases of broodfire-hatchery's.
+    free = replace(HATCHING.cards[0].cost, **dict.fromkeys(("generic", *goldfish_tables.COLOURS), 0))
+    none = dict(cracks=[], reserves=[], gods=[], symbols=[], greatest_power=[], powers=[], entry_triggers=None,
+                haste_sources=None, hatch_engine=None, combat_modifiers=None)
+    for changes in (none, dict(entry_triggers=None), dict(haste_sources=None), dict(hatch_engine=None),
+                    dict(reserves=[0, 5]), dict(cracks=[Crack(card=0, basic_only=True, types=[])]),
+                    dict(powers=[7] * len(HATCHING.cards)), dict(gods=[God(card=3, colours="WU", least=0)]),
+                    engine("entry_triggers", cards=[EntryTrigger(card=card, counters=2, draws=0) for card in (1, 4)],
+                           doubler=None),
+                    engine("haste_sources", printed=[1, 2], entering=[], pairs=[[3, 4], [5, 6]]),
+                    engine("hatch_engine", activation_cost=replace(free, R=1, G=1), most_activations=0, most_hatches=1,
+                           instant_outlets=[], sorcery_outlet=None, sorcery_outlet_cost=free, entry_eggs=[],
+                           entry_doubler=None, untapper=None, untap_step=None, legendary_doubler=None),
+                    engine("combat_modifiers", most_phases=1, team_doublers=[], paid_combat=None, gate_power=0,
+                           legendary_doubler=None, paid_combat_cost=free)):
+        changed = replace(HATCHING, **changes)
+        assert changed != HATCHING and request_of(changed, []).tables is changed
+
+
 def test_tables_follow_the_schema_of_the_set_up(monkeypatch):
     # Not reached end to end: the two are one version of the contract. What the set-up may not hold, no request may.
     monkeypatch.setitem(PROFILE.keys, "vigilance", Only(False))
@@ -373,7 +443,8 @@ def answer_of(chunks: list) -> str:
 
 
 @pytest.mark.parametrize("trace", ["off", "digest", "full"])
-@pytest.mark.parametrize("deck, tables", [(ANVIL, TABLES), (ZADA, WITH_LINES)], ids=["anvil", "zada"])
+@pytest.mark.parametrize("deck, tables", [(ANVIL, TABLES), (ZADA, WITH_LINES), (BROOD, HATCHING)],
+                         ids=["anvil", "zada", "brood"])
 def test_pythons_own_games_are_an_answer(binary, trace, deck, tables):
     seeded = Seeded(seed=14599011, games=60)
     games, orders = goldfish_reference.play(deck, seeded, trace)
@@ -385,6 +456,10 @@ def test_pythons_own_games_are_an_answer(binary, trace, deck, tables):
     found = goldfish_run.played(binary(answer_of([games, games, dealt]), timers), request)
     assert found == (Answer(chunks=[games, games, dealt]), [12, 0, 7])
     # A game kept at seven is the same game from its hand and library.
+    if trace != "off":      # but that no hand is looked through
+        assert {game.work.searches.should_goldfish_mulligan for game in dealt} == {0}
+        dealt = [replace(game, work=replace(game.work, searches=replace(
+            game.work.searches, should_goldfish_mulligan=1))) for game in dealt]
     assert dealt == [replace(game, shuffles=0) for game in games if game.shuffles == 1]
 
 
@@ -474,6 +549,9 @@ WRONG_GAMES = {
     "no work": (field("work", None), "work, with the trace 'full'"),
     "a count that is no number": (work("match", None), "work: match=None"),
     "a count of 64 bits": (work("match", 2**63), "work: match=9223372036854775808"),
+    "a search that is not counted": (lambda game: game["work"]["searches"].pop("card_zone"), "work: searches"),
+    "a count of searches below 0": (lambda game: game["work"]["searches"].update(card_zone=-1),
+                                    "work: searches: card_zone=-1"),
     "a digest of 33 bits": (work("digest", 2**32), "work: digest=4294967296"),
     "a question more than counted": (work("asked", 1), "work's questions, which are not those"),
     "a digest of other questions": (work("digest", 1), "work's questions, which are not those"),

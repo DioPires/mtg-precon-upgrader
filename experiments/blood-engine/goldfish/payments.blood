@@ -11,7 +11,7 @@ namespace goldfish
 /// the order they are taken.
 @derive(Copy)
 priv struct Alike {
-    rank: u32
+    rank: u64
     colours: Colours
     /// The creature, where it could attack.
     creature: Option<goldfish.ids.PermanentId>
@@ -32,8 +32,8 @@ priv struct Taken {
 
 /// How a payment is preferred, the least first (`_preference`): by the creatures it
 /// takes that could attack, the sum of their ranks, the ranks and the colours of its
-/// mana, and which was found first. A sum of 64 bits: a rank is below 2^32, and so is how
-/// much mana a pool has.
+/// mana, and which was found first. A sum of 64 bits: a rank is below 2^33, and a pool has
+/// less than 2^31 mana.
 @derive(Copy, Eq, Ord)
 priv struct Preference {
     creatures: u64
@@ -67,12 +67,12 @@ pub fn Payments.new() -> Payments {
 /// Lists every payment of `cost` that leaves a different pool, the most preferred first,
 /// and says how many. Whether the colours of one pay the pips is still to be asked
 /// (`Pool.pays_pips`).
-pub fn Pool.list_payments(pool: Pool, mut payments: Payments, cost: Cost) -> u64 {
+pub fn Pool.list_payments(pool: Pool, mut payments: Payments, mut trace: Trace, cost: Cost) -> u64 {
     pool.sort_kinds(mut payments)
     let need = cost.total.to_u64()
     payments.found.clear()
     payments.picks.clear()
-    payments.pick(need)
+    payments.pick(mut trace, need)
     payments.preferred.clear()
     for number in 0..payments.found.len() / need {
         let preference = pool.preference(payments.found[number * need..(number + 1) * need], number)
@@ -150,7 +150,8 @@ priv fn Alike.is_as(kind: Alike, other: Alike) -> bool {
 
 /// Adds to `found` every payment that takes `left` more mana from the kinds after those
 /// picked: the most of the first kind first. It calls itself once for each kind.
-priv fn Payments.pick(mut payments: Payments, left: u64) {
+priv fn Payments.pick(mut payments: Payments, mut trace: Trace, left: u64) {
+    trace.searches.walks += 1
     if left == 0 {
         for index in 0..payments.picks.len() {
             let kind = payments.kinds[index]
@@ -165,7 +166,7 @@ priv fn Payments.pick(mut payments: Payments, left: u64) {
     let taken = std.num.min(payments.kinds[next].len, left)
     loop {
         payments.picks.push(taken)
-        payments.pick(left - taken)
+        payments.pick(mut trace, left - taken)
         let _ = payments.picks.try_pop()
         if taken == 0 { break }
         taken -= 1
@@ -177,7 +178,7 @@ priv fn Pool.preference(pool: Pool, places: [u64], number: u64) -> Preference {
     for at in 0..places.len() {
         let mana = pool.mana[places[at]]
         let rank = pool.rank(mana)
-        preference.ranks += rank.to_u64()
+        preference.ranks += rank
         preference.colours += mana.colours.len()
         if rank < ATTACKER { continue }
         // A creature counts once, whatever it makes.
@@ -187,7 +188,7 @@ priv fn Pool.preference(pool: Pool, places: [u64], number: u64) -> Preference {
         }
         if counted { continue }
         preference.creatures += 1
-        preference.combat += rank.to_u64()
+        preference.combat += rank
     }
     preference
 }

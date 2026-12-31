@@ -45,7 +45,7 @@ import run
 from goldfish_tables import tables_of
 from goldfish_wire import TURN_FIELDS, Game, Seeded, request_of
 
-DECKS = goldfish_run.PLAYS[goldfish_run.ZADA]           # those that the port plays
+DECKS = goldfish_run.PLAYS[goldfish_run.BROODFIRE]      # those that the port plays
 CHUNKS = 160
 
 
@@ -73,8 +73,9 @@ class Played(NamedTuple):
 def play(deck_id: str, binary: Path | None, games: int, seed: int) -> Played:
     deck = goldfish_reference.load(deck_id)
     python, orders = goldfish_reference.play(deck, Seeded(seed=seed, games=games), "digest" if binary else "off")
-    difference = binary and first_difference(python, goldfish_run.played(binary, request_of(
-        tables_of(deck.decklist, deck.context, deck.threshold), [orders], "digest")).answer.chunks[0])
+    request = binary and request_of(tables_of(deck.decklist, deck.context, deck.threshold), [orders], "digest")
+    difference = binary and first_difference(goldfish_run.as_counted_by(binary, python),
+                                             goldfish_run.played(binary, request).answer.chunks[0])
     records = [asdict(replace(game, work=None)) for game in python]
     return Played(seed, difference, shown(python), python_baseline.fingerprint([records, orders.games]))
 
@@ -93,7 +94,7 @@ def main():
     exporter = goldfish_reference.exporter
     parser = argparse.ArgumentParser(description="Hold the Blood goldfish to Python's on further games")
     parser.add_argument("--deck", choices=DECKS, default=DECKS[0])
-    parser.add_argument("--label", choices=goldfish_run.STAGES, default=goldfish_run.ANVIL)
+    parser.add_argument("--label", choices=goldfish_run.STAGES, default=goldfish_run.BROODFIRE)
     parser.add_argument("--chunks", type=python_baseline.positive, default=CHUNKS)
     parser.add_argument("--games", type=python_baseline.positive, default=625, help="Games a chunk (default: 625)")
     parser.add_argument("--first-seed", type=int, default=exporter.GOLDFISH_SEED + exporter.GOLDFISH_CHUNKS)

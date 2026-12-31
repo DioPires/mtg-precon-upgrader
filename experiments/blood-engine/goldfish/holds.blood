@@ -37,13 +37,3 @@ pub fn Holds.at(holds: Holds, hold: u64) -> [Cost] from { holds } {
     let from = if hold == 0 { 0 } else { holds.ends[hold - 1] }
     holds.costs[from..holds.ends[hold]]
 }
-
-/// Whether every payment keeps them with nothing to try: each has a cost of nothing, and
-/// has it first. The costs before one are tries that Python makes, and counts.
-pub fn Holds.are_free(holds: Holds) -> bool {
-    for hold in 0..holds.len() {
-        let costs = holds.at(hold)
-        if costs.is_empty() || costs[0].total != 0 { return false }
-    }
-    true
-}

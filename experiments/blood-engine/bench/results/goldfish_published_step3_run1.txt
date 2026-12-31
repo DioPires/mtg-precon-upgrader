@@ -1,0 +1,24 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=10000 uv run --with pytest python -m pytest -q -s experiments/blood-engine/tests/test_goldfish_blood.py -k 'test_the_exports_games_and_the_published_figures and broodfire-1'
+Settings: the export's 10,000 games of each deck; untimed; machine paths cut
+Wed Dec 30 19:49:04 UTC 2026
+19:49  up 13 days, 10:49, 12 users, load averages: 26.72 39.27 34.24
+
+broodfire-1, anvil-chorus: 10000 games in 16 chunks: parity, fidelity, published figures
+  sha256 of the binary's games in play order, each as its answer's JSON: abc0cb395b0c89a18e21ef0a0da3929f40cd8fe77faae032ac5fcd94ed22b115
+  work, all games: {'asked': 585359, 'match': 868203, 'refresh_pool': 780964, 'combo_line_costs': 0, 'assembly_tutor_cost': 296687}
+  the binary's games: 198.9 ms, with the digest 261.2 ms; Python's CPU, recording the trace and the deals: 46.5 s; load 19.3
+.
+broodfire-1, zada-hedron-grinder: 10000 games in 16 chunks: parity, fidelity, published figures
+  sha256 of the binary's games in play order, each as its answer's JSON: 0dd27cfbc313946a2dae26dc8fba8a7eb0bdae098cdac99747b253aabbae6d0b
+  work, all games: {'asked': 688246, 'match': 1198778, 'refresh_pool': 869122, 'combo_line_costs': 329723, 'assembly_tutor_cost': 649783}
+  the binary's games: 375.5 ms, with the digest 446.1 ms; Python's CPU, recording the trace and the deals: 74.7 s; load 26.2
+.
+broodfire-1, broodfire-hatchery: 10000 games in 16 chunks: parity, fidelity, published figures
+  sha256 of the binary's games in play order, each as its answer's JSON: d10d62d8bc09d664dd5a167505120ce7c0fff77d3d8f0df5a2d95089a41074dd
+  work, all games: {'asked': 888024, 'match': 1378690, 'refresh_pool': 969850, 'combo_line_costs': 350017, 'assembly_tutor_cost': 686695}
+  the binary's games: 531.7 ms, with the digest 608.3 ms; Python's CPU, recording the trace and the deals: 68.3 s; load 17.4
+.
+3 passed, 1453 deselected in 238.21s (0:03:58)
+Exit code: 0
+Wed Dec 30 19:53:04 UTC 2026
+19:53  up 13 days, 10:53, 12 users, load averages: 16.93 28.19 30.55

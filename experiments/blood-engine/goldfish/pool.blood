@@ -3,9 +3,11 @@
 ///
 /// The search is Python's: the same tries in the same order, each counted
 /// (`Trace.matched`), and the first among equals wins where it does there. Of Python's
-/// pool this port has no one-shot mana, no mana made as one colour of several and no mana
-/// kept back for an ability: the adapter refuses the cards that make them. So a rank is a
-/// whole number here, Python's 1.5 and 2 being those of the first and the last.
+/// pool this port has no one-shot mana and no mana made as one colour of several: the
+/// adapter refuses the cards that make them.
+///
+/// A rank is twice Python's, so that its 1.5 is a whole number; Python only orders ranks
+/// and compares sums of them, which twice the figures answer alike.
 namespace goldfish
 
 /// One mana.
@@ -20,6 +22,8 @@ pub struct Mana {
     /// 0, or 2 plus its combat for a creature that would attack (`spend_order`): below
     /// 2^31 + 2, in 32 bits.
     pub order: u32
+    /// The turn has another use for the source's {T} (`reserve`).
+    pub reserve: bool
 }
 
 /// What a pool knows of a permanent.
@@ -30,8 +34,8 @@ pub struct Source {
     pub used: bool
     /// A payment used its own {T} (`tapping`).
     pub tapped_for_it: bool
-    /// It was tapped and not `used` when the board was read: its part of `board_key`.
-    priv was_tapped: bool
+    /// How it was when the board was last read with it out (`Source.as_it_is`), or 0.
+    priv as_it_was: u64
     /// Its mana in the pool that no payment has touched, while the board is read. As
     /// many as a card makes, below 2^31.
     priv unspent: u32
@@ -53,7 +57,12 @@ pub struct Pool {
 }
 
 pub fn Pool.new() -> Pool {
-    let unknown = Source { used: false, tapped_for_it: false, was_tapped: false, unspent: 0 }
+    let unknown = Source {
+        used: false,
+        tapped_for_it: false,
+        as_it_was: 0,
+        unspent: 0,
+    }
     Pool {
         mana: [],
         sources: goldfish.ids.PermanentTable.new(unknown),
@@ -98,29 +107,45 @@ pub fn Pool.refresh(mut pool: Pool, board: Board, tables: Tables, mut trace: Tra
         let source = pool.sources.at(permanent.id)
         let before = source.unspent.to_u64()
         source.unspent = 0
-        source.was_tapped = permanent.tapped && !source.used
+        source.as_it_was = source.as_it_is(permanent)
         pool.sources.set(permanent.id, source)
         let card = tables.cards.at(permanent.card)
         if source.used || permanent.mana_from > pool.turn || permanent.tapped && card.taps_for_mana { continue }
         let order = spend_order(permanent, card, pool.turn)
         for colours in card.makes {
-            pool.mana.push(Mana { colours, taps: card.taps_for_mana, source: .Some(permanent.id), order })
+            pool.mana.push(Mana {
+                colours,
+                taps: card.taps_for_mana,
+                source: .Some(permanent.id),
+                order,
+                reserve: card.reserve,
+            })
         }
         pool.added += std.num.max(card.makes.len(), before) - before
     }
     pool.read = .Some(board.permanents.len())
 }
 
-/// Whether `board_key` is that of the last reading. A permanent's other parts of the
-/// key never change in a game of this port, and none leaves. Python makes the whole key
-/// before it compares, so every permanent is looked at here too.
+/// Whether `board_key` is that of the last reading: as many permanents, each of them out
+/// then and as it was. One that has left never comes back, so where another left, a
+/// permanent that was not out then has entered or there are fewer. A permanent's other
+/// parts of the key never change in a game of this port. Python makes the whole key before
+/// it compares, so every permanent is looked at here too.
 priv fn Pool.read_as_it_stands(pool: Pool, board: Board) -> bool {
     let as_it_stood = pool.read == .Some(board.permanents.len())
     for permanent in board.permanents {
         let source = pool.sources.at(permanent.id)
-        if (permanent.tapped && !source.used) != source.was_tapped { as_it_stood = false }
+        if source.as_it_is(permanent) != source.as_it_was { as_it_stood = false }
     }
     as_it_stood
+}
+
+/// A permanent's part of `board_key`, in one number: whether it is tapped and not `used`,
+/// its combat, and the turn it attacks from, which is 1 or more and, as `Request.read`
+/// holds the last turn, below 2^31.
+priv fn Source.as_it_is(source: Source, permanent: Permanent) -> u64 {
+    let tapped: u64 = if permanent.tapped && !source.used { 1 } else { 0 }
+    tapped << 63 | permanent.combat.to_u64() << 31 | permanent.attacks_from.to_u64()
 }
 
 priv fn spend_order(permanent: Permanent, card: Card, turn: u32) -> u32 {
@@ -135,7 +160,7 @@ pub fn Pool.without(mut pool: Pool, attackers: Vec<goldfish.ids.PermanentId>) {
 
 /// One mana that a spell's casting made (`add`).
 pub fn Pool.add(mut pool: Pool, colours: Colours) {
-    pool.mana.push(Mana { colours, taps: false, source: .None, order: 0 })
+    pool.mana.push(Mana { colours, taps: false, source: .None, order: 0, reserve: false })
     pool.added += 1
 }
 
@@ -153,7 +178,7 @@ pub struct Search {
     priv seen: Vec<bool>
     /// The mana that a try may use, cheapest first.
     priv usable: Vec<Ranked>
-    /// The symbol of each pip to pay, the scarcest first.
+    /// The pips to pay, the scarcest first.
     priv pips: Vec<u64>
     /// The creatures that could attack, by what their mana costs.
     priv creatures: Vec<Creature>
@@ -182,12 +207,12 @@ priv struct Ranked {
 @derive(Copy)
 priv struct Creature {
     source: goldfish.ids.PermanentId
-    rank: u32
+    rank: u64
 }
 
 @derive(Copy)
 priv struct Choice {
-    /// The sum of its creatures' ranks: each below 2^32, and fewer than 2^32 of them.
+    /// The sum of its creatures' ranks: each below 2^33, and fewer than 2^31 of them.
     combat: u64
     /// Where its run starts in `Search.places`.
     from: u64
@@ -236,7 +261,7 @@ pub fn Pool.pay(
     trace.pay(pool, cost, holds)
     let found = pool.allocate(mut search, mut trace, cost)
     std.mem.swap(mut search.used, mut search.taken)
-    if found && !holds.are_free() {
+    if found {
         found = pool.keeps(mut search, mut trace, holds) || pool.find_keeping(mut search, mut trace, cost, holds)
     }
     if found {
@@ -253,6 +278,7 @@ pub fn Pool.pay(
 
 /// Whether what the payment in `search.taken` leaves can pay each of `holds` (`_keeps`).
 priv fn Pool.keeps(pool: Pool, mut search: Search, mut trace: Trace, holds: Holds) -> bool {
+    if holds.is_empty() { return true }     // the pool left is made once, in `Pool.spend`
     let left = pool.clone()
     left.spend(mut search)
     for hold in 0..holds.len() {
@@ -277,9 +303,9 @@ priv fn Pool.find_keeping(pool: Pool, mut search: Search, mut trace: Trace, cost
     }
     // Lent, so that the search's other lists serve the tries.
     let payments = std.mem.replace(mut search.payments, Payments.new())
-    let found = for index in 0..pool.list_payments(mut payments, cost) {
+    let found = for index in 0..pool.list_payments(mut payments, mut trace, cost) {
         let places = payments.at(index, cost)
-        if !pool.pays_pips(mut search, places, cost) { continue }
+        if !pool.pays_pips(mut search, mut trace, places, cost) { continue }
         search.taken.clear()
         for _ in pool.mana { search.taken.push(false) }
         for place in places { search.taken[place] = true }
@@ -293,10 +319,11 @@ priv fn Pool.find_keeping(pool: Pool, mut search: Search, mut trace: Trace, cost
 
 /// Whether the mana at these places, as much as the cost, pays its pips
 /// (`_plain_payable`).
-priv fn Pool.pays_pips(pool: Pool, mut search: Search, places: [u64], cost: Cost) -> bool {
+priv fn Pool.pays_pips(pool: Pool, mut search: Search, mut trace: Trace, places: [u64], cost: Cost) -> bool {
+    trace.searches.colours_tried += 1
     search.usable.clear()
     for place in places { search.usable.push(Ranked { key: 0, place }) }
-    search.line_up_pips(cost, [0; 6])
+    search.line_up_pips(cost, [0; 7])
     pool.pay_each_pip(mut search)
 }
 
@@ -327,19 +354,21 @@ pub fn Pool.is_from_a_used_source(pool: Pool, mana: Mana) -> bool {
     if mana.source is .Some(id) { pool.sources.at(id).used } else { false }
 }
 
-/// The spend preference of one mana, lower first (`rank`).
-pub fn Pool.rank(pool: Pool, mana: Mana) -> u32 {
+/// The spend preference of one mana, lower first: twice `rank`, below 2^33.
+pub fn Pool.rank(pool: Pool, mana: Mana) -> u64 {
     if mana.source is .None || pool.is_from_a_used_source(mana) { return 0 }
-    if mana.order >= 2 && !pool.after_combat { mana.order + 1 } else { 1 }
+    if mana.order >= 2 { return if pool.after_combat { 2 } else { 2 * mana.order.to_u64() + 2 } }
+    if mana.reserve { 3 } else { 2 }
 }
 
-/// The least rank of a creature that could attack.
-priv const ATTACKER: u32 = 3
+/// The least rank of a creature that could attack: Python's 3.
+priv const ATTACKER: u64 = 6
 
 /// The preferred payment of `cost` in `search.used`, or false where there is none: with
 /// the fewest creatures that could attack, then the least of their combat, then the
 /// lowest ranks, the narrowest colours first (`_allocate`).
 priv fn Pool.allocate(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
+    trace.searches.payments += 1
     if pool.mana.len() < cost.total { return false }
     if cost.total == 0 {
         search.used.clear()
@@ -401,7 +430,7 @@ priv fn Search.choose(mut search: Search, size: u64) {
         let combat: u64 = 0
         for at in from..from + size {
             let creature = search.creatures[search.places[at]]
-            combat += creature.rank.to_u64()
+            combat += creature.rank
         }
         search.choices.push(Choice { combat, from })
         // The last place that can still move on: those after it follow it closely.
@@ -426,14 +455,14 @@ priv fn Search.choose(mut search: Search, size: u64) {
 priv fn Pool.match_pips(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
     trace.matched += 1
     search.usable.clear()
-    let makers: [u64; 6] = [0; 6]
+    let makers: [u64; 7] = [0; 7]
     for place in 0..pool.mana.len() {
         let mana = pool.mana[place]
         let rank = pool.rank(mana)
         if rank >= ATTACKER && mana.source is .Some(source) && !search.chosen.contains(source) { continue }
-        search.usable.push(Ranked { key: rank.to_u64() << 3 | mana.colours.len(), place })
-        for symbol in 0..6 {
-            if mana.colours.has(symbol) { makers[symbol] += 1 }
+        search.usable.push(Ranked { key: rank << 3 | mana.colours.len(), place })
+        for pip in 0..PIPS {
+            if mana.colours.pays(pip) { makers[pip] += 1 }
         }
     }
     if search.usable.len() < cost.total { return false }
@@ -486,11 +515,11 @@ priv fn Pool.pay_each_pip(pool: Pool, mut search: Search) -> bool {
 }
 
 /// The pips of `cost`, those that the fewest of the usable mana make first; among equals
-/// in the order WUBRGC. No more than the pool's mana, which is as much as the cost.
-priv fn Search.line_up_pips(mut search: Search, cost: Cost, makers: [u64; 6]) {
+/// in the order of a cost's. No more than the pool's mana, which is as much as the cost.
+priv fn Search.line_up_pips(mut search: Search, cost: Cost, makers: [u64; 7]) {
     search.pips.clear()
-    for symbol in 0..6 {
-        for _ in 0..cost.pips[symbol] { search.pips.push(symbol) }
+    for pip in 0..PIPS {
+        for _ in 0..cost.pips[pip] { search.pips.push(pip) }
     }
     search.pips.sort_by { a, b => makers[a].cmp(makers[b]) }
 }
@@ -507,7 +536,7 @@ priv fn augment(
 ) -> bool {
     for each in usable {
         let place = each.place
-        if seen[place] || !mana[place].colours.has(pips[pip]) { continue }
+        if seen[place] || !mana[place].colours.pays(pips[pip]) { continue }
         seen[place] = true
         let paid = pays[place]
         if paid == 0 || augment(mana, usable, pips, mut pays, mut seen, paid - 1) {

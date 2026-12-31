@@ -1,0 +1,37 @@
+Command, zsh, from the repository root: uv run python -B experiments/blood-engine/bench/results/goldfish_step3_scripts/assignments.py 176
+Settings: the binary broodfire-1; untimed
+Wed Dec 30 21:36:47 UTC 2026
+21:36  up 13 days, 12:37, 12 users, load averages: 45.17 49.59 51.09
+the export's 10,000 games: 48 calls, in 7 games
+the further 100,000 games: 602 calls, in 91 games
+at_random, 40 decks, 400 games
+  7341:11 if covered(vector): {'true': 0, 'false': 0}
+  7343:11 if index == len(options): {'true': 0, 'false': 0}
+  7344:15 if leaf_ok(chosen): {'true': 0, 'false': 0}
+  7346:34 filter not all(a <= b for a, b in zip(vector, other)): {'true': 0, 'false': 0}
+  7349:22 for options[index]: {'empty': 0, 'exhausted': 0}
+  7350:15 if option["uses"] & used: {'true': 0, 'false': 0}
+with_lines, 40 decks, 400 games
+  7341:11 if covered(vector): {'true': 544, 'false': 3622}
+  7343:11 if index == len(options): {'true': 1859, 'false': 1763}
+  7344:15 if leaf_ok(chosen): {'true': 1859, 'false': 0}
+  7346:34 filter not all(a <= b for a, b in zip(vector, other)): {'true': 287, 'false': 0}
+  7349:22 for options[index]: {'empty': 0, 'exhausted': 1763}
+  7350:15 if option["uses"] & used: {'true': 26, 'false': 2560}
+short_of_a_colour, 40 decks, 400 games
+  7341:11 if covered(vector): {'true': 166, 'false': 2781}
+  7343:11 if index == len(options): {'true': 1395, 'false': 1386}
+  7344:15 if leaf_ok(chosen): {'true': 1395, 'false': 0}
+  7346:34 filter not all(a <= b for a, b in zip(vector, other)): {'true': 9, 'false': 0}
+  7349:22 for options[index]: {'empty': 0, 'exhausted': 1386}
+  7350:15 if option["uses"] & used: {'true': 0, 'false': 1561}
+with_engines, 40 decks, 400 games
+  7341:11 if covered(vector): {'true': 611, 'false': 3830}
+  7343:11 if index == len(options): {'true': 2083, 'false': 1747}
+  7344:15 if leaf_ok(chosen): {'true': 2083, 'false': 0}
+  7346:34 filter not all(a <= b for a, b in zip(vector, other)): {'true': 607, 'false': 0}
+  7349:22 for options[index]: {'empty': 0, 'exhausted': 1747}
+  7350:15 if option["uses"] & used: {'true': 20, 'false': 2912}
+Exit code: 0
+Wed Dec 30 22:53:49 UTC 2026
+22:53  up 13 days, 13:54, 12 users, load averages: 97.76 79.93 78.54

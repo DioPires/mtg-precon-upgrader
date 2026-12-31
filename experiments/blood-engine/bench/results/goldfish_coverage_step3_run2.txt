@@ -1,0 +1,76 @@
+Command, zsh, from the repository root: export UV_OFFLINE=1 BLOOD_PARITY_GAMES=320 COVERAGE_FILE=$TMP/tmp.mjm8F9OKZd/.coverage; uv run --with coverage --with pytest python -m coverage run --rcfile=experiments/blood-engine/tests/coverage.ini -m pytest -q experiments/blood-engine/tests/test_goldfish_*.py; uv run --with coverage python -m coverage combine --rcfile=experiments/blood-engine/tests/coverage.ini; uv run --with coverage python -m coverage report --rcfile=experiments/blood-engine/tests/coverage.ini --include='*goldfish*' -m
+Settings: at 320 games; machine paths cut. Machine paths are cut to '...' or a variable
+Thu Dec 31 06:41:28 UTC 2026
+ 6:41  up 13 days, 21:42, 12 users, load averages: 4.69 6.78 7.02
+........................................................................ [  3%]
+........................................................................ [  6%]
+........................................................................ [ 10%]
+........................................................................ [ 13%]
+........................................................................ [ 17%]
+........................................................................ [ 20%]
+........................................................................ [ 24%]
+........................................................................ [ 27%]
+........................................................................ [ 31%]
+........................................................................ [ 34%]
+........................................................................ [ 38%]
+........................................................................ [ 41%]
+........................................................................ [ 45%]
+........................................................................ [ 48%]
+........................................................................ [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 59%]
+........................................................................ [ 62%]
+........................................................................ [ 66%]
+........................................................................ [ 69%]
+........................................................................ [ 73%]
+........................................................................ [ 76%]
+........................................................................ [ 80%]
+........................................................................ [ 83%]
+........................................................................ [ 87%]
+........................................................................ [ 90%]
+........................................................................ [ 94%]
+........................................................................ [ 97%]
+..............................................                           [100%]
+2062 passed in 622.61s (0:10:22)
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.mjm8F9OKZd/.coverage.Mac.pid140.XRRgml4x' isn't a coverage data file: Couldn't use data file '$TMP/tmp.mjm8F9OKZd/.coverage.Mac.pid140.XRRgml4x': no such table: coverage_schema: (SQLITE_ERROR)
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.mjm8F9OKZd/.coverage.Mac.pid74880.XhVX1hmx' isn't a coverage data file: 
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.mjm8F9OKZd/.coverage.Mac.pid74889.X1HzmaRx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.mjm8F9OKZd/.coverage.Mac.pid75055.XgjotbGx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.mjm8F9OKZd/.coverage.Mac.pid75056.Xx9sbUIx' isn't a coverage data file: 
+  data._warn(str(exc))
+Combined 43 files, skipped 404, 5 files errored
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.mjm8F9OKZd/.coverage.Mac.pid140.XRRgml4x' isn't a coverage data file: Couldn't use data file '$TMP/tmp.mjm8F9OKZd/.coverage.Mac.pid140.XRRgml4x': no such table: coverage_schema: (SQLITE_ERROR)
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.mjm8F9OKZd/.coverage.Mac.pid74880.XhVX1hmx' isn't a coverage data file: 
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.mjm8F9OKZd/.coverage.Mac.pid74889.X1HzmaRx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Couldn't use data file '$TMP/tmp.mjm8F9OKZd/.coverage.Mac.pid75055.XgjotbGx': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../.cache/uv/archive-v0/eoOmueQfaeQCG82e/lib/python3.13/site-packages/coverage/data.py:213: CoverageWarning: Data file '$TMP/tmp.mjm8F9OKZd/.coverage.Mac.pid75056.Xx9sbUIx' isn't a coverage data file: 
+  data._warn(str(exc))
+Combined 0 files, 5 files errored
+Name                                                        Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------------------------------
+experiments/blood-engine/adapter/goldfish_merge.py             25      0   100%
+experiments/blood-engine/adapter/goldfish_reference.py         77      0   100%
+experiments/blood-engine/adapter/goldfish_run.py               25      0   100%
+experiments/blood-engine/adapter/goldfish_schema.py           200      0   100%
+experiments/blood-engine/adapter/goldfish_tables.py           619      0   100%
+experiments/blood-engine/adapter/goldfish_trace.py            195      6    97%   255, 329, 332-335
+experiments/blood-engine/adapter/goldfish_wire.py             127      0   100%
+experiments/blood-engine/bench/goldfish_baseline.py            68      0   100%
+experiments/blood-engine/bench/goldfish_compare.py            210      2    99%   164, 317
+experiments/blood-engine/bench/goldfish_fields.py             182      0   100%
+experiments/blood-engine/bench/goldfish_parity.py              83      4    95%   107-109, 120
+experiments/blood-engine/bench/goldfish_reach.py              149      0   100%
+experiments/blood-engine/bench/goldfish_test_inventory.py     139      0   100%
+-----------------------------------------------------------------------------------------
+TOTAL                                                        2099     12    99%
+Exit code: 0
+Thu Dec 31 06:51:51 UTC 2026
+ 6:51  up 13 days, 21:52, 12 users, load averages: 4.23 4.66 5.73

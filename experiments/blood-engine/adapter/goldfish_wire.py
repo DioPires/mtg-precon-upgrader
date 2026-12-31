@@ -79,7 +79,9 @@ One array a chunk, in the request's order, a GAME a game, in play order:
   floats with whole values in Python;
 - ``assembly``: for each of ``tables.assembly_lines``, the turn it was first
   assembled in, or null (``assembly_turn``);
-- ``work``: null when ``trace`` is "off", else ``Work`` (goldfish_trace.py).
+- ``work``: null when ``trace`` is "off", else ``Work`` (goldfish_trace.py). Its
+  ``searches`` are not there in the answer of a binary from before they were counted
+  (``goldfish_run.as_counted_by``), which then says nothing of them.
 """
 
 import json
@@ -91,7 +93,7 @@ import run
 import wire
 from goldfish_schema import Each, Whole, below, held, kind_of
 from goldfish_tables import Tables, canonical, on_the_wire
-from goldfish_trace import Work, digest_of
+from goldfish_trace import Searches, Work, digest_of
 
 VERSION = 1
 MOST_SHUFFLES = 3               # the first seven, the free mulligan's and the paid one's
@@ -280,5 +282,11 @@ def decoded(stdout: str, request: Request) -> Answer:
         for index, game in enumerate(games):
             if fault := game_fault(game, request.tables, deals, index, request.trace):
                 raise ValueError(f"chunk {number}, game {index}: {fault}")
-    return Answer(chunks=[[Game(**{**game, "work": game["work"] and Work(**game["work"])}) for game in games]
-                          for games in chunks])
+    return Answer(chunks=[[Game(**{**game, "work": work_of(game["work"])}) for game in games] for games in chunks])
+
+
+def work_of(said: dict | None) -> Work | None:
+    if said is None:
+        return None
+    searches = said.get("searches")
+    return Work(**{**said, "searches": searches and Searches(**searches)})

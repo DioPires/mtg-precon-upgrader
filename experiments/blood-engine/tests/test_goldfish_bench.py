@@ -247,7 +247,7 @@ def test_the_fields_that_a_decks_games_show(tmp_path):
         assert (found[field]["constant"], found[field]["records"]) == (constant, 20 if all_change else 0), field
     # Read off the deck: white and colourless costs, no mana source that waits a turn, no {T} ability that is used.
     assert {field for field, each in found.items() if each["constant"]} == {
-        *(f"cards.cost.{pip}" for pip in "UBRGC"), "cards.mana_delay", "cards.tap_used"}
+        *(f"cards.cost.{pip}" for pip in (*"UBRGC", "RG")), "cards.mana_delay", "cards.tap_used"}
     assert not any(each["records_or_traces"] for each in found.values() if each["constant"])
     assert all(each["records"] <= each["records_or_traces"] for each in found.values())
     # Each field of a card is there, but its name: a cost, an entry and a search by their parts.
@@ -263,10 +263,29 @@ def test_the_fields_that_a_decks_lines_have():
     changed = dict(goldfish_fields.variants(tables))
     assert {field for field in changed if field.startswith("combo_lines")} == {"combo_lines", *(
         f"combo_lines.{field}" for field in (
-            "ready", "haste_static", "haste_instants", "haste_instants.cost", "pieces.cost", "pieces.cast_from_hand",
-            "pieces.supplies", "pieces.supplies.cost", "pieces.supplies.role: all tutor",
-            "pieces.supplies.role: all recursion"))}
-    assert all(changed[field] != tables for field in changed if field.startswith("combo_lines"))
+            "ready", "haste_static", "haste_equip", "haste_equip.cost", "haste_instants", "haste_instants.cost",
+            "pieces.cost", "pieces.cast_from_hand", "pieces.supplies", "pieces.supplies.cost",
+            "pieces.supplies.role: all tutor", "pieces.supplies.role: all recursion"))}
+    # The deck has no Equipment that gives haste.
+    assert {field for field in changed if field.startswith("combo_lines") and changed[field] == tables} == {
+        "combo_lines.haste_equip", "combo_lines.haste_equip.cost"}
+
+
+def test_the_fields_that_a_decks_engines_have():
+    # Not reached end to end here, as above. Each part of the tables' engines is there, and each says something.
+    deck = goldfish_reference.load("broodfire-hatchery")
+    tables = goldfish_tables.tables_of(deck.decklist, deck.context, deck.threshold)
+    changed = dict(goldfish_fields.variants(tables))
+    parts = ("haste_sources", "hatch_engine", "combat_modifiers")
+    assert {field for field in changed if field.startswith(("cracks", "reserves", "gods", "symbols", "greatest_power",
+                                                            "powers", "entry_triggers", *parts))} == {
+        "cracks", "cracks.basic_only", "cracks.types", "reserves", "gods", "gods.least", "symbols", "greatest_power",
+        "powers", "entry_triggers", "entry_triggers.doubler", "entry_triggers.cards.counters",
+        "entry_triggers.cards.draws", *parts,
+        *(f"{part}.{field.name}" for part in parts for field in dataclasses.fields(getattr(tables, part)))}
+    # No fetch land finds only basic lands.
+    assert [field for field in changed if field.startswith(("cracks", *parts)) and changed[field] == tables] == [
+        "cracks.basic_only"]
 
 
 # --- The inventory ---
@@ -285,10 +304,9 @@ def test_the_inventory_puts_each_test_in_its_group(tmp_path):
     # Read off each test: what it replaces and changes, and whether it deals its own hand.
     for test, group, why, tables, others, pinned in (
             ("ManaModelGoldfishTests::test_a_land_face_is_played_and_enters_tapped", "now", [], [], [], True),
-            ("CombatModifierGoldfishTests::test_aurelia_adds_one_extra_combat_per_turn", "later",
-             ["context combatModifiers", "context hasteSources", "context hatchEngine"], [], [], True),
+            ("CombatModifierGoldfishTests::test_aurelia_adds_one_extra_combat_per_turn", "now", [], [], [], True),
             ("CombatModifierGoldfishTests::test_combat_celebrant_exerts_every_other_turn_and_sits_out", "never",
-             ["combat modifier exertCombatNames"], ["COMBAT_MODIFIERS"], [], True),
+             ["combatModifiers exertCombatNames"], ["COMBAT_MODIFIERS"], [], True),
             ("TurnOneDrawTests::test_the_goldfish_methodology_states_the_turn_1_draw", "unpinned", [],
              ["GOLDFISH_GAMES"], [], False),
             ("ExportManaCountsWiringTests::test_a_coloured_export_hands_each_turn_its_own_games", "never", [],
@@ -316,14 +334,20 @@ def test_what_of_a_context_is_beyond_the_schema():
     context = copy.deepcopy(goldfish_reference.load("zada-hedron-grinder").context)
     assert goldfish_test_inventory.beyond(context) == set()
     line, other = context["comboLines"][:2]
-    line["startPiece"], line["readyHaste"]["equip"] = line["pieces"][0], {"Lightning Greaves": {}}
+    line["startPiece"] = line["pieces"][0]
     way = next(way for ways in other["deliveries"].values() for way in ways)
     way.update(role="permission", feeders=["Entomb"], use=None)
     fetch = next(fetch for tutors in context["assemblyLines"][0]["fetches"] for fetch in tutors)
     fetch["kinds"], fetch["use"]["extra"] = ("creature",), "discard"
     assert goldfish_test_inventory.beyond(context) == {
-        "combo line startPiece", "combo line haste equip", "way to a piece feeders", "way to a piece by permission",
+        "combo line startPiece", "way to a piece feeders", "way to a piece by permission",
         "tutor of an assembly line kinds", "tutor's use extra"}
+    context = copy.deepcopy(goldfish_reference.load("broodfire-hatchery").context)
+    assert goldfish_test_inventory.beyond(context) == set()
+    context["combatModifiers"]["exertCombatNames"] = context["hasteSources"]["staticNames"] = {"Fervor"}
+    context["hatchEngine"]["newKey"], context["profiles"]["Flooded Strand"]["landCrack"]["count"] = 1, 2
+    assert goldfish_test_inventory.beyond(context) == {
+        "combatModifiers exertCombatNames", "hasteSources staticNames", "hatchEngine newKey", "fetch land count"}
 
 
 def test_an_inventory_of_failing_tests_is_no_inventory(tmp_path):

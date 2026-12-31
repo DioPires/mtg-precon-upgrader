@@ -18,6 +18,8 @@ pub struct Cost {
     pub R: u32
     pub G: u32
     pub C: u32
+    /// Not there for a cost without a hybrid symbol, as most are.
+    pub RG: Option<u32>
 }
 
 @derive(std.Json)
@@ -134,6 +136,7 @@ pub struct ComboLine {
     pub pieces: Vec<Piece>
     pub ready: Vec<u64>
     pub haste_static: Vec<u64>
+    pub haste_equip: Option<Vec<Haste>>
     pub haste_instants: Vec<Haste>
 }
 
@@ -162,6 +165,100 @@ pub struct CopyEngine {
 
 @derive(std.Json)
 @std.Json(deny_unknown_fields)
+pub struct Crack {
+    pub card: u64
+    pub basic_only: bool
+    pub types: Vec<str>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Symbols {
+    pub card: u64
+    pub symbols: Vec<str>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct God {
+    pub card: u64
+    pub colours: str
+    pub least: u32
+}
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct EntryTrigger {
+    pub card: u64
+    pub counters: u32
+    pub draws: u32
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct EntryTriggers {
+    pub cards: Vec<EntryTrigger>
+    pub doubler: Option<u64>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct HasteSources {
+    pub printed: Vec<u64>
+    pub entering: Vec<u64>
+    pub pairs: Vec<Vec<u64>>
+}
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct EggMaker {
+    pub card: u64
+    pub eggs: u32
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct HatchEngine {
+    pub creatures: Vec<u64>
+    pub activation_cost: Cost
+    pub most_activations: u32
+    pub most_hatches: u32
+    pub instant_outlets: Vec<u64>
+    pub limited_outlets: Vec<u64>
+    pub combat_outlets: Vec<u64>
+    pub sorcery_outlet: Option<u64>
+    pub sorcery_outlet_cost: Cost
+    pub sorcery_outlet_draws: u32
+    pub entry_eggs: Vec<EggMaker>
+    pub entry_doubler: Option<u64>
+    pub landfall_eggs: Vec<u64>
+    pub token_doublers: Vec<u64>
+    pub extra_hatches: Vec<u64>
+    pub combat_hatches: Vec<u64>
+    pub legendary_doubler: Option<u64>
+    pub untapper: Option<u64>
+    pub untapper_requires: Option<u64>
+    pub untap_step: Option<u64>
+    pub untap_step_activations: u32
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct CombatModifiers {
+    pub most_phases: u32
+    pub team_doublers: Vec<u64>
+    pub largest_doublers: Vec<u64>
+    pub double_strikes: Vec<u64>
+    pub extra_combats: Vec<u64>
+    pub gated_combats: Vec<u64>
+    pub gate_power: u32
+    pub legendary_doubler: Option<u64>
+    pub paid_combat: Option<u64>
+    pub paid_combat_cost: Cost
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
 pub struct Tables {
     pub turns: u32
     pub lethal_damage: u32
@@ -178,6 +275,16 @@ pub struct Tables {
     pub combo_lines: Option<Vec<ComboLine>>
     pub mana_on_cast: Option<Vec<ManaOnCast>>
     pub copy_engine: Option<CopyEngine>
+    pub cracks: Option<Vec<Crack>>
+    pub reserves: Option<Vec<u64>>
+    pub gods: Option<Vec<God>>
+    pub symbols: Option<Vec<Symbols>>
+    pub greatest_power: Option<Vec<u64>>
+    pub powers: Option<Vec<u32>>
+    pub entry_triggers: Option<EntryTriggers>
+    pub haste_sources: Option<HasteSources>
+    pub hatch_engine: Option<HatchEngine>
+    pub combat_modifiers: Option<CombatModifiers>
 }
 
 @derive(std.Json)

@@ -1,0 +1,237 @@
+/// The combats of a turn: who attacks, what each deals, and what adds another
+/// (`combatModifiers`). A deck with no such card has one.
+namespace goldfish
+
+/// Every creature that can, attacks, but for those whose mana a hold needs; after it the
+/// pool has no mana of theirs. Leaves the damage of the turn in `game.combat`.
+pub fn Game.attack(mut game: Game, tables: Tables, turn: u32) {
+    game.refresh(tables)
+    // What a combat more costs is held whether or not the pool can pay it.
+    let paid: Option<Cost> = .None
+    if tables.combat_modifiers is .Some(modifiers) && modifiers.sells_combat(game.board.cards()) {
+        paid = .Some(modifiers.paid_combat_cost)
+    }
+    game.find_holds(tables, .None, paid)
+    let attackers: Vec<goldfish.ids.PermanentId> = []
+    for permanent in game.board.permanents {
+        if !permanent.tapped && permanent.is_ready(turn) { attackers.push(permanent.id) }
+    }
+    // Those who could, asked of again in each combat that is added: only then.
+    let candidates = if tables.combat_modifiers is .Some(_) { attackers.clone() } else { [] }
+    game.keep_home(tables, mut attackers)
+    let first: Vec<goldfish.ids.PermanentId> = []           // the attackers of the first combat
+    let spent: Vec<goldfish.ids.PermanentId> = []
+    let more: u32 = 0           // the combats that triggers have added and that are not begun
+    let combat: u32 = 0
+    game.combat = 0
+    loop {
+        if combat > 0 {
+            if combat == 1 { first.append_copy(attackers) }
+            game.hatch_in_combat(tables, combat)
+            let home = game.held_home(candidates, first)
+            // An effect has untapped them all: one tapped for mana attacks too.
+            attackers.clear()
+            for permanent in game.board.permanents {
+                if permanent.is_ready(turn) && !home.contains(permanent.id) { attackers.push(permanent.id) }
+            }
+        }
+        let out = game.board.cards()
+        for id in attackers {
+            if !tables.cards.at(game.board.at(id).card).vigilance { game.board.tap(id) }
+        }
+        for id in spent_by(tables, game.board, attackers) {
+            if !spent.contains(id) { spent.push(id) }
+        }
+        game.pool.without(spent)
+        game.refresh(tables)
+        game.combat += game.damage_of(tables, attackers, out, combat)
+        let .Some(modifiers) = tables.combat_modifiers else { break }
+        if combat == 0 { more = modifiers.added_by(tables, game.board, attackers, out, mut game.trace) }
+        if combat + 1 >= modifiers.most_phases { break }
+        if more > 0 {
+            more -= 1
+        } else {
+            if !modifiers.sells_combat(out) { break }
+            game.find_holds(tables, .None, .None)
+            if !game.pay(tables, modifiers.paid_combat_cost, .Turn) { break }
+            game.refresh(tables)
+        }
+        combat += 1
+    }
+    game.damage += game.combat
+    game.pool.after_combat = true
+    game.refresh(tables)
+}
+
+/// Those of the creatures that did not attack first whose mana is still in the pool: they
+/// stay home in a combat that is added too. Each creature that could attack first is looked
+/// for among those that did, whether or not one stayed home; by what it is, not by which it
+/// is (`Permanent.is_as`): beside one that is as it is, it does not stay.
+priv fn Game.held_home(
+    mut game: Game,
+    candidates: Vec<goldfish.ids.PermanentId>,
+    first: Vec<goldfish.ids.PermanentId>,
+) -> Vec<goldfish.ids.PermanentId> {
+    let home: Vec<goldfish.ids.PermanentId> = []
+    for id in candidates {
+        game.trace.searches.first_attackers += 1
+        let candidate = game.board.at(id)
+        if first.any({ each => candidate.is_as(game.board.at(each)) }) { continue }
+        if game.pool.mana.any({ mana => mana.source == .Some(id) }) { home.push(id) }
+    }
+    home
+}
+
+/// Whether the card that sells a combat is out.
+priv fn CombatModifiers.sells_combat(modifiers: CombatModifiers, out: goldfish.ids.CardSet) -> bool {
+    modifiers.paid_combat.meets(out)
+}
+
+/// How many combats the attackers of the first add.
+priv fn CombatModifiers.added_by(
+    modifiers: CombatModifiers,
+    tables: Tables,
+    board: Board,
+    attackers: Vec<goldfish.ids.PermanentId>,
+    out: goldfish.ids.CardSet,
+    mut trace: Trace,
+) -> u32 {
+    let attacking = goldfish.ids.CardSet.new()
+    for id in attackers { attacking.insert(board.at(id).card) }
+    let each: u32 = if modifiers.legendary_doubler.meets(out) { 2 } else { 1 }
+    let added: u32 = 0
+    if modifiers.extra_combats.meets(attacking) { added += each }
+    if modifiers.gated_combats.meets(attacking) && modifiers.has_power(tables, board, attackers, mut trace) {
+        added += each
+    }
+    added
+}
+
+/// Whether one of the attackers has the power that a combat more asks for, looked for until
+/// one is found.
+priv fn CombatModifiers.has_power(
+    modifiers: CombatModifiers,
+    tables: Tables,
+    board: Board,
+    attackers: Vec<goldfish.ids.PermanentId>,
+    mut trace: Trace,
+) -> bool {
+    for id in attackers {
+        trace.searches.powers += 1
+        if tables.cards.at(board.at(id).card).power >= modifiers.gate_power { return true }
+    }
+    false
+}
+
+/// What the attackers deal in this combat (`combat_phase_damage`): each its combat value,
+/// doubled once for each beginning of combat that it was out for, then the largest that was
+/// out before this one began, then all of them. The adapter's `strongest` bounds it.
+priv fn Game.damage_of(
+    mut game: Game,
+    tables: Tables,
+    attackers: Vec<goldfish.ids.PermanentId>,
+    out: goldfish.ids.CardSet,
+    combat: u32,
+) -> u64 {
+    game.trace.searches.combats += 1
+    if attackers.is_empty() { return 0 }
+    let damage: u64 = 0
+    let .Some(modifiers) = tables.combat_modifiers else {
+        for id in attackers { damage += game.board.at(id).combat.to_u64() }
+        return damage
+    }
+    let largest: u64 = 0
+    let doubled = modifiers.team_doublers.meets(out)
+    let doubles_one = modifiers.largest_doublers.meets(out)
+    for id in attackers {
+        let permanent = game.board.at(id)
+        let deals = permanent.combat.to_u64()
+        if doubled && permanent.combats_missed <= combat {
+            deals *= 1u64 << (combat + 1 - permanent.combats_missed).to_u64()
+        }
+        if doubles_one && !modifiers.largest_doublers.contains(permanent.card)
+            && permanent.combats_missed <= combat {
+            largest = std.num.max(largest, deals)
+        }
+        damage += deals
+    }
+    damage += largest
+    if modifiers.double_strikes.meets(out) { damage *= 2 }
+    damage
+}
+
+/// Takes out of `attackers` those without whose mana a hold would be lost: the others are
+/// let go one by one, the most combat first, each that loses none.
+priv fn Game.keep_home(mut game: Game, tables: Tables, mut attackers: Vec<goldfish.ids.PermanentId>) {
+    if game.holds.is_empty() {
+        game.trace.searches.holds_asked += 1        // asked, of no hold: no copy of the pool is needed
+        return
+    }
+    let kept_now: Vec<bool> = []
+    let any_kept = false
+    for kept in game.holds_kept(game.pool.clone()) {
+        kept_now.push(kept)
+        if kept { any_kept = true }
+    }
+    if !any_kept || !game.loses_hold(tables, kept_now, attackers) { return }
+    let order: Vec<(i64, goldfish.ids.CardId, goldfish.ids.PermanentId)> = []
+    for id in attackers {
+        let permanent = game.board.at(id)
+        order.push((0 - permanent.combat.to_i64(), permanent.card, id))
+    }
+    order.sort_by { a, b => a.0.cmp(b.0).then(a.1.cmp(b.1)) }       // stable: then in board order
+    let going: Vec<goldfish.ids.PermanentId> = []
+    for each in order {
+        // Python lists them in board order, which decides nothing here.
+        going.push(each.2)
+        if game.loses_hold(tables, kept_now, going) { let _ = going.try_pop() }
+    }
+    attackers.retain { id => going.contains(id) }
+}
+
+/// Whether one of `game.holds` that is payable now cannot be paid once these have attacked
+/// (`loses_hold`).
+priv fn Game.loses_hold(
+    mut game: Game,
+    tables: Tables,
+    kept_now: Vec<bool>,
+    attacking: Vec<goldfish.ids.PermanentId>,
+) -> bool {
+    let after = game.pool.clone()
+    after.without(spent_by(tables, game.board, attacking))
+    let kept = game.holds_kept(after)
+    let lost = false
+    for hold in 0..kept.len() {
+        if kept_now[hold] && !kept[hold] { lost = true }
+    }
+    lost
+}
+
+/// Which of `game.holds` the pool can pay, by hold (`held_reach`): every one is asked for.
+priv fn Game.holds_kept(mut game: Game, pool: Pool) -> Vec<bool> {
+    game.trace.searches.holds_asked += 1
+    let kept: Vec<bool> = []
+    for hold in 0..game.holds.len() {
+        let paid = for cost in game.holds.at(hold) {
+            if pool.can_cast(mut game.search, mut game.trace, cost) { break true }
+        } else {
+            false
+        }
+        kept.push(paid)
+    }
+    kept
+}
+
+/// Those of the attackers whose own mana needs them untapped (`taps_to_attack`).
+priv fn spent_by(
+    tables: Tables,
+    board: Board,
+    attackers: Vec<goldfish.ids.PermanentId>,
+) -> Vec<goldfish.ids.PermanentId> {
+    let spent: Vec<goldfish.ids.PermanentId> = []
+    for id in attackers {
+        let card = tables.cards.at(board.at(id).card)
+        if !card.vigilance && card.taps_for_mana { spent.push(id) }
+    }
+    spent
+}

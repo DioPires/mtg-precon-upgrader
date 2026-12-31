@@ -8,8 +8,8 @@ with ``Only(value)``, where the port plays this value and no other, or with
 ``Unread(why)``, where no game that the port plays depends on it. One walk holds
 the whole set-up against it before any of it is used, entries for cards that the
 deck does not have among it. What it does not declare is refused: ``Unsupported``,
-whose message names the path to it. The schema is that of anvil-chorus and
-zada-hedron-grinder; a later deck adds what it needs.
+whose message names the path to it. The schema is that of anvil-chorus,
+zada-hedron-grinder and broodfire-hatchery; a later deck adds what it needs.
 
 ``canonical`` holds tables, whoever made them, against the same schema: they are
 taken when the set-up that they stand for (``set_up_of``) is one of ``SET_UP`` and
@@ -28,7 +28,8 @@ Rules of the encoding (those of wire.py, and)
   the battlefield and is left out.
 - A set of colours is a text of their letters in the order WUBRGC, "" for none.
 - Every whole number of the tables is from 0 to 2^31 - 1 (``MOST``). So is every
-  sum that a game makes of them: ``together`` names each.
+  sum that a game makes of them: ``together`` names each. A cost has at most
+  ``MOST_PIPS`` symbols of one kind: they are written out one by one.
 - A field with ``LEFT_OUT`` in its hint says nothing when it is empty or None, and is
   then not sent (``on_the_wire``): what a deck has none of takes no words, and the
   request of a deck without it is the one that a binary from before it reads.
@@ -37,17 +38,18 @@ Rules of the encoding (those of wire.py, and)
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import asdict, astuple, dataclass, fields, is_dataclass
-from typing import Annotated, Literal, get_type_hints
+from typing import Annotated, Literal
 
 import run
-from goldfish_schema import (MOST, ByName, Each, Flag, Items, Keys, Letters, OneOf, Only, Refused, Text, Unread, Whole,
-                             below, held, kind_of, walked)
+from goldfish_schema import (LEFT_OUT, MOST, ByName, Each, Flag, Items, Keys, Letters, OneOf, Only, Refused, Text,
+                             Unread, Whole, below, held, kind_of, left_out, walked)
 
 exporter = run.exporter
 
 COLOURS = "WUBRGC"
 LAND_TYPES = ("Plains", "Island", "Swamp", "Mountain", "Forest")
 MOST_CARDS = 256                # a card's number fits a byte
+MOST_PIPS = 100                 # of one kind in a cost, whose symbols are written out one by one
 NO_ATTACK = 99                  # the turns until a permanent with no combat value attacks (combatReadyTurn)
 Unsupported = Refused           # the set-up holds what the port does not play
 NAME = Text(least=1)
@@ -55,7 +57,7 @@ Name = Annotated[str, NAME]
 Colours = Annotated[str, Letters(COLOURS)]
 LAND_TYPE = OneOf(tuple(map(Only, LAND_TYPES)))
 LandTypes = Annotated[list[str], Each(list, LAND_TYPE, once=True)]
-LEFT_OUT = "left out when it says nothing"
+Pips = Annotated[int, Whole(most=MOST_PIPS)]
 
 
 # --- The tables ---
@@ -63,14 +65,15 @@ LEFT_OUT = "left out when it says nothing"
 
 @dataclass(frozen=True, kw_only=True)
 class Cost:
-    """Mana to pay. Python's ``total`` is the sum of the seven."""
+    """Mana to pay. Python's ``total`` is the sum of the eight."""
     generic: int
-    W: int
-    U: int
-    B: int
-    R: int
-    G: int
-    C: int
+    W: Pips
+    U: Pips
+    B: Pips
+    R: Pips
+    G: Pips
+    C: Pips
+    RG: Annotated[int, Whole(most=MOST_PIPS), LEFT_OUT] = 0     # the hybrid symbols that red or green pays
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -204,7 +207,7 @@ class Piece:
 
 @dataclass(frozen=True, kw_only=True)
 class Haste:
-    """An instant in the hand that makes one piece ready."""
+    """An instant in the hand, or an Equipment on the battlefield, that makes one piece ready."""
     card: int
     cost: Cost
 
@@ -214,11 +217,12 @@ class ComboLine:
     """A combo that wins the game once all its pieces are there and paid for. A
     card of ``ready`` (readyPieces) has to be out since an earlier turn, or takes
     haste: from a card of ``haste_static`` that is out, for nothing and any number
-    of pieces, or from one of ``haste_instants``, each for one. Python's order
-    throughout: it decides which of equal costs is asked for first."""
+    of pieces, or from one of ``haste_equip`` or ``haste_instants``, each for one.
+    Python's order throughout: it decides which of equal costs is asked for first."""
     pieces: Annotated[list[Piece], Each(list, kind_of(Piece), least=1)]
     ready: Annotated[list[int], Each(list, Whole(), once=True)]
     haste_static: Annotated[list[int], Each(list, Whole(), once=True)]
+    haste_equip: Annotated[list[Haste], LEFT_OUT]       # by an Equipment that is out, for its equip cost
     haste_instants: list[Haste]
 
 
@@ -248,6 +252,102 @@ class CopyEngine:
 
 
 @dataclass(frozen=True, kw_only=True)
+class Crack:
+    """A fetch land (landCrack): as it is played it finds a land of ``types`` for the
+    battlefield and leaves, or stays where there is none to find."""
+    card: int
+    basic_only: bool
+    types: LandTypes            # allowedSubtypes; empty: any land
+
+
+@dataclass(frozen=True, kw_only=True)
+class Symbols:
+    """The coloured symbols of a card's cost, by which devotion is counted (devotionSymbols)."""
+    card: int
+    symbols: Annotated[list[str], Each(list, Letters(COLOURS, least=1), least=1)]
+
+
+@dataclass(frozen=True, kw_only=True)
+class God:
+    """A creature only while the devotion to ``colours`` is ``least`` or more (creatureDevotion)."""
+    card: int
+    colours: Annotated[str, Letters(COLOURS, least=1)]
+    least: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class EntryTrigger:
+    """A permanent that sees every other creature card enter, puts counters on it and draws."""
+    card: int
+    counters: int
+    draws: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class EntryTriggers:
+    """CREATURE_ENTRY_TRIGGERS and ENTRY_TRIGGER_DOUBLER, of the deck's cards."""
+    cards: Annotated[list[EntryTrigger], Each(list, kind_of(EntryTrigger), least=1)]
+    doubler: int | None         # out, each triggers twice
+
+
+@dataclass(frozen=True, kw_only=True)
+class HasteSources:
+    """What makes a creature attack the turn it enters (hasteSources)."""
+    printed: list[int]          # it has haste itself
+    entering: list[int]         # entryGatedNames: out, for a creature that enters then
+    pairs: Annotated[list[list[int]], Each(list, Each(list, Whole(), least=2, most=2))]     # both out, for all
+
+
+@dataclass(frozen=True, kw_only=True)
+class EggMaker:
+    card: int
+    eggs: Annotated[int, Whole(least=1)]
+
+
+@dataclass(frozen=True, kw_only=True)
+class HatchEngine:
+    """The commander makes Eggs, an outlet kills them, and each death puts the top
+    creature card of the library onto the battlefield (hatchEngine). A card that the
+    deck has not is None, or not in its list."""
+    creatures: list[int]        # "Creature" in typeLine: of any face
+    activation_cost: Cost       # and the commander's {T}: an Egg
+    most_activations: int       # maxEggsPerTurn
+    most_hatches: int           # maxHatchesPerTurn
+    instant_outlets: list[int]
+    limited_outlets: list[int]          # by their {T}, one Egg a turn
+    combat_outlets: list[int]           # one Egg at the beginning of combat
+    sorcery_outlet: int | None          # Skullclamp: an Egg for a cost, which draws
+    sorcery_outlet_cost: Cost
+    sorcery_outlet_draws: int
+    entry_eggs: list[EggMaker]          # by card: as it enters
+    entry_doubler: int | None           # entryEggDoublerName
+    landfall_eggs: list[int]            # an Egg at each land drop, of the kind that Skullclamp does not kill
+    token_doublers: list[int]
+    extra_hatches: list[int]            # each: one more card for each death
+    combat_hatches: list[int]           # each hatches as it attacks,
+    legendary_doubler: int | None       # twice with this one out
+    untapper: int | None                # Thornbite Staff, attached if it is out as she enters: a death untaps her;
+    untapper_requires: int | None       # with this outlet out too, the deaths pay for her activations
+    untap_step: int | None              # Seedborn Muse: so many activations for nothing on the opponents' turns
+    untap_step_activations: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class CombatModifiers:
+    """What raises the damage of a combat, and what adds combats (combatModifiers)."""
+    most_phases: int                    # maxCombatPhases
+    team_doublers: list[int]            # Zopandrel: every attacker, once for each beginning of combat it was out for
+    largest_doublers: list[int]         # Xenagos: the largest other attacker that was out before the combat
+    double_strikes: list[int]           # doubleStrikeGrantNames: all the damage
+    extra_combats: list[int]            # extraCombatAttackerNames: a combat more when it attacks in the first
+    gated_combats: list[int]            # powerGatedCombatNames: the same, when an attacker has
+    gate_power: int                     # so much printed power
+    legendary_doubler: int | None       # out, either of these adds two
+    paid_combat: int | None             # Aggravated Assault: a combat more for a cost
+    paid_combat_cost: Cost
+
+
+@dataclass(frozen=True, kw_only=True)
 class Tables:
     turns: int                  # NUM_TURNS
     lethal_damage: int          # GOLDFISH_LETHAL_DAMAGE_PROXY
@@ -263,6 +363,18 @@ class Tables:
     combo_lines: Annotated[list[ComboLine], LEFT_OUT]
     mana_on_cast: Annotated[list[ManaOnCast], LEFT_OUT]     # by card
     copy_engine: Annotated[CopyEngine | None, LEFT_OUT]
+    cracks: Annotated[list[Crack], LEFT_OUT]                # by card
+    # manaReserve: a permanent whose {T} the turn has another use for, so that its mana is spent after the others'.
+    reserves: Annotated[list[int], LEFT_OUT]
+    gods: Annotated[list[God], LEFT_OUT]                    # by card
+    symbols: Annotated[list[Symbols], LEFT_OUT]             # by card, those with any; only with a god
+    greatest_power: Annotated[list[int], LEFT_OUT]          # each costs less by the greatest power among our creatures
+    # printedPower, of every card: only with a reader, one of ``greatest_power`` or the combat modifiers.
+    powers: Annotated[list[int], LEFT_OUT]
+    entry_triggers: Annotated[EntryTriggers | None, LEFT_OUT]
+    haste_sources: Annotated[HasteSources | None, LEFT_OUT]
+    hatch_engine: Annotated[HatchEngine | None, LEFT_OUT]
+    combat_modifiers: Annotated[CombatModifiers | None, LEFT_OUT]
 
 
 TABLES = kind_of(Tables)
@@ -275,12 +387,19 @@ COLOUR = OneOf(tuple(map(Only, COLOURS)))
 METHOD_TEXT = Unread("the method text's")
 SET_UP_ALONE = Unread("read by the set-up alone")
 NO_IMPRINT = Unread("an imprint's, which is refused")
-NO_COMMANDER_ENGINE = Unread("a hatch, deploy or cascade engine's, which are refused")
+NO_COMMANDER_ENGINE = Unread("a deploy or cascade engine's, which are refused")
 NO_COST_OBJECT = Unread("an extra cost's, which is refused")
 
 
-# What a card costs. A hybrid symbol has a key of its own, and no kind here.
-COST = Keys({"generic": WHOLE, **dict.fromkeys(COLOURS, WHOLE), "total": WHOLE, "X": Only(0)})
+# What a card costs, and what an ability of an engine does, which says only the mana there is. Of the hybrid symbols
+# {R/G} alone has a kind here.
+HYBRID = frozenset("RG")
+COST = Keys({"generic": WHOLE, **dict.fromkeys(COLOURS, Whole(most=MOST_PIPS)), "total": WHOLE, "X": Only(0),
+             "hybrid": Each(list, Each(frozenset, OneOf(tuple(map(Only, sorted(HYBRID)))), least=2), least=1,
+                            most=MOST_PIPS)},
+            frozenset({"hybrid"}))
+ABILITY_COST = Keys({"generic": Whole(least=1), **dict.fromkeys(COLOURS, Whole(least=1, most=MOST_PIPS))},
+                    frozenset(("generic", *COLOURS)))
 
 # How a land enters.
 ENTRY = OneOf((Only(None), Only(("untapped",)), Only(("tapped",)), Only(("legendaryCreature",)),
@@ -289,12 +408,13 @@ ENTRY = OneOf((Only(None), Only(("untapped",)), Only(("tapped",)), Only(("legend
 # What a spell's land search finds.
 SEARCH = Keys({"count": WHOLE, "toHand": WHOLE, "basicOnly": FLAG, "allowedSubtypes": Each(set, LAND_TYPE),
                "entersTapped": FLAG, "perType": Only([]), "sharedType": Only(False)})
+CRACK = Keys({**SEARCH.keys, "count": Only(1), "toHand": Only(0), "entersTapped": Only(False), "untapIf": Only(None)})
 
 # A card's profile (``build_goldfish_profile``), and the keys that
 # ``build_goldfish_context``, or a cast with {X}, adds to some (``ADDED``).
 ADDED = {
     "tapUsed": FLAG,
-    "manaReserve": Only(False), "landEngineHeld": Only(False), "stationBody": Only(False), "xPaid": Only(0),
+    "manaReserve": FLAG, "landEngineHeld": Only(False), "stationBody": Only(False), "xPaid": Only(0),
     "urzaKeep": Unread("Urza's, whose board term is refused"),
 }
 PROFILE = Keys({
@@ -311,12 +431,12 @@ PROFILE = Keys({
     "manaOnCast": Each(list, Each(frozenset, COLOUR, least=1)), "manaLandfall": Only([]),
     "manaOneColour": Only(False), "manaTurns": Only(None),
     "imprint": Only(None), "landEntryCost": Only(None), "landFaces": Only(None), "landFetch": Only(None),
-    "landCrack": Only(None), "eachLandIs": Only(None), "landGrant": Only(None), "enchantsLandType": Only(None),
-    "neverPlayed": Only(False), "landSwap": Only(False), "conditionalCreature": Only(False),
-    "creatureDevotion": Only(None),
+    "landCrack": OneOf((Only(None), CRACK)), "eachLandIs": Only(None), "landGrant": Only(None),
+    "enchantsLandType": Only(None),
+    "neverPlayed": Only(False), "landSwap": Only(False), "conditionalCreature": FLAG,
+    "creatureDevotion": OneOf((Only(None), Items((Each(frozenset, COLOUR, least=1), WHOLE)))),
+    "printedPower": WHOLE, "devotionSymbols": Each(tuple, Each(frozenset, COLOUR, least=1)),
     "landOutputs": Unread("Reflecting Pool's, whose board term is refused"),
-    "printedPower": Unread("The Great Henge's, a combat modifier's or a land engine's, which are refused"),
-    "devotionSymbols": Unread("a devotion's, and what reads one is refused"),
     "subtypes": Unread("a land's that enters by a reveal, which is refused"),
     "isBasic": Unread("copied to a land's record for the rule of one that enters by a count of basic lands, which "
                       "is refused"),
@@ -341,7 +461,7 @@ LINE = Keys({"slots": Each(list, SLOT, least=1), "fetches": Each(list, Each(list
 # the ways to supply a piece (``combo_deliveries``).
 DELIVERY = Keys({"card": NAME, "use": USE, "role": OneOf((Only("tutor"), Only("recursion"))), "route": Only("hand"),
                  "parts": Each(list, COST), "kinds": Only(()), "feeders": Only([])})
-READY_HASTE = Keys({"static": Each(list, NAME, once=True), "equip": Only({}), "instant": ByName(COST)})
+READY_HASTE = Keys({"static": Each(list, NAME, once=True), "equip": ByName(COST), "instant": ByName(COST)})
 COMBO_LINE = Keys({
     "pieces": Each(list, NAME, least=1, once=True), "costs": Each(list, COST), "deliveries": ByName(
         Each(list, DELIVERY)),
@@ -350,12 +470,32 @@ COMBO_LINE = Keys({
     "alternatives": SET_UP_ALONE, "deckCards": Unread("a cast from the graveyard's, whose role is refused")})
 
 # A deck's entry in SPELL_COST_REDUCERS, and one of its reducers: a permanent
-# with a filter, or a spell with convoke.
+# with a filter, a spell with convoke or one that our greatest power takes mana off.
 FILTERED = {"amount": WHOLE, "spells": OneOf(tuple(map(Only, sorted(exporter.SPELL_COST_REDUCER_FILTERS))))}
-CONVOKE = Keys({"amount": Only("convoke"), "self": Only(True)})
-REDUCER = OneOf((Keys(FILTERED | {"creatureType": NAME}, frozenset({"creatureType"})), CONVOKE))
+OF_ITSELF = Keys({"amount": OneOf((Only("convoke"), Only("greatestPower"))), "self": Only(True)})
+REDUCER = OneOf((Keys(FILTERED | {"creatureType": NAME}, frozenset({"creatureType"})), OF_ITSELF))
 REDUCERS = Keys({"reducers": ByName(REDUCER), "allCreatureTypes": Each(tuple, NAME), "notModeled": METHOD_TEXT},
                 frozenset({"allCreatureTypes", "notModeled"}))
+
+# The commander's hatch engine, what gives haste and what changes combat (COMMANDER_HATCH_ENGINES and the like). Each
+# may name cards that the deck has not.
+NAMES = Each(set, NAME)
+HATCH_ENGINE = Keys({
+    **dict.fromkeys(("activationCost", "sorceryOutletCost"), ABILITY_COST),
+    **dict.fromkeys(("maxEggsPerTurn", "maxHatchesPerTurn", "sorceryOutletDraw", "untapStepActivations"), WHOLE),
+    **dict.fromkeys(("instantOutletNames", "limitedOutletNames", "combatOutletNames", "tokenDoublerNames",
+                     "extraHatchNames", "landfallEggNames", "combatHatchNames"), NAMES),
+    **dict.fromkeys(("sorceryOutletName", "untapperName", "untapperRequiresName", "untapStepName",
+                     "entryEggDoublerName", "legendaryTriggerDoublerName"), NAME),
+    "entryEggNames": ByName(Whole(least=1))})
+HASTE_SOURCES = Keys({"printedHasteNames": NAMES, "entryGatedNames": NAMES, "staticNames": Only(set()),
+                      "staticPairs": Each(list, Items((NAME, NAME)))})
+COMBAT_MODIFIERS = Keys({
+    **dict.fromkeys(("maxCombatPhases", "powerGateThreshold"), WHOLE),
+    **dict.fromkeys(("teamDoublerNames", "largestDoublerNames", "doubleStrikeGrantNames", "extraCombatAttackerNames",
+                     "powerGatedCombatNames"), NAMES),
+    "exertCombatNames": Only(set()), "legendaryTriggerDoublerName": NAME, "paidCombatName": NAME,
+    "paidCombatCost": ABILITY_COST})
 
 # ``build_goldfish_context``'s result.
 CONTEXT = Keys({
@@ -365,9 +505,10 @@ CONTEXT = Keys({
     **dict.fromkeys(("mulliganKeep", "reservedPieces", "lineMembers", "earlyCasts"), Each(frozenset, NAME)),
     "comboLines": Each(list, COMBO_LINE), "copyEngine": OneOf((Only(None), Only({"mode": "per_other_creature"}))),
     "handOnlyPieces": Each(frozenset, NAME),        # read for a land's face alone: ``encoded`` refuses one
-    **dict.fromkeys((
-        "cascade", "tokenEngine", "deployEngine", "drawEngines", "amassEngine", "hatchEngine",
-        "tokenMakers", "lifeGainEngine", "hasteSources", "combatModifiers", "pingEngine", "landEngine"), Only(None)),
+    "hatchEngine": OneOf((Only(None), HATCH_ENGINE)), "hasteSources": OneOf((Only(None), HASTE_SOURCES)),
+    "combatModifiers": OneOf((Only(None), COMBAT_MODIFIERS)),
+    **dict.fromkeys(("cascade", "tokenEngine", "deployEngine", "drawEngines", "amassEngine", "tokenMakers",
+                     "lifeGainEngine", "pingEngine", "landEngine"), Only(None)),
     "imprintKeep": NO_IMPRINT, "heldAlternatives": NO_IMPRINT,
     "castSubstitutes": METHOD_TEXT, "earlyMoved": METHOD_TEXT,
 })
@@ -390,10 +531,10 @@ MODULE = Keys({
     "CAST_TURN_ACTIVATION_DRAW": ByName(WHOLE),     # in ``Card.enters_tapped``; the set-up has it in immediateDraw
     "SPELL_COST_REDUCER_COLOURS": ByName(OneOf(tuple(map(Only, "WUBRG")))),     # in ``Reducer.matches``
     "COLOR_SYMBOLS": Only(COLOURS),                 # the order of a cost's pips
-    "CREATURE_ENTRY_TRIGGERS": ByName(Keys({"counters": WHOLE, "draws": WHOLE})),   # ``together`` refuses its cards
-    "ENTRY_TRIGGER_DOUBLER": Unread("of CREATURE_ENTRY_TRIGGERS, whose cards are refused"),
+    "CREATURE_ENTRY_TRIGGERS": ByName(Keys({"counters": WHOLE, "draws": WHOLE})),
+    "ENTRY_TRIGGER_DOUBLER": NAME,
     "COST_KEYS": Only(("generic", *COLOURS)),       # by which two costs are compared
-    # The hybrid symbols, by which too: a cost with one is refused.
+    # The hybrid symbols, by which too: a cost with another than ``HYBRID`` is refused.
     "HYBRID_PIPS": Only(tuple(map(frozenset, ("WU", "UB", "BR", "RG", "GW", "WB", "UR", "BG", "RW", "GU")))),
     "PIECE_SUPPLY": Only(SUPPLIED),
     "LOTUS_TOKEN": Unread("the life-gain engine's and an extra cost's, which are refused"),
@@ -421,7 +562,7 @@ def refused(value, said: str, *path) -> Unsupported:
 
 def cost_of(cost: dict, *path) -> Cost:
     """``path`` leads to ``cost``."""
-    paid = {kind: cost[kind] for kind in ("generic", *COLOURS)}
+    paid = {kind: cost[kind] for kind in ("generic", *COLOURS)} | {"RG": len(cost.get("hybrid", ()))}
     if cost["total"] != sum(paid.values()):
         raise refused(cost, "a cost whose total is the sum of its mana", *path)
     return Cost(**paid)
@@ -429,7 +570,11 @@ def cost_of(cost: dict, *path) -> Cost:
 
 def sum_of(*costs: Cost) -> Cost:
     """Paid together (``combine_mana_costs``)."""
-    return Cost(**{kind: sum(getattr(cost, kind) for cost in costs) for kind in ("generic", *COLOURS)})
+    return Cost(**{kind.name: sum(getattr(cost, kind.name) for cost in costs) for kind in fields(Cost)})
+
+
+def ability_cost_of(cost: dict) -> Cost:
+    return Cost(**dict.fromkeys(("generic", *COLOURS), 0) | cost)
 
 
 def entry_of(rule: tuple | None) -> Entry | None:
@@ -493,25 +638,26 @@ def numbers(names: list[str], cards: Collection[str]) -> list[int]:
 
 
 def reductions(names: list[str], profiles: dict, config: dict | None,
-               matches: Callable[[str, dict, dict, bool], bool]) -> tuple[list[Reducer], list[int], list[int]]:
-    """The deck's reducers, its cards with convoke and those that make every
-    creature every type. ``matches``: whether the reducer of a name, with its entry,
-    takes mana off a card, by its profile; and whether while every creature is
-    every type."""
+               matches: Callable[[str, dict, dict, bool], bool]) -> dict[str, list]:
+    """By field of the tables: the deck's reducers, its cards with convoke, those that
+    our greatest power takes mana off and those that make every creature every type.
+    ``matches``: whether the reducer of a name, with its entry, takes mana off a card,
+    by its profile; and whether while every creature is every type."""
     if config is None:
-        return [], [], []
-    reducers, convoke = [], []
+        return {"reducers": [], "convoke": [], "greatest_power": [], "every_type_cards": []}
+    reducers, of_itself = [], {"convoke": [], "greatestPower": []}
     for number, name in enumerate(names):
         entry = config["reducers"].get(name)
         if entry is None:
             continue
-        if entry["amount"] == "convoke":
-            convoke.append(number)
+        if entry["amount"] in of_itself:
+            of_itself[entry["amount"]].append(number)
             continue
         plain, every_type = ([number for number, card in enumerate(names)
                               if matches(name, entry, profiles[card], every)] for every in (False, True))
         reducers.append(Reducer(card=number, generic=entry["amount"], matches=plain, matches_every_type=every_type))
-    return reducers, convoke, numbers(names, config.get("allCreatureTypes", ()))
+    return {"reducers": reducers, "convoke": of_itself["convoke"], "greatest_power": of_itself["greatestPower"],
+            "every_type_cards": numbers(names, config.get("allCreatureTypes", ()))}
 
 
 def number_of(names: list[str], card: str, *path) -> int:
@@ -569,6 +715,9 @@ def combo_of(names: list[str], line: dict, *path) -> ComboLine:
         ready=[names.index(piece) for piece in line["readyPieces"]],
         haste_static=[number_of(names, card, *path, "readyHaste", "static", index)
                       for index, card in enumerate(haste["static"])],
+        haste_equip=[Haste(card=number_of(names, card, *path, "readyHaste", "equip", card),
+                           cost=cost_of(cost, *path, "readyHaste", "equip", card))
+                     for card, cost in haste["equip"].items()],
         haste_instants=[Haste(card=number_of(names, card, *path, "readyHaste", "instant", card),
                               cost=cost_of(cost, *path, "readyHaste", "instant", card))
                         for card, cost in haste["instant"].items()])
@@ -582,9 +731,77 @@ def copies_of(names: list[str], profiles: dict, engine: dict | None) -> CopyEngi
               and ("Instant" in card["typeLine"] or "Sorcery" in card["typeLine"])]
     return CopyEngine(
         spells=spells, copied=[number for number in spells if cards[number]["targetsOnlyCreature"]],
-        creatures=[number for number, card in enumerate(cards) if "Creature" in card["typeLine"]],
+        creatures=creatures_of(names, profiles),
         makers=[TokenMaker(card=number, tokens=card["tokenCreatures"]) for number, card in enumerate(cards)
                 if card["tokenCreatures"]])
+
+
+def creatures_of(names: list[str], profiles: dict) -> list[int]:
+    return [number for number, name in enumerate(names) if "Creature" in profiles[name]["typeLine"]]
+
+
+def gods_of(names: list[str], profiles: dict) -> tuple[list[God], list[Symbols]]:
+    gods = []
+    for number, name in enumerate(names):
+        devotion = profiles[name]["creatureDevotion"]
+        if profiles[name]["conditionalCreature"] != (devotion is not None):
+            raise refused(devotion, "a devotion, for a creature on a condition and no other",
+                          "context", "profiles", name, "creatureDevotion")
+        if devotion:
+            gods.append(God(card=number, colours=letters(devotion[0]), least=devotion[1]))
+    return gods, [Symbols(card=number, symbols=list(map(letters, profiles[name]["devotionSymbols"])))
+                  for number, name in enumerate(names) if gods and profiles[name]["devotionSymbols"]]
+
+
+def triggers_of(names: list[str], module: dict) -> EntryTriggers | None:
+    cards = [EntryTrigger(card=number, **module["CREATURE_ENTRY_TRIGGERS"][name]) for number, name in enumerate(names)
+             if name in module["CREATURE_ENTRY_TRIGGERS"]]
+    return EntryTriggers(cards=cards, doubler=known(names, module["ENTRY_TRIGGER_DOUBLER"])) if cards else None
+
+
+def known(names: list[str], card: str) -> int | None:
+    """The number of a card that the deck need not have."""
+    return names.index(card) if card in names else None
+
+
+def haste_of(names: list[str], config: dict | None) -> HasteSources | None:
+    return config and HasteSources(
+        printed=numbers(names, config["printedHasteNames"]), entering=numbers(names, config["entryGatedNames"]),
+        pairs=[numbers(names, pair) for pair in config["staticPairs"] if {*pair} <= {*names}])
+
+
+def hatch_engine_of(names: list[str], profiles: dict, engine: dict | None) -> HatchEngine | None:
+    return engine and HatchEngine(
+        creatures=creatures_of(names, profiles), activation_cost=ability_cost_of(engine["activationCost"]),
+        most_activations=engine["maxEggsPerTurn"], most_hatches=engine["maxHatchesPerTurn"],
+        sorcery_outlet_cost=ability_cost_of(engine["sorceryOutletCost"]),
+        sorcery_outlet_draws=engine["sorceryOutletDraw"], untap_step_activations=engine["untapStepActivations"],
+        entry_eggs=[EggMaker(card=number, eggs=engine["entryEggNames"][name]) for number, name in enumerate(names)
+                    if name in engine["entryEggNames"]],
+        **{field: numbers(names, engine[key]) for field, key in HATCH_CARDS.items()},
+        **{field: known(names, engine[key]) for field, key in HATCH_CARD.items()})
+
+
+def modifiers_of(names: list[str], config: dict | None) -> CombatModifiers | None:
+    return config and CombatModifiers(
+        most_phases=config["maxCombatPhases"], gate_power=config["powerGateThreshold"],
+        paid_combat_cost=ability_cost_of(config["paidCombatCost"]),
+        **{field: numbers(names, config[key]) for field, key in COMBAT_CARDS.items()},
+        **{field: known(names, config[key]) for field, key in COMBAT_CARD.items()})
+
+
+# By field of the tables, the key of the set-up that names its cards, or its one card.
+HATCH_CARDS = {"instant_outlets": "instantOutletNames", "limited_outlets": "limitedOutletNames",
+               "combat_outlets": "combatOutletNames", "landfall_eggs": "landfallEggNames",
+               "token_doublers": "tokenDoublerNames", "extra_hatches": "extraHatchNames",
+               "combat_hatches": "combatHatchNames"}
+HATCH_CARD = {"sorcery_outlet": "sorceryOutletName", "entry_doubler": "entryEggDoublerName",
+              "legendary_doubler": "legendaryTriggerDoublerName", "untapper": "untapperName",
+              "untapper_requires": "untapperRequiresName", "untap_step": "untapStepName"}
+COMBAT_CARDS = {"team_doublers": "teamDoublerNames", "largest_doublers": "largestDoublerNames",
+                "double_strikes": "doubleStrikeGrantNames", "extra_combats": "extraCombatAttackerNames",
+                "gated_combats": "powerGatedCombatNames"}
+COMBAT_CARD = {"legendary_doubler": "legendaryTriggerDoublerName", "paid_combat": "paidCombatName"}
 
 
 def encoded(set_up: dict, matches: Callable[[str, dict, dict, bool], bool]) -> Tables:
@@ -595,21 +812,31 @@ def encoded(set_up: dict, matches: Callable[[str, dict, dict, bool], bool]) -> T
         raise refused(strangers, "cards with a profile", "the decklist and the commander")
     if lands := sorted(name for name in context["handOnlyPieces"] & profiles.keys() if profiles[name]["isLand"]):
         raise refused(lands, "cards that are never played as a land", "context", "handOnlyPieces")
-    reducers, convoke, every_type = reductions(names, profiles, context["spellCostReducers"], matches)
+    reduced = reductions(names, profiles, context["spellCostReducers"], matches)
+    gods, symbols = gods_of(names, profiles)
     return Tables(
         turns=module["NUM_TURNS"], lethal_damage=module["GOLDFISH_LETHAL_DAMAGE_PROXY"],
         meaningful_pressure=set_up["meaningful_threshold"], commander=names.index(commander),
         commander_colours=letters(context["commanderColors"]),
         cards=[card_of(name, profiles[name], context, module) for name in names],
         decklist=[names.index(name) for name in decklist],
-        reducers=reducers, convoke=convoke, every_type_cards=every_type,
+        **reduced,
         assembly_lines=[line_of(names, line, "context", "assemblyLines", index)
                         for index, line in enumerate(context["assemblyLines"])],
         combo_lines=[combo_of(names, line, "context", "comboLines", index)
                      for index, line in enumerate(context["comboLines"])],
         mana_on_cast=[ManaOnCast(card=number, makes=list(map(letters, profiles[name]["manaOnCast"])))
                       for number, name in enumerate(names) if profiles[name]["manaOnCast"]],
-        copy_engine=copies_of(names, profiles, context["copyEngine"]))
+        copy_engine=copies_of(names, profiles, context["copyEngine"]),
+        cracks=[Crack(card=number, basic_only=crack["basicOnly"], types=in_order(crack["allowedSubtypes"]))
+                for number, name in enumerate(names) if (crack := profiles[name]["landCrack"])],
+        reserves=[number for number, name in enumerate(names) if profiles[name].get("manaReserve")],
+        gods=gods, symbols=symbols,
+        powers=[profiles[name]["printedPower"] for name in names]
+        if reduced["greatest_power"] or context["combatModifiers"] else [],
+        entry_triggers=triggers_of(names, module), haste_sources=haste_of(names, context["hasteSources"]),
+        hatch_engine=hatch_engine_of(names, profiles, context["hatchEngine"]),
+        combat_modifiers=modifiers_of(names, context["combatModifiers"]))
 
 
 def tables_of(decklist: list[str], context: dict, threshold: int) -> Tables:
@@ -634,6 +861,8 @@ def module_values() -> dict:
 OF_A_FILTER = {"typeLine": "", "changeling": False, "isColorless": False}
 # and what only a copy engine does.
 OF_COPIES = {"targetsOnlyCreature": False, "tokenCreatures": 0}
+# What only some tables hold: a card's power, and its symbols beside a god.
+OF_POWER, OF_DEVOTION = {"printedPower": 0}, {"devotionSymbols": ()}
 
 
 def said_alone(schema: Keys) -> dict:
@@ -660,12 +889,18 @@ def rule_of(entry: Entry | None) -> tuple | None:
 
 def paid(cost: Cost) -> dict:
     """A cost as Python has it."""
-    return {**asdict(cost), "total": sum(astuple(cost)), "X": 0}
+    mana = asdict(cost)
+    hybrid = {"hybrid": [HYBRID] * mana.pop("RG")} if cost.RG else {}
+    return {**{kind: mana[kind] for kind in ("generic", *COLOURS)}, "total": sum(astuple(cost)), "X": 0, **hybrid}
+
+
+def paid_for_ability(cost: Cost) -> dict:
+    return {kind: count for kind, count in asdict(cost).items() if count}
 
 
 def profile_of(card: Card) -> dict:
     search = card.search
-    return said_alone(PROFILE) | OF_A_FILTER | OF_COPIES | {
+    return said_alone(PROFILE) | OF_A_FILTER | OF_COPIES | OF_POWER | OF_DEVOTION | {
         "name": card.name, "cmc": card.mana_value, "manaCost": paid(card.cost), "manaOnCast": [],
         "colors": frozenset(card.colours), "isLand": card.is_land, "isPermanent": card.is_permanent,
         "typeWords": frozenset(word for word, holds in (
@@ -679,7 +914,8 @@ def profile_of(card: Card) -> dict:
         "landRamp": search and said_alone(SEARCH) | {
             "count": search.to_battlefield, "toHand": search.to_hand, "basicOnly": search.basic_only,
             "allowedSubtypes": set(search.types), "entersTapped": search.enters_tapped},
-        "immediateDraw": card.draws, "impact": card.impact, "combat": card.combat, "tapUsed": card.tap_used}
+        "immediateDraw": card.draws, "impact": card.impact, "combat": card.combat, "tapUsed": card.tap_used,
+        "manaReserve": False, "landCrack": None, "conditionalCreature": False, "creatureDevotion": None}
 
 
 def copied_by(engine: CopyEngine, number: int) -> dict:
@@ -702,10 +938,76 @@ def combo_line_of(names: list[str], line: ComboLine) -> dict:
         "readyPieces": [names[card] for card in line.ready],
         "readyHaste": said_alone(READY_HASTE) | {
             "static": [names[card] for card in line.haste_static],
+            "equip": {names[each.card]: paid(each.cost) for each in line.haste_equip},
             "instant": {names[each.card]: paid(each.cost) for each in line.haste_instants}},
         "deliveries": {names[piece.card]: [said_alone(DELIVERY) | {
             "card": names[supply.card], "role": supply.role, "use": use_of(supply.cost), "parts": []}
             for supply in piece.supplies] for piece in line.pieces}}
+
+
+def add_to_profiles(profiles: dict[str, dict], names: list[str], tables: Tables) -> None:
+    """What the tables hold of a card outside ``Card``."""
+    for each in tables.mana_on_cast:
+        profiles[names[each.card]]["manaOnCast"] = [frozenset(mana) for mana in each.makes]
+    for each in tables.cracks:
+        profiles[names[each.card]]["landCrack"] = said_alone(CRACK) | {
+            "basicOnly": each.basic_only, "allowedSubtypes": set(each.types)}
+    for card in tables.reserves:
+        profiles[names[card]]["manaReserve"] = True
+    for each in tables.gods:
+        profiles[names[each.card]].update(conditionalCreature=True,
+                                          creatureDevotion=(frozenset(each.colours), each.least))
+    for each in tables.symbols:
+        profiles[names[each.card]]["devotionSymbols"] = tuple(map(frozenset, each.symbols))
+    for name, power in zip(names, tables.powers):
+        profiles[name]["printedPower"] = power
+    if tables.copy_engine:
+        for number, name in enumerate(names):
+            profiles[name].update(copied_by(tables.copy_engine, number))
+    elif tables.hatch_engine:
+        for card in tables.hatch_engine.creatures:
+            profiles[names[card]]["typeLine"] = "Creature"
+
+
+def engine_keys(names: list[str], engine, cards: dict[str, str], card: dict[str, str]) -> dict:
+    """The names of an engine's cards, by the keys of the set-up. One that the deck has not has
+    a name of its own there: that of no card."""
+    none = names[-1] + "'"
+    one = {key: getattr(engine, field) for field, key in card.items()}
+    return {**{key: {names[each] for each in getattr(engine, field)} for field, key in cards.items()},
+            **{key: none if number is None else names[number] for key, number in one.items()}}
+
+
+def hatch_engine_as_set_up(names: list[str], engine: HatchEngine | None) -> dict | None:
+    return engine and {
+        **engine_keys(names, engine, HATCH_CARDS, HATCH_CARD),
+        "activationCost": paid_for_ability(engine.activation_cost), "maxEggsPerTurn": engine.most_activations,
+        "maxHatchesPerTurn": engine.most_hatches, "sorceryOutletCost": paid_for_ability(engine.sorcery_outlet_cost),
+        "sorceryOutletDraw": engine.sorcery_outlet_draws, "untapStepActivations": engine.untap_step_activations,
+        "entryEggNames": {names[each.card]: each.eggs for each in engine.entry_eggs}}
+
+
+def haste_as_set_up(names: list[str], sources: HasteSources | None) -> dict | None:
+    return sources and {
+        "printedHasteNames": {names[card] for card in sources.printed},
+        "entryGatedNames": {names[card] for card in sources.entering}, "staticNames": set(),
+        "staticPairs": [tuple(names[card] for card in pair) for pair in sources.pairs]}
+
+
+def modifiers_as_set_up(names: list[str], modifiers: CombatModifiers | None) -> dict | None:
+    return modifiers and {
+        **engine_keys(names, modifiers, COMBAT_CARDS, COMBAT_CARD), "exertCombatNames": set(),
+        "maxCombatPhases": modifiers.most_phases, "powerGateThreshold": modifiers.gate_power,
+        "paidCombatCost": paid_for_ability(modifiers.paid_combat_cost)}
+
+
+def triggers_as_set_up(names: list[str], triggers: EntryTriggers | None) -> dict:
+    """The two tables of the exporter's module, of which a deck without such a card has nothing."""
+    return {
+        "CREATURE_ENTRY_TRIGGERS": {names[each.card]: {"counters": each.counters, "draws": each.draws}
+                                    for each in (triggers.cards if triggers else ())},
+        "ENTRY_TRIGGER_DOUBLER": names[-1] + "'" if triggers is None or triggers.doubler is None
+        else names[triggers.doubler]}
 
 
 def set_up_of(tables: Tables) -> dict:
@@ -716,15 +1018,14 @@ def set_up_of(tables: Tables) -> dict:
     def flagged(field: str) -> frozenset[str]:
         return frozenset(card.name for card in tables.cards if getattr(card, field))
     profiles = {card.name: profile_of(card) for card in tables.cards}
-    for each in tables.mana_on_cast:
-        profiles[names[each.card]]["manaOnCast"] = [frozenset(mana) for mana in each.makes]
-    if tables.copy_engine:
-        for number, name in enumerate(names):
-            profiles[name].update(copied_by(tables.copy_engine, number))
+    add_to_profiles(profiles, names, tables)
     context = said_alone(CONTEXT) | {
         "profiles": profiles, "handOnlyPieces": frozenset(),
         "comboLines": [combo_line_of(names, line) for line in tables.combo_lines],
         "copyEngine": {"mode": "per_other_creature"} if tables.copy_engine else None,
+        "hatchEngine": hatch_engine_as_set_up(names, tables.hatch_engine),
+        "hasteSources": haste_as_set_up(names, tables.haste_sources),
+        "combatModifiers": modifiers_as_set_up(names, tables.combat_modifiers),
         "commanderName": names[tables.commander], "commanderColors": list(tables.commander_colours),
         "mulliganKeep": flagged("mulligan_keep"), "reservedPieces": flagged("reserved"),
         "lineMembers": flagged("line_member"), "earlyCasts": flagged("early"),
@@ -736,17 +1037,20 @@ def set_up_of(tables: Tables) -> dict:
             for line in tables.assembly_lines],
         "spellCostReducers": {
             "reducers": {**{names[each.card]: {"amount": each.generic, "spells": "x"} for each in tables.reducers},
-                         **{names[card]: said_alone(CONVOKE) for card in tables.convoke}},
+                         **{names[card]: {"amount": amount, "self": True} for amount, field in (
+                             ("convoke", "convoke"), ("greatestPower", "greatest_power"))
+                            for card in getattr(tables, field)}},
             "allCreatureTypes": tuple(names[card] for card in tables.every_type_cards)}}
     return {"decklist": [names[card] for card in tables.decklist], "context": context,
-            "meaningful_threshold": tables.meaningful_pressure, "the exporter": module_values() | {
+            "meaningful_threshold": tables.meaningful_pressure,
+            "the exporter": module_values() | triggers_as_set_up(names, tables.entry_triggers) | {
                 "NUM_TURNS": tables.turns, "GOLDFISH_LETHAL_DAMAGE_PROXY": tables.lethal_damage}}
 
 
 def places(tables: Tables) -> Iterator[tuple[tuple, int]]:
     """Every number of a card, with the path to it."""
     yield ("commander",), tables.commander
-    for field in ("decklist", "convoke", "every_type_cards"):
+    for field in ("decklist", "convoke", "every_type_cards", "reserves", "greatest_power"):
         yield from (((field, index), card) for index, card in enumerate(getattr(tables, field)))
     for number, line in enumerate(tables.assembly_lines):
         yield from ((("assembly_lines", number, "slots", place, index), card) for place, slot in enumerate(line.slots)
@@ -758,13 +1062,33 @@ def places(tables: Tables) -> Iterator[tuple[tuple, int]]:
         path = ("combo_lines", number)
         for field in ("ready", "haste_static"):
             yield from (((*path, field, index), card) for index, card in enumerate(getattr(line, field)))
-        yield from (((*path, "haste_instants", index, "card"), each.card)
-                    for index, each in enumerate(line.haste_instants))
+        yield from (((*path, field, index, "card"), each.card) for field in ("haste_equip", "haste_instants")
+                    for index, each in enumerate(getattr(line, field)))
         for place, piece in enumerate(line.pieces):
             yield (*path, "pieces", place, "card"), piece.card
             yield from (((*path, "pieces", place, "supplies", index, "card"), supply.card)
                         for index, supply in enumerate(piece.supplies))
-    yield from ((("mana_on_cast", index, "card"), each.card) for index, each in enumerate(tables.mana_on_cast))
+    yield from (((field, index, "card"), each.card) for field in ("mana_on_cast", "cracks", "gods", "symbols")
+                for index, each in enumerate(getattr(tables, field)))
+    if tables.entry_triggers:
+        yield from ((("entry_triggers", "cards", index, "card"), each.card)
+                    for index, each in enumerate(tables.entry_triggers.cards))
+        yield from one_place(("entry_triggers", "doubler"), tables.entry_triggers.doubler)
+    if sources := tables.haste_sources:
+        for field in ("printed", "entering"):
+            yield from ((("haste_sources", field, index), card) for index, card in enumerate(getattr(sources, field)))
+        yield from ((("haste_sources", "pairs", index, place), card) for index, pair in enumerate(sources.pairs)
+                    for place, card in enumerate(pair))
+    for name, cards, card in (("hatch_engine", ("creatures", *HATCH_CARDS), HATCH_CARD),
+                              ("combat_modifiers", COMBAT_CARDS, COMBAT_CARD)):
+        if engine := getattr(tables, name):
+            yield from (((name, field, index), each) for field in cards
+                        for index, each in enumerate(getattr(engine, field)))
+            for field in card:
+                yield from one_place((name, field), getattr(engine, field))
+    if tables.hatch_engine:
+        yield from ((("hatch_engine", "entry_eggs", index, "card"), maker.card)
+                    for index, maker in enumerate(tables.hatch_engine.entry_eggs))
     if engine := tables.copy_engine:
         for field in ("spells", "copied", "creatures"):
             yield from ((("copy_engine", field, index), card) for index, card in enumerate(getattr(engine, field)))
@@ -777,14 +1101,19 @@ def places(tables: Tables) -> Iterator[tuple[tuple, int]]:
                         for index, card in enumerate(getattr(reducer, field)))
 
 
+def one_place(path: tuple, card: int | None) -> Iterator[tuple[tuple, int]]:
+    if card is not None:
+        yield path, card
+
+
 def together(tables: Tables) -> None:
     """The rules between the parts of tables that a reader relies on, each refused
     by its own words. No sum that a game makes of the tables' numbers can pass
     ``MOST``, nor what it counts of their cards and mana: a cost's total, and what
     ``most`` holds below, each at the most that any order of the deck can give.
-    Each card of the deck attacks at most once a turn, for its combat value, which
-    nothing that the port plays raises; the pressure counts each at most once; and
-    each copy of a reducer takes its mana off a spell."""
+    Each card of the deck attacks at most once in each combat of a turn (``strongest``);
+    the pressure counts each at most once; and each copy of a reducer takes its mana off
+    a spell."""
     names = [card.name for card in tables.cards]
     if len(names) > MOST_CARDS:
         raise refused(len(names), f"{MOST_CARDS} different cards or fewer", "cards")
@@ -794,9 +1123,6 @@ def together(tables: Tables) -> None:
         if card >= len(names):
             raise refused(card, f"a place in {len(names)} cards", *path)
     for number, card in enumerate(tables.cards):
-        if card.name in exporter.CREATURE_ENTRY_TRIGGERS:
-            raise refused(card.name, "a card that the port plays: it has a trigger as a creature enters "
-                                     "(CREATURE_ENTRY_TRIGGERS)", "cards", number, "name")
         if (card.is_land or card.library_land) and card.entry is None:
             raise refused(None, f"how a land enters: {card.name}", "cards", number, "entry")
         if (total := sum(astuple(card.cost))) > MOST:
@@ -809,13 +1135,19 @@ def together(tables: Tables) -> None:
         if lost := sorted({*reducer.matches} - {*reducer.matches_every_type}):
             raise refused(reducer.matches_every_type, f"all that it matches anyway, {lost} among them",
                           "reducers", number, "matches_every_type")
-    for index, card in enumerate(tables.convoke):
-        if card in reducing:
-            raise refused(card, "a card with no reducer", "convoke", index)
+    for field in ("convoke", "greatest_power"):
+        for index, card in enumerate(getattr(tables, field)):
+            if card in reducing:
+                raise refused(card, "a card with no reducer", field, index)
+        reducing |= {*getattr(tables, field)}
+    # Each engine says what a card's type line has.
+    if tables.copy_engine and tables.hatch_engine and (
+            tables.hatch_engine.creatures != tables.copy_engine.creatures):
+        raise refused(tables.hatch_engine.creatures, "the creatures of the copy engine", "hatch_engine", "creatures")
     copies = Counter([*tables.decklist, tables.commander])
     deck = [tables.cards[number] for number in copies.elements()]
     most = (
-        ("cards", f"the deck's damage over {tables.turns} turns", tables.turns * sum(card.combat for card in deck)),
+        ("cards", f"the deck's damage over {tables.turns} turns", tables.turns * strongest(tables, deck, copies)),
         ("cards", "its pressure", sum(card.impact for card in deck)),
         # Every card is cast at most once a turn, and each casting adds the mana of all that were cast before.
         ("cards", "the mana that the deck makes at once", sum(len(card.makes) for card in deck) + len(deck) * sum(
@@ -827,20 +1159,55 @@ def together(tables: Tables) -> None:
         ("turns", "the last turn, with what is added to it for a card's first attack or mana",
          tables.turns + max(NO_ATTACK, *(card.mana_delay for card in deck))),
         ("combo_lines", "a card with all that a line can cost", dearest(tables)),
-        ("copy_engine", "the creatures that a spell is copied for", most_copies(tables.copy_engine, copies)))
+        ("copy_engine", "the creatures that a spell is copied for", most_copies(tables.copy_engine, copies)),
+        ("hatch_engine", "the cards that its Eggs could hatch", most_eggs(tables, copies)),
+        # By itself: a game works it out where no Egg can be made too.
+        ("hatch_engine", "the tokens that its token doublers make of one",
+         2 ** len(tables.hatch_engine.token_doublers) if tables.hatch_engine else 1))
     for field, said, total in most:
         if total > MOST:
             raise refused(total, f"{MOST} or less: {said}", field)
 
 
+def strongest(tables: Tables, deck: list[Card], copies: Counter[int]) -> int:
+    """No less than the damage of any turn: every card in every combat, with a counter of each
+    trigger, twice, for its own entry."""
+    triggers = tables.entry_triggers.cards if tables.entry_triggers else ()
+    raised = 2 * sum(each.counters * copies[each.card] for each in triggers)
+    damage = sum(card.combat + raised for card in deck)
+    if modifiers := tables.combat_modifiers:
+        phases = max(1, modifiers.most_phases)
+        damage *= phases * 2 ** (bool(modifiers.largest_doublers) + bool(modifiers.double_strikes)
+                                 + bool(modifiers.team_doublers) * min(phases, 64))
+    return damage
+
+
+def most_eggs(tables: Tables, copies: Counter[int]) -> int:
+    """No less than what the Eggs of a whole game hatch: those of the activations, of each land drop and of each
+    maker as it enters, twice, each with every doubler out."""
+    engine = tables.hatch_engine
+    if engine is None:
+        return 0
+    a_turn = engine.most_activations + engine.untap_step_activations + len(engine.landfall_eggs)
+    entering = 2 * sum(maker.eggs * copies[maker.card] for maker in engine.entry_eggs)
+    eggs = (tables.turns * a_turn + entering) * 2 ** len(engine.token_doublers)
+    return max(eggs, engine.most_hatches) * (1 + len(engine.extra_hatches))
+
+
 def dearest(tables: Tables) -> int:
-    """The most mana that is asked for at once: a spell, with a line that it is to keep payable."""
+    """The most mana that is asked for at once: a spell or an ability, with a line and the abilities that it is to keep
+    payable."""
     def total(costs: Iterable[Cost]) -> int:
         return max((sum(astuple(cost)) for cost in costs), default=0)
     lines = [sum(total([piece.cost]) + total(supply.cost for supply in piece.supplies) for piece in line.pieces)
-             + len(line.ready) * total(each.cost for each in line.haste_instants) for line in tables.combo_lines]
+             + len(line.ready) * total(each.cost for each in (*line.haste_equip, *line.haste_instants))
+             for line in tables.combo_lines]
     lines += [sum(total(fetch.cost for fetch in tutors) for tutors in line.fetches) for line in tables.assembly_lines]
-    return total(card.cost for card in tables.cards) + max(lines, default=0)
+    abilities = [tables.combat_modifiers.paid_combat_cost] if tables.combat_modifiers else []
+    if engine := tables.hatch_engine:
+        abilities += [engine.activation_cost, engine.sorcery_outlet_cost]
+    return total([*(card.cost for card in tables.cards), *abilities]) + max(lines, default=0) + sum(
+        total([cost]) for cost in abilities)
 
 
 def most_copies(engine: CopyEngine | None, copies: Counter[int]) -> int:
@@ -892,15 +1259,13 @@ def canonical(tables: Tables) -> Tables:
 # --- What is sent ---
 
 
-def left_out(of: type) -> set[str]:
-    """The fields of a dataclass whose hint has ``LEFT_OUT``."""
-    return {name for name, hint in get_type_hints(of, include_extras=True).items()
-            if LEFT_OUT in getattr(hint, "__metadata__", ())}
-
-
 def on_the_wire(tables: Tables) -> dict:
     """``tables`` as they are written, without the fields that say nothing."""
-    def said(record) -> dict:
-        silent = left_out(type(record))
-        return {field: value for field, value in vars(record).items() if value or field not in silent}
-    return said(tables) | {"assembly_lines": [said(line) for line in tables.assembly_lines]}
+    def said(value):
+        if isinstance(value, list):
+            return list(map(said, value))
+        if not is_dataclass(value):
+            return value
+        silent = left_out(type(value))
+        return {field: said(each) for field, each in vars(value).items() if each or field not in silent}
+    return said(tables)

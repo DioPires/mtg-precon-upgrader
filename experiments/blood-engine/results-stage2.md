@@ -2,7 +2,7 @@
 
 The ledger of stage 2, in the form of `results.md`. Every measurement has a row or a table here with its raw file, or the words "raw output not kept". A results file is never overwritten: a new run gets a new file and new rows.
 
-How to read it: medians, with the least and the most in brackets, unless a column says otherwise. CPU is user and system time. Load is the machine's one-minute load average (18 cores). Every run was made on the same shared machine, an Apple M5 Pro, macOS 27.3, Python 3.13.13. It was busy in most of them, and less so in run 4 of the benchmark, whose figures are the ones to quote for anvil-chorus (load 6 to 15 on one core, 9 to 20 with 16 processes); zada-hedron-grinder's are run 6's, of the binary `zada-3` (load 5 to 31 on one core, 7 to 23 with 16 processes). Python's goldfish is `scripts/export_simulation_results.py` as at commit `4f11de5b`, unchanged at `6bc140d2`. Raw files are under `bench/results/`, unless a heading says otherwise. The Blood goldfish: steps 1 and 2, at the end.
+How to read it: medians, with the least and the most in brackets, unless a column says otherwise. CPU is user and system time. Load is the machine's one-minute load average (18 cores). Every run was made on the same shared machine, an Apple M5 Pro, macOS 27.3, Python 3.13.13. It was busy in most of them, and less so in run 4 of the benchmark, whose figures are the ones to quote for anvil-chorus (load 6 to 15 on one core, 9 to 20 with 16 processes); zada-hedron-grinder's are run 6's, of the binary `zada-3` (load 5 to 31 on one core, 7 to 23 with 16 processes), and for broodfire-hatchery run 4 of step 3 is the one, on `broodfire-2` (load 4 to 6 on one core, 4 to 14 with 16 processes). Python's goldfish is `scripts/export_simulation_results.py` as at commit `4f11de5b`, unchanged at `6bc140d2`. Raw files are under `bench/results/`, unless a heading says otherwise. The Blood goldfish: steps 1 to 3, from "Step 1" on.
 
 "The export's games" are the 10,000 games a deck of `compute_goldfish_section`: 16 chunks of 625, seeds 14599011 to 14599026.
 
@@ -928,7 +928,7 @@ One core:
 | | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
 |---|---|---|---|---|
 | Engine alone, CPU s | 21.55 (19.52 to 29.34) | 14.46 (12.12 to 16.30) | 0.161 (0.148 to 0.170) | 0.201 (0.181 to 0.216) |
-| over pinned | | 1.49x (1.35x to 1.89x) | **135x (129x to 178x)** | 107x (98x to 144x) |
+| over pinned | | 1.49x (1.35x to 1.89x) | **135.5x (129x to 178x)** | 107x (98x to 144x) |
 | over patched | | | 92x (82x to 104x) | 72x (66x to 79x) |
 | End to end, CPU s | 21.55 (19.52 to 29.35) | 14.46 (12.12 to 16.30) | 0.849 (0.756 to 0.896) | 2.111 (1.906 to 2.242) |
 | over pinned | | 1.49x (1.35x to 1.89x) | **26x (24x to 33x)** | 10x (10x to 14x) |
@@ -942,6 +942,8 @@ One core:
 | Peak memory of what plays, MiB | 58.0 (57.5 to 58.6) | 58.3 (58.0 to 59.1) | 9.3 (9.1 to 9.6) | 36.7 (36.2 to 37.2) |
 | over pinned | | 1.0x | 6.2x | 1.6x |
 | over patched | | | 6.3x | 1.6x |
+
+**Corrected 2026-12-31:** 135x stood here, and in the table of "Which figure to quote"; the median of the ten pairs is 135.501.
 
 16 processes, a chunk each:
 
@@ -972,7 +974,7 @@ Of run 4, at a load of 6 to 20; less CPU time, by the median of ten pairs:
 |---|---|---|
 | **The engine on the same games** (Python's own libraries, read from the request), one core | **107x** | **72x** |
 | the same, 16 processes | 115x | 79x |
-| The engine as an export would run it (its own shuffles: other games off the same seeds), one core | 135x | 92x |
+| The engine as an export would run it (its own shuffles: other games off the same seeds), one core | 135.5x | 92x |
 | the same, 16 processes | 136x | 93x |
 | End to end as an export would run it, one core | 26x | 17x |
 | the same, 16 processes | 23x | 16x |
@@ -1325,6 +1327,8 @@ By the policy of step 1; the list is not claimed to be complete. Steps a game, a
 
 ### What broodfire-hatchery would take
 
+**Done 2026-12-31**: "Step 3: broodfire-hatchery's whole game in Blood".
+
 **Inferred.** What zada-hedron-grinder took, against the estimate of 0.3 to 0.5 of step 1, the upper end the likelier:
 
 | | Step 1 | Step 2 |
@@ -1485,11 +1489,15 @@ The second is another order of adding, not less of it: the port makes 160 sums o
 
 Beside them, a question to the pool that is not asked: whether it pays a cost of nothing, 0.04 times a game for zada-hedron-grinder (5119; "5104, 5108" stood here, which are the lines around it). Python's pool answers it before it looks for a payment (5147): no decision, no question of the trace and no counter depends on it. Named to the owner on 2026-12-30 with the other figures, and left out.
 
+**Asked since step 3 (added 2026-12-31)**: a counter shows it, and `broodfire-1` asks as often as Python ("Step 3: broodfire-hatchery's whole game in Blood", What the counters found in the landed port). It was left out 670 times in 250 of zada-hedron-grinder's 10,000 games and 31 times in 30 of anvil-chorus's.
+
 - On step 1's list and done since `zada`: mana as a spell is cast (10137).
 - Where the port does more than Python: the permanents gone through once for each reducer, where Python counts the names out once (5521); and all the permanents for the colours of the lands that are out, for each land that may be played, where Python has the lands in a list of their own (6830).
 - **What repeating them would cost is not measured.** Step 1's estimate, 10% more CPU time, was of stand-ins, for anvil-chorus, and for less than this list.
 
 ### The same checks on the new binary
+
+**Added 2026-12-31: what these checks did not see.** With 23 counts of searches beside the four, `zada-3` differs from Python in two: one search too few, the cost of nothing above, and one too many, the ways to fill a line that lacks nothing, 6,832 calls in 484 of zada-hedron-grinder's 10,000 games. Every record, question and count below stands ("Step 3: broodfire-hatchery's whole game in Blood", What the counters found in the landed port).
 
 | Check | Result | Raw |
 |---|---|---|
@@ -1544,6 +1552,8 @@ The answers of the three are the same byte for byte. `anvil-2` asked every slot 
 - Allocations are as they were (`goldfish_allocations_run5.txt`): 5.5 a game after a chunk's first, 1.7 kB, in 35% of the games; the same lists by site.
 
 ### The benchmark, run 6
+
+**Added 2026-12-31**: the work of `zada-3` that is timed here is Python's but for the two differences named above, 0.1% of its searches for a payment left out and 0.7% of its searches for a line's ways added. What the later binary takes for this deck: "Step 3: broodfire-hatchery's whole game in Blood", What the third deck costs the two others.
 
 Raw: `goldfish_compare_run6` (`.json` holds every sample), 14:22 to 14:39 UTC, begun at a load of 16, under the 25 that `README.md` asks for. As run 5: zada-hedron-grinder's 10,000 games of the export in 16 chunks, four sides in turn, a warm-up round left out, n = 10 a side and layout; each side let in by its records. Load before a sample: 5 to 31 on one core, 7 to 23 with 16 processes, on 18 cores.
 
@@ -1723,3 +1733,826 @@ Seven of the coverage run's data files, of processes that a side started, could 
 
 - **Not run again here**: parity on the export's 10,000 games and on the 100,000 further ones, the patched Python's, the separate campaign of 2,400 random decks (the suite above draws its own, 40 of each kind for each binary and deck, and five picked by seed), the mutations, the coverage, the reach, the profile and every benchmark. Their figures are those of the runs above, on a binary of the same sha1.
 - The suite's time is no measure of speed: other work on the machine took its load from 27 to 49 meanwhile.
+
+## Step 3: broodfire-hatchery's whole game in Blood
+
+2026-12-30 and 31, base `2a119942`, working tree, Blood 0.0.26. The binary `broodfire-1` of `adapter/goldfish_run.py`: `goldfish/`, built with `--lto thin`, sha1 `b3c180ee7284ba12450292627904bee97ebc2d31`, 4,866 lines of Blood (3,578 in `zada-3`: 1,529 written, 241 taken out). It plays all three decks. One core; no threads. The policy of step 1 holds, with the owner's two answers of 2026-12-30 on step 2: equal in every decision, payment trace and count of work; no pass that only keeps a dictionary; a sum may be made once or kept as it grows; no search, scan or count of Python's is left out because its answer is already known. **Corrected 2026-12-31:** `broodfire-1`, which this section is about, left six searches out where their answer was known, and made one that Python does not; no record, question or count of its own showed it. `broodfire-2` makes them as Python does: "Step 3, after its first review" below, which has its figures.
+
+What the deck needs beside the other two: fetch lands, so permanents that leave the battlefield; mana whose {T} the turn has another use for, spent late (High Market); a hybrid symbol, {R/G}; a creature only at a devotion (Xenagos, God of Revels); a cost that falls by our greatest power, and counters and cards as creatures enter (The Great Henge); a commander who makes Eggs that hatch creatures out of the library; what gives haste, by a card and by a pair of cards; up to four combats a turn, what doubles power in one, and one more combat for {3}{R}{R}.
+
+### What it adds and changes
+
+| | Where | What |
+|---|---|---|
+| `Searches` | `adapter/goldfish_trace.py`, `goldfish/trace.blood` | 23 counts of work, in each game's answer beside the four of step 1. An answer without them is that of a binary from before (`LEFT_OUT`, `goldfish_run.as_counted_by`). **Corrected 2026-12-31:** 44 in `broodfire-2` |
+| `Crack`, `God`, `Symbols`, `EntryTriggers`, `HasteSources`, `HatchEngine`, `CombatModifiers`; `reserves`, `greatest_power`, `powers`; {R/G} as a seventh kind of `Cost` | `adapter/goldfish_tables.py`, `goldfish/wire.blood`, `tables.blood` | The tables of the deck. A field that says nothing is not sent (`LEFT_OUT`), so a request of the other two decks is what it was |
+| `Board.leave` | `goldfish/board.blood` | The one way off the battlefield: it moves the places after the one that left, so an id still finds its permanent. **Corrected 2026-12-31:** no game ran the moving, and nothing tested it. In `broodfire-2` it is `Board.leave_last`, which takes the last permanent off and refuses another; what moves the places comes with its test, when a deck needs a permanent to leave from the middle |
+| `Source.as_it_is`, `Pool.read_as_it_stands` | `goldfish/pool.blood` | The board is as the pool read it if each permanent is the one it was, tapped as before, of the same combat value and attacking from the same turn: Python's `board_key`. Step 2 could compare the count and the taps alone, since nothing left and nothing grew |
+| The rank of a source, twice Python's | `goldfish/pool.blood` | 1.5, kept back, is a whole number so |
+| `Eggs`, `hatch.blood`; `combat.blood` | `goldfish/` | The commander's engine, and the combats of a turn, moved out of `game.blood` |
+| `Game.find_holds(cast, held)` | `goldfish/game.blood` | The lines to keep payable, and an ability's cost beside them, joined as Python's `held_reach` joins them |
+
+### The plan's list
+
+| | Check | Result | Raw |
+|---|---|---|---|
+| 1 | Parity: the export's 10,000 games and 100,000 further ones, 176 chunks of 625 off the seeds 14599011 to 14599186 | 110,000 of 110,000 records equal, for each of the three decks | `goldfish_parity_step3_broodfire-hatchery_run4`, `_zada-hedron-grinder_run4`, `_anvil-chorus_run4`, 2026-12-31, 02:02 to 02:05 UTC |
+| 1 | broodfire-hatchery on the patched Python: the 100,000 further games; the 10,000 are checked again as the benchmark begins | records and libraries are the pinned Python's | `goldfish_parity_step3_patched_run2` against `goldfish_parity_step3_further_run1`, 01:38 to 01:39 UTC |
+| 2 | Fidelity: questions (count and CRC-32), the four counts of step 1 and the 23 new ones, game by game | equal in all 330,000 | the first row |
+| 3 | The published `goldfish` and `comboAssembly` sections | equal, as JSON text, for each deck | `goldfish_published_step3_run3.txt`, 02:05 to 02:08 UTC |
+| 4 | Reach | below | `goldfish_reach_tests_step3_run1`, `goldfish_reach_left_step3_run1.txt` |
+| 5 | The binary's own shuffles, 10,000 games a deck | 143 figures of broodfire-hatchery and zada-hedron-grinder and 133 of anvil-chorus, each mean within 5 standard errors of Python's | `goldfish_published_step3_run3.txt` |
+| 6 | The exporter's own whole-game tests on the binary's games, with the two that play 4,500 games | 96 passed: 47 tests, on each binary that plays what they need | `goldfish_replayed_step3_run2.txt` |
+| 7 | Refusals | below | `goldfish_tests_step3_run1.txt` |
+| 8 | Fields that do not vary | none over the 110,000, below | the first row |
+| 9 | An edit for each order-sensitive place | below | `mutations_goldfish_step3_run1.txt` |
+
+- Work of broodfire-hatchery's 10,000 games: 888,024 questions, 1,378,690 searches, 969,850 pool readings, 350,017 pricings of a combo line, 686,695 of an assembly line; the 23 others are in the table below.
+- The games' sha256, in play order, each as its answer's JSON: `d10d62d8...a41074dd` (broodfire-hatchery), `0dd27cfb...bbae6d0b` (zada-hedron-grinder), `abc0cb39...ed22b115` (anvil-chorus). The last two are not step 2's, since an answer holds the 23 counts now. The binary before the listed one gave the same three.
+
+### What the counters found in the landed port
+
+The counters were put into the source of `zada-3` first. **In two places it did not do Python's work.** No record, no question, no digest and none of the old four counters differs in any game: `goldfish_step3_scripts/counted.py` puts each form back into today's source, one at a time, and holds the export's 10,000 games to Python's (`goldfish_counted_step3_zada-hedron-grinder_run2.txt`, `goldfish_counted_step3_anvil-chorus_run2.txt`).
+
+| | `zada-3` | Python | The counter that shows it | zada-hedron-grinder, 10,000 games | anvil-chorus |
+|---|---|---|---|---|---|
+| **One search too few.** A payment that has only lines of no cost to keep | `Pool.pay`, `pool.blood:239` there: `found && !holds.are_free()`, so the pool that is left was not asked for their costs | asks it for each, a cost of nothing among them (5104, 5119; `_allocate`, 5139) | `allocate` | 670 less, in 250 games, of 711,975: -0.09% | 31 less, in 30 games, of 585,390: -0.005% |
+| **One search too many.** A combo line whose pieces are all there, or an assembly line that is assembled | `Lacking.cheapest`, `lines.blood:128` there, went into the search for ways with nothing to look for: one call, which gives the cost back | gives the cost and makes no search (7636, 7689) | `payable_assignments_search` | 6,832 more, in 484 games, beside 931,978: +0.73% | 124 more, in 33 games, beside none |
+
+- **The first is the zero-cost question** that step 2 told the owner of as left out, "0.04 times a game" ("What the port does not repeat, counted", over 320 games; 0.07 times over the 10,000). It is done as Python does now, so nothing of it is left out.
+- **What it means for step 2's figures.** `zada-3`'s games, questions and four counters stand: no decision was wrong. Its times are of a hair less work in one place and a hair more in another. What either costs was not measured by itself. 670 searches of a cost of nothing end before the pool is looked at (5151), and 6,832 calls find nothing to choose.
+- **A third difference was reported with milestone A (the step's first part: the export's games equal) as latent in `zada-3`. That was wrong**: the binary of `zada-3` makes that search, for the best land in the library, as often as Python. What was missed was a count of it in the first build with counters, where a search that finds no land returned before it was counted.
+
+### The counters
+
+**The rule** (docstring of `adapter/goldfish_trace.py`) as it was for `broodfire-1`: a search, a scan or a count of the game's zones, board, lines or payments is counted (1) where Python makes it also when what the game has already found out says what it will give, or when nothing uses it, and (2) where how often it is made follows from none of the record, the questions and the other counters. Python's side is its own code: the interpreter reports each entry of the functions named, and for `open_slot` each time a word of a condition is read (`sys.monitoring`), so nothing of the exporter is changed or wrapped.
+
+**Corrected 2026-12-31: the second half of the rule was wrong.** That the number follows from another counter says nothing of a port that leaves the search out and adds to the other counter all the same. The rule has one part now, the first, and each such search has a counter of its own, 44 in all; three of the 23 below added two functions up, so that one too few and one too many would have cancelled, and are two each now ("Step 3, after its first review").
+
+| Counter | Exporter's lines | broodfire-hatchery | zada-hedron-grinder | anvil-chorus |
+|---|---|---|---|---|
+| `should_goldfish_mulligan` | 6660, asked in 6746 | 15,005 | 18,045 | 15,518 |
+| `land_play_score` | 6820 | 159,211 | 177,792 | 181,908 |
+| `choose_best_land_index` | 4676 | 23,975 | 0 | 6,420 |
+| `crack_target` | 6777 | 19,982 | 0 | 0 |
+| `spell_cost_reduction` | 5495 | 769,908 | 653,497 | 585,169 |
+| `tap_payments` | 5602 | 769,908 | 653,497 | 585,169 |
+| `allocate` | 5139 | 983,345 | 711,975 | 585,390 |
+| `plain_payable` | 5386 | 199 | 56 | 0 |
+| `payable_assignments_search` | 7338 | 48 | 931,978 | 0 |
+| `card_zone` | 5983 | 409,649 | 7,339,841 | 0 |
+| `open_slot` | 7687 | 1,373,390 | 2,279,568 | 890,061 |
+| `count_creature_permanents` | 8365, asked in 10169 | 0 | 28,212 | 0 |
+| `held_reach_walk` | 10537 (`held_reach`), 5321 (`walk`) | 119,476 | 102,808 | 100,033 |
+| `devotion_to` | 4824 | 881 | 0 | 0 |
+| `self_reduction` | 5668 | 12,340 | 0 | 0 |
+| `entry_trigger_times` | 8803 | 16,092 | 0 | 0 |
+| `haste_active` | 8723 (`static_haste_active`), 8736 (`team_haste_active`) | 505,664 | 0 | 0 |
+| `ability_holds` | 9398 (`engine_hold_cost`), 9417 (`assault_hold`) | 123,183 | 110,013 | 92,019 |
+| `hatch_engine_state` | 9361 | 190,355 | 0 | 0 |
+| `hatch_egg_multiplier` | 8783 | 41,455 | 0 | 0 |
+| `hatch_from_library` | 8748 | 82,756 | 0 | 0 |
+| `run_combat_phase_hatches` | 9313 | 21,912 | 0 | 0 |
+| `combat_phase_damage` | 2935 | 121,912 | 100,000 | 100,000 |
+
+Calls over the export's 10,000 games (`goldfish_totals_step3_run1.txt`); the binary's are the same in every game of every parity run below.
+
+- **Edit 249 of step 2, which escaped every check, is seen now**: a walk over the payments that goes on where too little mana is left is 70 calls more in 21 games of zada-hedron-grinder, 896 in 55 of broodfire-hatchery. So are 167 (every game), 153 and 155 (`counted.py`).
+- **What is not counted**: `creature_entry_triggers`' look over the board as a creature enters (8821), whose number follows from the casts and the hatches (**Corrected 2026-12-31:** it is counted now, and so are 18 more); how far a search goes inside one call (which land, which card of the library, which atom first: the exits' list and the reach hold that); and every pass that only keeps a dictionary, in the inventory below. A step that both leave out of a call that both count is seen by none of these.
+- **They stay in the timed binary**: one binary for the three decks. The Python that is timed counts nothing. What counting costs is Blood's in every comparison with Python below. It was measured in instructions alone, on 100,000 games of the binary's own shuffles on one core: +0.6% for broodfire-hatchery, +0.4 to +0.6% for anvil-chorus and +0.9 to +1.2% for zada-hedron-grinder ("What the third deck costs the two others").
+
+### The assignment search
+
+The search for the ways to fill what a line lacks (`payable_assignments`, 7318 to 7352) is nearly idle in this deck: no tutor finds a piece of its line, and an Equipment's haste is the one thing that a way can give (`goldfish_assignments_step3_run1.txt`).
+
+| Games, on Python's recorded deals | Calls of the search | In how many games |
+|---|---|---|
+| The export's 10,000 | 48 | 7 |
+| The 100,000 further | 602 | 91 |
+
+(The 34 calls that milestone A named are of another set, 10,000 games of the binary's own shuffles off the export's seeds. The three are not to be compared.) So the parity games hold the search for this deck's own line and hardly for its branches. What holds them, by what carries it:
+
+Decks drawn at random off this deck's tables, 40 of a kind, ten games each:
+
+| Side of the search | `with_engines` | `with_lines` |
+|---|---|---|
+| a way found before costs no more in any part (7341): yes, no | 611, 3,830 | 544, 3,622 |
+| every thing that lacks has its way (7343): yes, no | 2,083, 1,747 | 1,859, 1,763 |
+| a way found drops an earlier, dearer one (7346) | none | none |
+| a way's card is taken by another way (7350): yes, no | 20, 2,912 | 26, 2,560 |
+
+- `short_of_a_colour` has both sides of the first two as well, and `at_random` never comes here. The one side that these decks leave, a way that drops an earlier one, is held by a game built by hand: `test_a_way_to_complete_a_line_that_a_later_one_betters_is_left_out`.
+- Two sides cannot be: a thing that lacks and has no way ends the line before (7349), and a choice that a line refuses (`leaf_ok`, 7344) takes an extra cost, which the encoder refuses.
+
+### Three faults that no parity game shows
+
+All were found by decks drawn at random, and the records were wrong in each: the first two before the binary of milestone A was built; **the third in that binary and in the one after it**, by 4 decks of the 3,200 of `goldfish_random_decks_step3_broodfire_run1.txt` (`at_random` 541, `with_lines` 294, `with_engines` 118 and 783; 800 decks a kind, where the suite's 40 did not meet it).
+
+| Fault | What was wrong | Why no game of the three decks shows it | What fails now when it is put back |
+|---|---|---|---|
+| Convoke tapped a creature that was none | `tappers_out` asked a card's type and not its devotion, so a god below it could tap for a spell | It takes convoke and a god in one deck: anvil-chorus has the one (Bennie Bracks, Zoologist), broodfire-hatchery the other (Xenagos, God of Revels) | `test_a_deck_drawn_at_random`, off broodfire-hatchery's tables from the first deck on (edit 445 of `mutations_goldfish_step3_run1.txt`) |
+| The commander's entry was taken anew | A copy of the commander's card cast from the hand set her entry again: the turn she is ready from, and the Staff on her | None of the decks holds its commander among its 99 | `test_a_deck_without_one_field` with another card as the commander, and the random decks (edit 426) |
+| A creature kept home was held there against Python's own comparison | One that stays home for its mana stays in the turn's further combats while that mana is there. Python asks whether it is among the first attackers with `not in` on a list of its records (10595), which compares what they hold: beside a second copy of the card that attacked, entered the same turn and is tapped or not as it is, it is taken for the one that attacked and goes | It takes two copies of a creature that taps for mana, in one deck. In the three decks only basic lands come more than once | `test_a_creature_kept_home_that_is_as_one_that_attacked_attacks_in_the_next_combat`, whose 3, 4 and 4 combat are worked out by hand; it failed on the binary before (`Permanent.is_as`, `board.blood`; edits 385, 386) |
+
+- **None of the three could have been shown by a parity game of any of the three decks, however many**: the deck's own cards do not allow it.
+- The third is a property of Python's program and not of the game: two like creatures are told apart by which they are everywhere else in it. It is ported as it stands. No deck of the repository that has more than one combat a turn (broodfire-hatchery alone, `COMBAT_MODIFIERS`) holds two copies of a creature, so no published figure rests on it.
+- Python's rule for the second is by the first entry (10246: `if commander_play_turn is None`).
+
+### Decks drawn at random
+
+The generator (`tests/goldfish_decks.py`) has one kind more, `with_engines`: the tables of `with_lines` with everything drawn that a deck with a hatch engine has: the commander who makes Eggs, what kills them, what each death brings; what gives haste, sees a creature enter, doubles damage and adds combats; fetch lands, creatures at a devotion, a reduction by our greatest power, mana kept back, {R/G}. Ten games a deck, held in records, questions, digests and all 27 counts:
+
+| Off the tables of | Decks | With Python's games | Raw |
+|---|---|---|---|
+| broodfire-hatchery | 4,800: the four kinds, 1,200 each | **4,800**, 48,000 games | `goldfish_random_decks_step3_broodfire_run2.txt`, 2026-12-31, 02:13 to 02:20 UTC |
+| zada-hedron-grinder | 400: the four kinds, 100 each | 399; one was not compared (`with_engines` 53), whose games take Python more than 60 s | `goldfish_random_decks_step3_zada-hedron-grinder_run2.txt` |
+| anvil-chorus | 400 | 400 | `goldfish_random_decks_step3_anvil-chorus_run2.txt` |
+
+None was refused by the encoder. In how many of the 4,800 a game does it once or more: a fetch land's search in 3776, a hatch in 3525, a hatch in combat in 2916, a creature seen as it enters in 3159, a reduction by our greatest power in 2325, a devotion in 2099, the assignment search in 2152. Run 1 had 3,200 of them on the binary before, and the four that found the third fault above: 1,600 of run 2's are new to it.
+
+### Reach
+
+Of 1,675 conditions of Python's goldfish 929 are read by broodfire-hatchery's 10,000 games and the games of the binaries' tests together (`goldfish_reach_broodfire-hatchery_run2`, of the same exporter; `goldfish_reach_tests_step3_run1`: 320 games of the export for each deck, 100 random decks of each kind, the games by hand, the replayed tests but the 14 that came with this deck). 124 that the deck's own games leave without one of their outcomes have it in the tests' games. **314 never take one, each with its reason, none unexplained** (`goldfish_reach_left_step3_run1.txt`, written by hand in `goldfish_step3_scripts/left.py`). **Corrected 2026-12-31:** the reason of one of them was wrong, since a table that the encoder takes does come to it (8715: haste looked for with nothing on the battlefield), and it has a game now; that of another did not say why (9291). Both are in "Step 3, after its first review":
+
+| Why | Conditions |
+|---|---|
+| refused: a value of a card, a land's entry or a cost | 116 |
+| refused: another engine, a held activation, what always gives haste by itself, a creature that exerts | 75 |
+| refused: a reducer of another kind | 34 |
+| refused: a combo or assembly line with a start piece, an extra cost, creatures or feeders, the commander in a slot, or no piece | 19 |
+| impossible, as the reason beside each says | 70 |
+
+- "Refused" is a table that the encoder does not take, so the game would be one that Python plays and the port does not. "Impossible" is a condition that no table can turn: a constant, a loop over what was asked for being there, a thing out that nothing takes off the battlefield.
+- Among those new for this deck: the Staff that was out as the commander entered is always out; an engine that is online has an outlet out; a turn's land drop comes before its casts, so a card that lays an Egg for a land came in an earlier turn.
+
+### The exporter's own tests
+
+`goldfish_test_inventory_step3_run1`: of the exporter's 430 whole-game tests **37 deal their own game and need nothing that the port refuses** (23 in step 2), 295 games; 10 take what Python's generator deals, as before. The 14 new ones are the 12 of `CombatModifierGoldfishTests` that need no exerted creature, a typed fetch land, and The Great Henge that waits for the commander (71 games). `tests/test_goldfish_replayed.py` runs them unchanged on `broodfire-1`, whose record the exporter's literals judge first: all pass, 96 with the other binaries' (`goldfish_replayed_step3_run2.txt`). **Each of the 14 was seen to fail on a literal of its own**, on 1 to 6 of this step's 221 edits of the source (`mutations_goldfish_step3_replayed_run1.txt`); 44 edits fail one of them or more.
+
+237 replace a function inside the game, the 16 of `HatchEngineGoldfishTests` among them (`hatch_from_library`): no test of the exporter's holds the hatch engine of the port to a literal. **Corrected 2026-12-31:** the eight of `GreatHengeEntryTests` and `GreatHengeHatchTests` are among the 237 too, so none held what sees a creature enter to a literal either. Two hands do now, one of each, with the figures that those tests have ("Step 3, after its first review"). 146 need what no table of the port holds, two of them of the 16 that step 2 put down to this deck: a fetch land that looks to the other lands as it finds one, and Riveteers Overlook, which is sacrificed as it enters.
+
+### Fields that do not vary
+
+- Over the 110,000 games of the parity run every figure of a record is seen not to be zero: `comboLethal` in 4,148 games, the assembly lines in 10,390 and 4,642.
+- With one field of the tables at a time saying nothing (`goldfish_fields_step3_run1`, 320 games, 118 cases): 88 change a record or the trace, 25 say nothing in this deck as it is, and **five say something that no game of the 320 shows**: `cards.colours`, `is_legendary`, `vigilance`, `library_basic` and `tap_used`. Four show in three games or fewer: `mulligan_keep`, the devotion that Xenagos needs, Elesh Norn's doubling of the Eggs that a card brings, and the card that Thornbite Staff needs beside it. The decks drawn at random draw each of the nine.
+
+### What is still refused
+
+Each has a case at the encoder, which names it by Python's word (`tests/test_goldfish_tables.py`), and one at the binary, which has no word for it (`tests/test_goldfish_blood.py`).
+
+| Refused | The encoder's case | The binary's |
+|---|---|---|
+| `startPiece`, `minX`, `needsCreature`, `extraCost` of a combo line | "a line begun by one piece", "a piece with {X}", "a line that needs a creature", "a line with a cost of its own" | "a line's start_piece", "min_x", "needs_creature", "extra_cost" |
+| A tutor's route to the battlefield or by a bargain; a card taken for it; a tutor that puts the piece into the graveyard first | "a way onto the battlefield", "a way by a bargain", "a way that takes a card for a bargain", "a way that a tutor feeds" | "a way's route, battlefield", "route, bargain", "kinds", "feeders" |
+| One-shot mana (`manaOnce`, `onceLeaves`, `onceRearm`), mana of one colour an activation (`manaOneColour`), mana that counts the board (`manaBoard`) | "manaOnce of a card" and the like | "a card's mana_once", "once_leaves", "mana_one_colour", "mana_board" |
+| A cost with {X}; a hybrid symbol other than {R/G} | "{X}", "an ability that costs {X}", "a hybrid symbol of other colours" | "a cost with {X}", "a hybrid symbol of other colours" |
+| Abilities that fetch a land (`landFetch`); of a fetch land, one that finds it tapped, one that looks to the other lands as it finds (`untapIf`), one that does more as it enters (`onEntry`), one that finds two | "landFetch of a card", "one whose land enters tapped", "one whose land untaps on a condition", "a fetch land that finds two", "one that is given up as it enters" | "a card's land_fetch"; `cracks`' "untap_if", "count", "enters_tapped" |
+| Token makers, a commander's tokens, cascade, amass, free Equipment, life gain, pings, land sacrifice, held activations | "engine ..." | "the deck's ..." |
+| What gives haste to all by itself (`staticNames`), a creature that exerts (`exertCombatNames`) | "haste for all from one card", "a creature that exerts" | "statics", "exert_combats" |
+
+**What that leaves out of broodfire-hatchery: nothing.** Its four fetch lands (Bloodstained Mire, Flooded Strand, Windswept Heath, Wooded Foothills) are played whole: which land each finds, that it leaves, that what it finds enters untapped or not. "One-shot" mana is a Lotus Petal's, and "land-fetch abilities" are an activated ability of a permanent that is kept for a later turn, as Myriad Landscape's; no card of this deck has either.
+
+One value is refused by the encoder alone: {R/G} in the cost of an ability, not of a card. The binary would play it, as it plays it in a card's cost.
+
+Bounds of the sums, by hand (`test_the_most_that_the_engines_of_a_deck_add_up_to`; past them the encoder refuses; what the binary does, by itself, is below the table). **Corrected 2026-12-31:** two bounds were missing, of a cost's symbols of one kind and of the token doublers ("Step 3, after its first review"):
+
+| What adds up | The most that passes | One more |
+|---|---|---|
+| The damage, by the counters that a creature gets as it enters | 33,554 counters | 2,147,520,000 |
+| The Eggs, by the commander's activations in the untap steps of the others | 17,894,695 | 2,147,483,760 |
+| The mana, by what an Equipment's haste costs a line | 2,147,483,619 | 2,147,483,648 |
+| The mana, by what an ability costs | 1,073,741,815 | 2,147,483,648 |
+
+**Corrected 2026-12-31:** "the binary counts in 32 bits that trap" stood above, of all four. That is so of the sums of mana and of one creature's combat value with its counters. The tokens, the Eggs and the damage of a turn have 64 bits; the damage of a combat or of a game past 2^31 - 1 is refused as the record is written, exit 2 (`total`, `record.blood:25`). By reading; not run past the encoder here.
+
+### What the port does not repeat, counted
+
+For this deck, as step 2 counted it for the two others ("Step 2, after its first review", the section of this name): elements a game, 1,600 games, Python's by a count at each pass, the port's by a counter put to the loop that does the same (`goldfish_step3_scripts/passes.py`, `goldfish_passes_step3_broodfire-hatchery_run1.txt`). **An approximate inventory by counts of elements, not a measurement of work**: which loop stands beside a pass, and that none does, is by reading, and an element of one pass is not worth one of another.
+
+| | Elements a game | Of Python's 35,605 |
+|---|---|---|
+| **Left out** | **about 12,800** | **36%** (47% for zada-hedron-grinder, 46% for anvil-chorus) |
+| over a value that the encoder refuses unless it is empty | 6,970 | 20% |
+| kept, sorted or gone through in another way | 5,853 | 16% |
+| Gone through by the port too, by reading | 12,081 | 34% |
+| Done differently, the port doing other work in its place | 1,946 | 5% |
+| In passes of fewer than 20 elements, not looked at | 250 | 0.7% |
+
+The rest, some 8,500, is what the port goes through of the passes in the table below. The deck has no sums of costs that the encoder makes once: no tutor finds a piece of its line.
+
+| Pass | Exporter | Python | The port | Left out |
+|---|---|---|---|---|
+| *Over a value that the encoder refuses unless it is empty* | | | | |
+| the lands' grants, asked over the permanents for each land that is read | 6966 | 1,873 | none | 1,873 |
+| board terms, Urza's grant, 'each land is', at each reading of the board | 7130, 7245, 7254 | 1,421 | none | 1,421 |
+| the names out, the reducers and the pool's sources, for improvise (for convoke the port has the last too) | 5622, 5623, 5629, 9676 | 1,132 | none | 1,132 |
+| the mana looked through for activations of one colour, at each try of a payment | 5133 | 761 | none | 761 |
+| the groups of the mana that a payment uses, and what of it was fixed | 5277 | 497 | none | 497 |
+| the choices of one-shot sources and of activations, the choice of none alone | 5165, 5166, 5231 | 215 | none | 215 |
+| a reducer's amount of each of six kinds, as a cost is reduced (the port: the generic one) | 5745 | 464 | 77 | 386 |
+| first spells of a turn, at each cast | 5705, 5706, 5714 | 99 | none | 99 |
+| mana that ends, landfall, one-shot mana, land fetches, haste, once or twice a turn | 9923, 8247, 8248, 8932, 9118 | 420 | none | 420 |
+| a combo line with a start piece looked for | 7530 | 35 | none | 35 |
+| the pieces of a line in the graveyard counted, for one cast from there | 7595 | 41 | none | 41 |
+| the pieces in the hand as a set of their own, for a tutor that is fed | 7591 | 71 | none | 71 |
+| *Kept, sorted or gone through in another way* | | | | |
+| the list, made anew, that a loop goes through, beside the loop | 5524, 5706, 5714, 8845, 8932, 9118, 9923 | 523 | none | 523 |
+| the permanents by name, for each pricing of the combo lines | 7523, 7526 | 770 | 383 | 387 |
+| the hand as a set, for each pricing of an assembly line | 7686, 7691 | 733 | 371 | 362 |
+| the turn's record | 7738, 7739, 7740, 7741, 7743 | 520 | 104 | 416 |
+| the attackers of a turn | 2921, 2932, 2943, 2945, 10534, 10559, 10565, 10566, 10571, 10572, 10573, 10576, 10586, 10600, 10754 | 817 | 235 | 582 |
+| the mana that a try of a payment may use, listed and sorted, and the rest of it for generic | 5210, 5246, 5252, 5253, 5267, 5270, 5271, 5276 | 5,647 | 5,854 | none |
+| the pool's mana by its source, for each payment looked for | 5154, 5157, 5160 | 794 | 272 | 522 |
+| what a payment uses and what it leaves | 5125, 5126, 5195 | 196 | 102 | 94 |
+| the board read for mana: who makes some, which, how much of it is new | 7090, 7200, 7243, 7249, 7257, 7293, 7299, 7301, 7302 | 1,764 | 693 | 1,071 |
+| a reference to each permanent that the pool has read | 7308 | 527 | none | 527 |
+| every permanent looked at to tap those that paid | 8845 | 140 | 36 | 104 |
+| a pool's sources and taps, listed anew for each pool made (the port: for a pool on trial) | 5029, 5030, 5031 | 515 | 184 | 331 |
+| the hand without its repeats, listed and gone through | 3296, 9974 | 195 | 98 | 97 |
+| the hand listed anew for each land that may be played, the commander's colours as a set | 6833, 6847, 6848 | 215 | none | 215 |
+| a land's colours put together from its mana (the encoder: once) | 4660 | 46 | none | 46 |
+| the hand gone through for a mulligan, and for the card to the bottom | 6666, 6669, 6715, 6717 | 22 | 11 | 11 |
+| the commander's colours and a land's as sets, for each land found or scored | 4704, 4708 | 201 | none | 201 |
+| the library copied for a fetch land's search, twice for its score | 6784, 6836 | 203 | none | 203 |
+| a pair of cards that give haste, as a set | 8733 | 52 | none | 52 |
+| the board's names for each hold of the abilities, beside whether the card is out (the port has one for both questions) | 9411, 9424 | 157 | 157 | none |
+| the values of a combat's attackers: listed, doubled, summed, the largest of them | 2951, 2960, 2965, 2968 | 161 | 60 | 101 |
+| the attackers of the combats that are added, listed twice | 10595, 10596 | 59 | 55 | 3.7 |
+
+**Corrected 2026-12-31:** of 10595 `broodfire-1` left out more than the count of the passes says: each creature that could attack is looked for among the first attackers, and it looked for none where nobody stayed home. `broodfire-2` looks for each; the row is measured again in "Step 3, after its first review". (The other row that names the two lines, 10594 with them, is the list of who can attack.)
+
+
+11 more rows are of fewer than 20 elements, 44 a game together.
+
+### Allocations a game
+
+`goldfish_allocations_step3_run2.txt`, 10,000 games on the binary's own shuffles, first games of the 16 chunks left out: **71 a game, 9.6 kB, in all but 29 of 9,984 games**, where zada-hedron-grinder has 5.5 and 1.7 kB and anvil-chorus 1.57 and 1.3 kB. By site, of 712,300 (a build without `--lto thin`):
+
+| Site | Allocations a game | What it is |
+|---|---|---|
+| `Pool.keeps`, `pool.blood:282` | 5.7 for the sources, 5.7 for the mana | the pool that a payment would leave, made to ask it for the lines and the ability to keep: Python makes one too |
+| `Game.hatch_one`, `hatch.blood:305` | 7.1 and 7.6 | the cards that an Egg looks through, as a list |
+| `Game.attack`, `combat.blood:17` | 7.9 | a turn's attackers |
+| `Game.pay_with_tap`, `game.blood:427` | 2.8 | the pool without the source that is tapped, put back where nothing pays |
+| `Game.loses_hold`, `Game.keep_home`, `combat.blood` | 1.3 and 0.9 | the pool without an attacker's mana |
+
+The pools on trial and the two lists could be kept from game to game as the others are; that is no work of Python's left out, and is left for step 5.
+
+### What the third deck costs the two others
+
+Less or more by the pair in turn, 100,000 games of each deck off the export's 16 seeds, 6,250 each (**Corrected 2026-12-31:** "160 seeds" stood here and stands in the headers of `goldfish_pairs_step3_*`; the requests that they name hold 16, 14599011 to 14599026), on the binary's own shuffles, trace off, 10 rounds: `broodfire-1` over `zada-3`, median (least to most):
+
+| | anvil-chorus | zada-hedron-grinder |
+|---|---|---|
+| Instructions | +4.1% (+4.0% to +4.2%) | +4.8% (+3.8% to +5.2%) |
+| Cycles | +3.9% (+0.8% to +6.5%) | +2.8% (-13% to +9.6%) |
+| CPU time | **+4.5%** (+0.7% to +8.1%), more in 10 of 10 rounds | **+2.6%** (-16% to +11%), more in 7 of 10 |
+| The games' wall time | +4.4% (-0.3% to +9.7%), more in 9 of 10 | +2.4% (-26% to +17%), more in 6 of 10 |
+| Peak memory | +4.7% | +5.4% |
+| CPU seconds, `zada-3` and `broodfire-1` | 1.52 and 1.60 | 3.23 and 3.34 |
+| Raw, load as a round starts | `goldfish_pairs_step3_anvil_run4.txt`, 6.4 to 8.8 | `goldfish_pairs_step3_zada_run4.txt`, 10.2 to 19.5 |
+
+**The instructions are the figure to go by**: two runs of 10 rounds agree on them to 0.1 points. CPU time does not: +1.7% and +2.9% in run 3 the hour before, of the binary before this one, which plays these two decks by the same source.
+
+The answers are the same byte for byte on `zada-3`, `counted` and `broodfire-1`, of each deck. The build at milestone A took 7.5% and 6.2% more CPU time (`_run2`).
+
+**What it is made of**, by leaving one part out at a time of the source as it stands and counting the instructions of the whole process, 100,000 games on its own shuffles, trace off, the answers the same byte for byte. The source is that of 2026-12-30, before the last change, which only a second combat meets (`goldfish_step3_scripts/ablations.py`; run 1, `goldfish_ablations_step3_run1.txt`; the counters and "all six" again in run 2, `_run2.txt`, where all 23 counters are out and not 13). The two runs' counts of one binary are 0.1 to 0.3% apart, so a part of that size is not told from nothing:
+
+| Left out | anvil-chorus | zada-hedron-grinder |
+|---|---|---|
+| `zada-3` itself, run 1 and run 2 | 23.92 G, 23.95 G | 47.15 G, 47.29 G |
+| nothing: the source of `broodfire-1`, over `zada-3` | +4.1%, +3.8% | +4.8%, +4.5% |
+| that the board is read again where a permanent's combat or turn has changed | -1.3% | -0.7% |
+| the seventh kind of a cost, {R/G} | -0.65% | -0.7% |
+| the counters: 13 of them, all 23 | -0.6%, -0.4% | -1.2%, -0.9% |
+| the cards out, listed for a combat | -0.55% | -0.2% |
+| an ability's cost asked for at each payment | -0.3% | -0.1% |
+| what is asked as a permanent enters | -0.2% | -0.1% |
+| **all six** | **-3.3%, -3.1%** | **-3.3%, -3.3%** |
+| all six, over `zada-3` | +0.65%, +0.55% | +1.3%, +1.0% |
+
+- Measured: the six parts, together 72 to 85% of the difference. The last 0.6% and 1.2% were not taken apart: a source's rank has 64 bits now, a payment is asked for a hold of no cost, a larger program is laid out in another way.
+- **The counters are the small part, not half of it.** The binary `counted`, `zada-3` with the counters and the two differences mended, takes 4.3% and 3.5% more instructions than `zada-3` (run 4 of the pairs; 2.0% and 1.6% more CPU time there, 3.9% and 2.6% in run 2), which milestone A put down to the counters. Most of that is another thing: it made the pool that a payment leaves also where there is nothing to keep, which `zada-3` had not. That pool put into today's source is +3.5% and +2.1% of the instructions (run 1); that it is the same cost in `counted` is inferred, from its source.
+- **Two such pools were taken out before this binary**: that one, and the one made to ask who stays home for no hold (+2.3% and +1.1% if put back). No question and no counter changes by it.
+- None of the six is taken out. Five are what the third deck needs, or what keeps the reading of the board right where a creature is given haste; the sixth is the counters. A build a deck would save the two decks 3%, and be three binaries to hold.
+- For broodfire-hatchery the counters are +0.6% of the instructions (`goldfish_counting_step3_run1.txt`: 61.56 G with them, 61.18 G without).
+
+### Violating cases
+
+Counted as in step 2, by `outcome.py`: an edit is caught where an assertion of a test fails; where the harness or the binary only stops, that is said apart. No edit is counted for a test that did not run.
+
+**The source of `broodfire-1`** (`goldfish_step3_scripts/mutate.py`, `mutations_goldfish_step3_run1.txt`, 2026-12-31, 02:22 to 02:57 UTC): 462 edits, the 241 of the steps before that the source still has and 221 of this step's, against `tests/test_goldfish_blood.py` at 320 games. The control passes, 803 tests.
+
+| Outcome | Edits |
+|---|---|
+| a test's assertion fails | **433** |
+| no assertion fails, and an error ends a test that ran: the reader refuses the answer, or the binary stops | 9: 23, 24, 45, 46, 47, 84, 89, 96, 372 |
+| only the harness's own assertion fails; not built, or its tests did not run | 0; 0 |
+| survives | 20 |
+
+- **Two of the 20 were gaps, and each has a case since** (`mutations_goldfish_step3_run2.txt`: both fail at an assertion now): a list of powers longer than the cards (451) and a pair of three cards that give haste (455) were taken by the edited binary. The encoder makes neither.
+- **The other 18 are equal in result and in the work that is counted**, by what the program can reach: **Corrected 2026-12-31:** "the work that is counted" was too little. Seven of the edits (245, 287, 291, 293, 301, 362 and 400) are looked at again in "Step 3, after its first review": 291 and 293 change searches that Python makes, and both are caught there.
+
+| Edit | Why nothing shows it |
+|---|---|
+| 95: the order of convoke's ways, unstable | no two keys are equal, as in step 2 |
+| 102: the length of the last reading not forgotten at a new turn | the sources are emptied in the same place, and a permanent is never as an emptied one has it; an empty board read again gives nothing |
+| 225: a hold with no cost at all, in the trace | a line is held only where it can be paid, so it has a cost, as in step 2 |
+| 245: the Staff on the commander not forgotten from game to game | it is read only once she is out, and set as she enters. **Corrected 2026-12-31:** equal in result; asked in later games, which nothing counts |
+| 272: an Egg for a land on the turn its maker entered too | the land drop comes before the casts, so its maker came in an earlier turn |
+| 287, 362: whether the Staff, or the card that sells a combat, is out asked once less, or anew | what is out stays, but for a fetch land. **Corrected 2026-12-31:** equal in result; each differs in a search that nothing counts |
+| 291: the outlets asked with no Egg there | with none there, none dies |
+| 293: haste not given as a card hatches | what gives it is asked again as the card enters, which gives the same |
+| 301: no outlet asked for in the untap steps of the others | she is online only with one, and none leaves. **Corrected 2026-12-31:** equal in result; one or two tests less, which nothing counts |
+| 355: a creature listed twice among those whose mana goes | the list is only looked through |
+| 389: the turn a creature attacks from set to this one, not to the lesser | what enters attacks from this turn or a later one |
+| **400: the places behind a permanent that left not moved** (**Corrected 2026-12-31:** the line is gone, and the edit with it) | **only a fetch land leaves, as it enters, so none is behind it: no game of this port runs the loop's body.** It is there for a permanent that leaves later than it came, which a sacrifice in another deck would bring, and is not tested |
+| 406: mana kept back dearer after combat too | after combat the pool is only asked, and which mana a way would use changes no answer |
+| 409, 413: the pool left asked, or made, where nothing is to keep | the answer is yes either way, and no search is made. 413 costs instructions ("What the third deck costs the two others") |
+| 410: the board not read again where a permanent's combat alone has changed | counters come as a creature enters, before the pool has read it |
+| 428: whether the source is tapped, asked again as it pays | the two callers look for an untapped one |
+
+- **Caught now, where nothing did in step 2**: its edits 108, 153, 155, 194 and 249, here 100, 137, 139, 163 and 217. Its 167 is no line of today's source; `counted.py` puts the same work back out, and a counter shows it.
+- The three faults above, put back: by number 445 (convoke), 426 (the commander's entry) and 385 (a creature at home; 386 compares the card's name alone).
+
+**The Python of the adapter and the bench** (`goldfish_step3_scripts/python_edits.py`; `mutations_goldfish_step3_adapter_run1.txt`): 87 edits, the 31 of step 2's 37 that the source still has and 56 of this step's. The control passes, 374 tests.
+
+| Outcome | Edits |
+|---|---|
+| fails at an assertion of a test | 70 |
+| stops: an exception of the adapter's own checks, no assertion | 10 |
+| only the harness's own assertion fails: a game reads what the tables do not hold | 3 |
+| survives | 4 |
+
+- Of the four, **three were gaps, and each has a case since** (`mutations_goldfish_step3_adapter_run2.txt`: 33 and 34 fail at an assertion now, 46 ends its test with an error): a hybrid symbol of one colour was taken by the edited encoder (33), an ability's cost with a part of nothing (34), and a pair of cards that give haste of which the deck lacks one (46).
+- The fourth is equivalent (80): without it the interpreter goes on reporting instructions that the counter then passes over. The counts are the same; it is slower.
+
+### Where the binary's time goes
+
+Raw: `goldfish_profile_step3_run1.txt`, 2026-12-31, 02:01 to 02:02 UTC, load 5 to 6, with its 16 call graphs (`goldfish_profile_step3_run1/`). macOS `sample` at 1 ms, 8 fresh processes a build, 100,000 games of broodfire-hatchery each, of the binary's own shuffles; the share of a run's samples, median (least to most); a place counts what is under it but for the places above it in the list of `shares.py`:
+
+| | `--lto thin`, as listed, 28,539 samples | without it, 28,764 samples |
+|---|---|---|
+| The search for a payment | 39% (38% to 40%) | 39% (38% to 41%) |
+| The combats | 16% (15% to 17%) | 16% (15% to 16%) |
+| The hatch engine | 10% (9% to 11%) | 10% (9% to 11%) |
+| The assembly lines priced | 9% (9% to 10%) | 9% (9% to 10%) |
+| The board read for mana | 4% (4% to 5%) | 4% (4% to 4%) |
+| The zones as sets, for the lines | 2% (2% to 3%) | 2% (2% to 2%) |
+| Reductions of a spell's cost | 2% (2% to 2%) | in the rest |
+| The combo lines priced | 1% (1% to 1%) | 1% (1% to 1%) |
+| The rest of a game | 12% (11% to 13%) | 15% (13% to 16%) |
+
+- **Another deck, another first place.** In zada-hedron-grinder, on `zada-3`, what the lines cost is 50% and the search for a payment 20% (`goldfish_profile_run4.txt`); here, on `broodfire-1`, the lines are 12% and the search is 39%, with the combats and the hatches behind it. The set of zones made at each pricing is 2% here. The speed step would begin elsewhere for each. **Corrected 2026-12-31:** 47% and 22% stood here with no binary named; they are `zada-2`'s (`goldfish_profile_run3.txt`).
+- Allocations (`goldfish_allocations_step3_run2.txt`): "What the port does not repeat for this deck", above.
+
+### The benchmark
+
+Raw: `goldfish_compare_step3_broodfire_run3` (`.json` holds every sample), 2026-12-31, 03:29 to 03:43 UTC, begun at a load of 4.0, under the 25 that `README.md` asks for. broodfire-hatchery's 10,000 games of the export in 16 chunks, four sides in turn, a warm-up round left out, n = 10 a side and layout; each side let in by its records. Load before a sample: 4 to 11 on one core, 11 to 26 with 16 processes, on 18 cores.
+
+It is the second run on this binary. Run 2 (01:39 to 01:57 UTC, begun at 24.0) had 7 to 27 on one core and 19 to 41 with 16 processes, where no round was quiet; run 3 was made on the same terms once the machine was idle, for that reason, and is the one to quote. Both stay, and run 2's figures are below. (Run 1 stopped before its first sample: the patched Python's evidence was of other seeds than the script asks for.)
+
+Median (least to most); a multiple is pinned Python over the side, round by round, and the patched Python over it below that. Blood counts its searches in these games, and neither Python does. What that costs was measured in instructions, on 100,000 games of its own shuffles on one core: +0.6%. It was not measured for these times.
+
+One core:
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 32.14 (31.01 to 35.18) | 24.93 (23.47 to 25.94) | 0.443 (0.432 to 0.481) | 0.486 (0.469 to 0.494) |
+| over pinned | | 1.3x (1.3x to 1.4x) | 72x (67x to 81x) | 67x (65x to 73x) |
+| over patched | | | 56x (50x to 59x) | 52x (49x to 53x) |
+| End to end, CPU s | 32.14 (31.01 to 35.18) | 24.94 (23.47 to 25.95) | 1.142 (1.084 to 1.196) | 2.335 (2.250 to 2.394) |
+| over pinned | | 1.3x (1.3x to 1.4x) | 28x (27x to 32x) | 14x (13x to 15x) |
+| over patched | | | 22x (20x to 23x) | 11x (10x to 11x) |
+| End to end, wall s | 32.32 (31.05 to 35.49) | 25.40 (23.53 to 26.47) | 1.163 (1.087 to 1.298) | 2.362 (2.255 to 2.435) |
+| over pinned | | 1.3x (1.2x to 1.4x) | 28x (25x to 32x) | 14x (13x to 15x) |
+| over patched | | | 22x (19x to 23x) | 11x (10x to 11x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 70.9 (65.9 to 71.9) | 71.8 (66.7 to 72.1) | 108.6 (108.0 to 110.1) | 161.1 (160.5 to 161.6) |
+| over pinned | | 1.0x (-1.1x to 1.1x) | -1.5x (-1.6x to -1.5x) | -2.3x (-2.5x to -2.2x) |
+| over patched | | | -1.5x (-1.6x to -1.5x) | -2.2x (-2.4x to -2.2x) |
+| Peak memory of what plays, MiB | 58.5 (52.3 to 59.1) | 59.2 (57.7 to 59.4) | 10.8 (10.5 to 11.4) | 36.5 (36.2 to 36.6) |
+| over pinned | | 1.0x (-1.1x to 1.0x) | 5.4x (4.8x to 5.5x) | 1.6x (1.4x to 1.6x) |
+| over patched | | | 5.5x (5.1x to 5.6x) | 1.6x (1.6x to 1.6x) |
+
+16 processes, a chunk each:
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 41.74 (40.46 to 43.51) | 31.43 (30.54 to 33.43) | 0.470 (0.456 to 0.501) | 0.499 (0.491 to 0.515) |
+| over pinned | | 1.3x (1.3x to 1.4x) | 89x (87x to 92x) | 84x (81x to 86x) |
+| over patched | | | 67x (66x to 70x) | 63x (61x to 66x) |
+| End to end, CPU s | 41.74 (40.46 to 43.52) | 31.43 (30.55 to 33.44) | 1.543 (1.490 to 1.629) | 2.730 (2.671 to 2.824) |
+| over pinned | | 1.3x (1.3x to 1.4x) | 27x (27x to 28x) | 15x (15x to 16x) |
+| over patched | | | 21x (20x to 21x) | 12x (11x to 12x) |
+| End to end, wall s | 2.824 (2.683 to 3.087) | 2.116 (2.069 to 2.335) | 1.070 (1.027 to 1.120) | 2.216 (2.163 to 2.296) |
+| over pinned | | 1.3x (1.2x to 1.5x) | 2.6x (2.5x to 2.9x) | 1.3x (1.2x to 1.4x) |
+| over patched | | | 2.0x (1.9x to 2.1x) | 1.0x (-1.1x to 1.0x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 772.2 (771.5 to 773.5) | 762.0 (761.5 to 763.2) | 151.1 (149.8 to 152.3) | 201.0 (198.3 to 204.4) |
+| over pinned | | 1.0x (1.0x to 1.0x) | 5.1x (5.1x to 5.2x) | 3.8x (3.8x to 3.9x) |
+| over patched | | | 5.0x (5.0x to 5.1x) | 3.8x (3.7x to 3.8x) |
+| Peak memory of what plays, MiB, added, an upper bound | 707.1 (706.2 to 708.2) | 696.6 (696.1 to 697.9) | 56.9 (56.7 to 58.0) | 79.7 (79.6 to 79.8) |
+| over pinned | | 1.0x (1.0x to 1.0x) | 12x (12x to 12x) | 8.9x (8.9x to 8.9x) |
+| over patched | | | 12x (12x to 12x) | 8.7x (8.7x to 8.8x) |
+
+**Wall time by the load**, by the rule of step 2: a round is quiet where every sample of it, all four sides', was taken at a 1-minute load under 18 (`goldfish_quiet_rounds_step3_run2.txt`). End to end, over pinned Python and over patched Python:
+
+| Run, layout | Rounds | Load before their samples | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| **3, one core** | **10 quiet, all** | 4.0 to 11.2 | **28x (25x to 32x), 22x (19x to 23x)** | 14x (13x to 15x), 11x (10x to 11x) |
+| **3, 16 processes** | **6 quiet** | 10.8 to 15.2 | **2.6x (2.6x to 2.8x), 2.0x (1.9x to 2.1x)** | 1.3x (1.2x to 1.3x), -1.0x (-1.1x to 1.0x) |
+| | 4 not | 15.6 to 26.2 | 2.6x (2.5x to 2.9x), 2.0x (2.0x to 2.0x) | 1.2x (1.2x to 1.4x), -1.1x (-1.1x to -1.0x) |
+| 2, one core | 3 quiet | 7.0 to 13.6 | 29x (27x to 29x), 22x (21x to 23x) | 14x (11x to 14x), 10x (8x to 11x) |
+| | 7 not | 8.8 to 27.4 | 24x (18x to 52x), 21x (15x to 34x) | 12x (5x to 25x), 11x (5x to 15x) |
+| 2, 16 processes | 10 not | 18.7 to 40.5 | 3.7x (2.1x to 6.3x), 3.3x (2.0x to 4.9x) | 1.7x (1.0x to 3.3x), 1.6x (-1.1x to 2.6x) |
+
+- **With 16 processes the gain in wall time is small**: 2.6x and 2.0x on its own shuffles, and none over the patched Python on Python's games, where one process writes the requests and reads the answers of all 16.
+- Run 2's CPU time, over pinned and patched Python: the engine on the same games 69x and 53x on one core, 80x and 60x with 16 processes; end to end on its own shuffles 29x and 22x, 25x and 20x. Run 3's differ from them by 7% or less.
+
+### Which figure to quote for this deck
+
+Less CPU time, by the median of ten pairs, beside step 2's for zada-hedron-grinder:
+
+| | Over pinned Python | Over patched Python | zada-hedron-grinder on `zada-3` |
+|---|---|---|---|
+| **The engine on the same games** (Python's own libraries, read from the request), one core | **67x** | **52x** | 109x and 74x |
+| the same, 16 processes | 84x | 63x | 120x and 85x |
+| The engine as an export would run it (its own shuffles: other games off the same seeds), one core | 72x | 56x | 123x and 84x |
+| the same, 16 processes | 89x | 67x | 130x and 96x |
+| End to end as an export would run it, one core | 28x | 22x | 38x and 26x |
+| the same, 16 processes | 27x | 21x | 30x and 22x |
+
+- **Like for like is the first row**: 32.14 s of Python's CPU time against 0.486 s.
+- **The gain is smaller than for zada-hedron-grinder.** Python takes less time for this deck's 10,000 games (32.1 s, and 39.5 s for zada-hedron-grinder's), and Blood more (0.486 s and 0.390 s), in two runs at different loads. Why is inferred: more of this deck's time is the search for a payment, which has no set or dictionary to do without, and less of it the lines, where Python makes sets of names at each pricing.
+- The patch helps Python less too: 1.3x here, 1.4x there.
+- **One process is the better layout in CPU time**: 1.14 s end to end on one core against 1.54 s with 16 processes. In wall time 16 processes save little: 1.16 s and 1.07 s, 1.1x.
+- Most of what is left is Python's: 61% of Blood's end-to-end CPU time on one core (58% to 63%), 70% with 16 processes; on Python's games 79% and 82%.
+- **Memory is worse on one core**: 1.5x that of either Python by the median, up to 1.6x in a round; with 16 processes 5.1x less by the median. Both are upper bounds of what is held at once: the peaks of the processes added.
+
+### The tests as handed over
+
+2026-12-31, on the listed binary:
+
+| | Result | Raw |
+|---|---|---|
+| The whole goldfish suite, seven files, 320 games | **2,040 passed in 388 s**, begun at a load of 11, most of it at 6 to 10 | `goldfish_tests_step3_run1.txt` |
+| `test_goldfish_blood.py` alone, 320 games | 1,539 passed in 126 s, load 7 to 24 | `goldfish_tests_step3_run2.txt` |
+| `test_goldfish_replayed.py`, 10,000 games | 96 passed in 294 s | `goldfish_replayed_step3_run2.txt` |
+| Lines covered, the same suite | 100% of each file of this port in `adapter/` but `goldfish_trace.py` (97%); 95% to 100% of those in `bench/` | `goldfish_coverage_step3_run1.txt` |
+
+- What is not covered: in `goldfish_trace.py`, what `sys.monitoring` calls (tests read the counts it makes), and one early return; in `goldfish_parity.py`, what its own processes play, and a refusal; two refusals of `goldfish_compare.py`.
+- The tests of stage 1 were not run on this source: their binaries are not built in the tree it was made in, and none of their files has changed.
+
+**What takes the time of `tests/test_goldfish_blood.py`** at 320 games (run 2 above, by its durations, 125 s): a deck without one field at a time, 420 tests, 46 s; the decks drawn at random, 535 tests, 32 s; a card that targets a creature, 4 tests, 10 s; other reducers, 12 tests, 8 s; the export's games, 6 tests, 7 s; the bounds of the sums, 6 tests, 7 s; the rest 15 s. Nearly all of it is Python playing: the games that the port is held to.
+
+- Milestone A's file took 1,011 s at 320 games (load 34, raw output not kept). Two changes, no check dropped: each binary plays only the decks that `PLAYS` lists for it, as before; and **Python's games are played by eight processes ahead of the tests that ask for them** (`BLOOD_PYTHON_PROCESSES`, 8; 0 plays them in the test's own process, which `goldfish_reach.py --tests` needs, since it counts there). In turn, at loads of 50 to 60: 708 s without the processes, 436 s with them, 1.6x faster (raw output not kept). The 126 s above is the same file on an idle machine: most of the 1,011 s was the load.
+
+### Builds
+
+`broodfire-1` built three times, from the source's own folder, from a copy elsewhere and with an empty cache: `b3c180ee7284ba12450292627904bee97ebc2d31` each time, 846,229 bytes (`goldfish_builds_b3c180ee_run1.txt`). `blood check` and `blood lint` find nothing.
+
+**Corrected 2026-12-31:** the sentence below said of `broodfire-1` that 129 of its places stop where Python stops. Of three that was not so: a free outlet looked for only where an Egg is left (`hatch.blood:239` there), the creatures at home asked for only where there are any and the attackers' powers without the card that asks (`combat.blood:36` and `:82`). The test holds that each place has a verdict, not that the verdict is true. Each verdict "stops" of `hatch.blood` and `combat.blood` names its line of Python now: "Step 3, after its first review".
+
+Early exits: 224 places in the source that can stop early, each with what Python does there, and 160 loops (`goldfish_exits_step3_run2.txt`; 147 and 132 in `zada-3`): 129 stop where Python stops, 70 pass nothing over, 23 ask the same by another structure, 2 leave something out, the lands' types and the legendary creatures listed for a land that enters (4646, 4641: in the inventory).
+
+### Runs that later ones replace
+
+**Corrected 2026-12-31:** "two binaries" stood here, and run 1 of the parity and of the pairs under the second of them. Four binaries before the listed one were called `broodfire-1` for a time, as the headers of the raw files have it. `8b7baff3` and, minutes later, `0471e504` were built while milestone A was made; what sets the one apart from the other was not kept. `52d74610ebe79a7127ba2c74204287b14f06eef2`, of milestone A, made two pools a payment more. `e094100fc3fb7c68092cba9a9f6ee25ae1edcd8d` kept a second copy of a creature home ("Three faults that no parity game shows"). The last three play the three decks' games as the listed one does, with the same counts; of `8b7baff3` only the times of two decks were taken, whose answers are `zada-3`'s. **None of the figures of the runs below is to be quoted**; the files stay.
+
+| Raw | Binary | What it was | In its place |
+|---|---|---|---|
+| `goldfish_parity_step3_*_run1` | `0471e504` | parity, all equal | `_run4` |
+| `goldfish_parity_step3_*_run2`, `goldfish_published_step3_run1.txt` | `52d74610` | parity and the published sections, all equal | `_run4`, `goldfish_published_step3_run3.txt` |
+| `goldfish_parity_step3_*_run3`, `goldfish_parity_step3_patched_run1`, `goldfish_published_step3_run2.txt`, `goldfish_replayed_step3_run1.txt` | `e094100f` | the same, and the exporter's tests, all equal | the same, `_patched_run2`, `goldfish_replayed_step3_run2.txt` |
+| `goldfish_pairs_step3_anvil_run1.txt`, `goldfish_pairs_step3_zada_run1.txt` | `8b7baff3` | the two landed decks against `zada-3` | `_run4` |
+| `goldfish_pairs_step3_anvil_run2.txt`, `goldfish_pairs_step3_zada_run2.txt` | `52d74610` | the same: +7.5% and +6.2% CPU time. Its rows of `counted` stand, since that binary has not changed | `_run4` |
+| `goldfish_pairs_step3_anvil_run3.txt`, `goldfish_pairs_step3_zada_run3.txt` | `e094100f` | the same: +4.0% and +4.7% of the instructions, +1.7% and +2.9% CPU time, at loads of 17 to 28 | `_run4` |
+| `goldfish_compare_step3_broodfire_indicative_run1` | `52d74610` | one core, to see whether the deck was worth going on with | "The benchmark" |
+| `goldfish_compare_step3_broodfire_run2`, `goldfish_quiet_rounds_step3_run1.txt` | the listed one | the benchmark at loads of 7 to 41 | `_run3`, `goldfish_quiet_rounds_step3_run2.txt` (run 2's figures are in "The benchmark") |
+| `goldfish_counted_step3_broodfire-hatchery_run1.txt`, `_zada-hedron-grinder_run1.txt` | none is listed: they build the source of 18:42 UTC, 2026-12-30 | the edits that the counters show | `_run2` |
+| `goldfish_random_decks_step3_broodfire_run1.txt` | `e094100f` | the run that found the third fault | `_run2` |
+| `goldfish_exits_step3_run1.txt`, `goldfish_allocations_step3_run1.txt` | the source of `e094100f` | the exits; the allocations | `_run2` |
+
+- Of the source of `e094100f` too, and not made again, since the change is one comparison in a second combat: `goldfish_ablations_step3_run1.txt`, `_run2`, `goldfish_counting_step3_run1.txt`, `goldfish_counted_step3_*_run2.txt`. The runs that ask Python alone, or the tables, know no binary: the reach, the fields and the inventory of tests. **Corrected 2026-12-31:** the totals, the assignments and the passes stood among them, and are not of them. `goldfish_totals_step3_run1.txt` and the counts of `goldfish_assignments_step3_run1.txt` over the export's and the further games are the listed binary's of that evening, 21:36 to 22:06 UTC. The headers of these two say `broodfire-1`; whether it was `52d74610` or `e094100f` was not kept: **uncertain**. `goldfish_passes_step3_broodfire-hatchery_run1.txt`, 22:53, builds the source as it stood, and its header names none: that was `e094100f`'s, inferred from the ablations of an hour before (21:53), whose source took 4.12% and 4.79% more instructions than `zada-3`, as `e094100f` did in the pairs (+4.0% and +4.7%). The counts of the first two are those of both binaries all the same, since each played these games with Python's counts in its parity run (`_run2`, `_run3`). The totals and the passes were made again on `broodfire-2` (`_run2` of each); the assignments were not.
+- **Loads**: the heavy untimed runs of 2026-12-30 (the reach, the assignments, the edits of the Python, the ablations, the fields, the allocations, the counting) began at one-minute loads of 45 to 101, over the 35 that such runs are asked to start under, because other programs held the machine there all evening. None of them measures time. The timed runs of 2026-12-31 began under 25.
+
+## Step 3, after its first review
+
+2026-12-31, base `2a119942`, working tree, Blood 0.0.26. The binary `broodfire-2` of `adapter/goldfish_run.py`, sha1 `b31b5f4b392f55d77a6bf54281f6edd92df6b25d`, 5,040 lines of Blood (359 written, 185 taken out since `broodfire-1`). It gives the three decks' games as `broodfire-1` does, and does Python's work where that did not. The figures of `broodfire-1` above stay as its history; those to quote for broodfire-hatchery are here.
+
+### Searches that `broodfire-1` left out
+
+The policy was that no search, scan or count of Python's is left out because its answer is known (**Corrected 2026-12-31:** since that day the owner lets small look-ups that nothing counts differ, those listed below in "Searches the port makes differently, known"). `broodfire-1` left out six at some places, and made one that Python does not. No record and no question differs by any of them, and its counters could not say so: none of the seven had a count of its own. Each has one now, and each form of `broodfire-1` put back into today's source, by itself, moves it and fails an assertion of the tests (`mutate.py`, 459 to 461 and 463 to 466: `mutations_goldfish_step3_run5.txt`). In the export's 10,000 games of each deck (`goldfish_step3_scripts/counted.py`, whose `KNOWN` are these and others of the same kind; `goldfish_counted_step3_*_run4.txt`). **Corrected 2026-12-31:** run 3 put three of the seven back in words that were not `broodfire-1`'s: the first attackers in two halves, the powers up to the first that is enough, and the found land's second question made and its count taken back. Run 4 has the three as `broodfire-1`'s own source has them, each with the counter put to it, and the last column is of run 4:
+
+| What Python does | Exporter | In `broodfire-1` | Now | Its counter | Calls less or more with the old form put back, in how many games of broodfire-hatchery's 10,000 |
+|---|---|---|---|---|---|
+| looks for an outlet to tap, then asks whether an Egg is left for it | 10437, 10441 | `hatch.blood:239`: only with an Egg left | `hatch.blood:253` | `limited_outlet` | -217 in 136 |
+| counts what adds a hatch, as each added combat begins | 9329 | `hatch.blood:339`: only where an Egg dies | `hatch.blood:355` | `extra_hatches_combat` | -19,288 in 5,073 |
+| in an added combat, looks for each creature that could attack among the first combat's attackers | 10595 | `combat.blood:21`: not at all where nobody stayed home, | `combat.blood:75` | `first_attackers` | -280,936 in 5,298, the two together (**Corrected 2026-12-31:** -264,556 in 5,203 stood here, of the first half alone) |
+| | | `combat.blood:34`: and otherwise only for one at home whose mana is in the pool | | | as above |
+| **looks through the attackers for one of enough power only where the card that asks attacks**, and until one is found | 10623 to 10626 | `combat.blood:82`: every attacker, with no such card too (**work added**) | `combat.blood:104`, `:119` to `:121` | `powers_compared` | +248,850 in 9,847 (**Corrected 2026-12-31:** +115,774 in 9,742 stood here, of a form that stops at the first of enough power, which `broodfire-1` did not) |
+| asks how a land that a fetch land finds enters, after the search asked the same | 6791 | `game.blood:267`: only as the fetch land is played, not as it is scored | `game.blood:287` | `crack_target_entry` | -12,036 in 6,036, and as many of `land_enters_tapped` (**Corrected 2026-12-31:** -19,981 stood here, of the question left out as the land is played too; `broodfire-1` left it out as the fetch land is scored) |
+| looks through the board, as a permanent enters, for what sees it | 8820 | `game.blood:458`: not in a deck without such a card | `game.blood:483` | `creature_entry_triggers` | none: it has such a card. -74,902 in 9,996 of zada-hedron-grinder's, -88,771 in 10,000 of anvil-chorus's |
+| and for what doubles that trigger | 8808 | `game.blood:491`: not in a deck without one | `game.blood:504` | `entry_trigger_times` | none: it has one |
+
+(Lines of Blood: of `broodfire-1`'s source in the third column, of `broodfire-2`'s in the fourth.) None of the three decks shows the last: broodfire-hatchery has the doubler, and the two others no such trigger. Hands and decks built for the seven are in `tests/test_goldfish_blood.py`:
+
+| Test | What it holds |
+|---|---|
+| `test_an_outlet_is_looked_for_with_no_egg_left_for_it` | High Market looked for in 7 turns, tapped in none beside Skullclamp and in 7 without it |
+| `test_an_added_combat_of_a_deck_with_no_egg_and_with_nobody_at_home` | six added combats: six counts of what adds a hatch, six creatures looked for among the first attackers, no hatch |
+| `test_only_the_attackers_up_to_the_first_of_enough_power_are_looked_at` | three attackers, the second of enough power: two looked at in each turn |
+| `test_how_a_land_that_a_fetch_land_finds_enters_is_asked_twice` | six questions, where `broodfire-1` asks five (**Corrected 2026-12-31:** "four" stood here) |
+| `test_a_deck_without_the_single_cards_that_its_engines_name` | a deck without the doubler, the card that untaps the commander and the one that sells a combat: each is looked for |
+
+**Those tests against each form of `broodfire-1`, by its own source** (`goldfish_step3_scripts/forms.py`, `goldfish_forms_step3_run3.txt`; as the source stands all five pass; a cell is empty where the test holds the whole game and the counts were not printed):
+
+| Form of `broodfire-1`, by itself | Fails | What it counts, and what it has to |
+|---|---|---|
+| the outlet | `test_an_outlet_...` | `limited_outlet` 0, 7 |
+| what adds a hatch | `test_an_added_combat_...`, `test_a_deck_without_...` | `extra_hatches_combat` 0, 6 |
+| the first attackers, its two halves together | the same two, and `test_only_the_attackers_...` | `first_attackers` 0, 6 |
+| the attackers' power | the same three | `powers_compared` 6, 0 |
+| how a found land enters | `test_how_a_land_...`, `test_a_deck_without_...` | `land_enters_tapped` 5, 6; `crack_target_entry` 1, 2 |
+| what sees a permanent enter | `test_only_the_attackers_...` | |
+| what doubles that trigger | `test_a_deck_without_...` | |
+
+- **How the rest was looked for**: every function of `hatch.blood` and `combat.blood`, what sees a creature enter, the search and the scoring of lands and the fetch lands were read again beside the exporter's lines, condition by condition and in their order. **Corrected 2026-12-31:** "No eighth was found" stood here. More were found since, small ones that nothing counts: they are in the next section, and stay. It is by reading: a search left out of a call that both count is still seen by nothing.
+- **The twelve others of `KNOWN`** (**Corrected 2026-12-31:** and 462, which was given as a form of `broodfire-1` and is a variation of its kind) are searches that `broodfire-1` made as Python does, some without a count of their own: each is left out, or done again, in the same way. The export's games of broodfire-hatchery show seven. Five they do not: what untaps the commander and the card that sells a combat, not looked for in a deck without them; what adds a hatch, counted on the opponents' turns only where an Egg has died; no combat marked in a deck where that decides nothing; an Egg's maker looked for in the turn that it came in. The first four fail an assertion of the tests; the fifth no game can show ("Edits that were called equal", below).
+
+### Searches the port makes differently, known
+
+**Put to the owner on 2026-12-31 and accepted the same day: they stay as they are, listed.** The goldfish in Blood may make small look-ups, a test whether a card is there, a short scan, the order of the two, otherwise than Python where no decision, no question of a payment and no counter depends on it. The seven restored above stay restored, with their counters.
+
+These are known, five and the tests of four sets that are always empty. The fifth and two of the sets were added to the list later on 2026-12-31, under the same decision. The answers are the same by what the lines say, and the records, the questions and the 48 counts are equal in 110,000 games of each deck with them in place. Often: a game, over broodfire-hatchery's 10,000 of the export, from the conditions' outcomes in `goldfish_reach_broodfire-hatchery_run2.json`. The two other decks have no hatch engine and one combat a turn, and come to none of the first four; to the fifth they come, not counted here.
+
+| `broodfire-2` | Exporter | What differs | How often |
+|---|---|---|---|
+| `hatch.blood:56`, `:57` | 9387, 9388 | Whether an outlet is out, as the engine's state is read: Python meets both sets of outlets with the board, always; Blood asks for the limited ones only where no instant one is out | the state is read 19.0 times a game (190,355); in 5.5 of them (55,070) an instant one is out, and the second is not asked |
+| `hatch.blood:175`, `:177` | 10379, 10389 to 10391 | Whether the Staff is out: Python asks as it notes that the Staff is attached, and once more where the engine is ready; Blood uses its first answer | 0.18 a game (1,822): the Staff attached and the engine ready |
+| `hatch.blood:354` | 9327, 9328 | Whether an outlet is out, in an added combat: Python makes one set of the two kinds and meets it with the board; Blood meets the one, then the other only without the first | 2.2 a game (21,912). In how many of them the second is not asked was not counted |
+| `combat.blood:31`, `:38`, `:76` to `:80` | 10584, 10594, 10595 | Who stays home in an added combat: Python lists the names on the board, then makes a set of the pool's sources, once, and then looks for each creature among the first attackers; Blood looks for the creatures first, goes through the pool for each that did not attack, up to its mana, and lists the board last. Where everyone attacked it does not read the pool at all (the Aurelia hand, `tests/test_goldfish_blood.py`) | Python's set 2.2 a game (21,912 over the 10,000; 2.15, and 4.20 elements, over the 1,600 of `goldfish_passes_step3_broodfire-hatchery_run2.txt`); Blood's look at the pool 0.16 a game (1,610), its elements not counted |
+| `combat.blood:172` to `:175`, `:204` to `:206` | 10570, 10542 | Whether any hold is payable, and whether any is lost, as the attackers are declared: Python's `any` stops at the first; Blood goes through all the answers. The payments themselves have been asked before that, in both | Python stops at one that is payable in 0.59 a game (5,903 of 100,000 times asked) and at one that is lost in 0.18 (1,753). How many answers Blood reads past those was not counted |
+
+- Four sets are always empty, since the encoder refuses whatever would fill them, and are no field of the port. They are of the kind that is left out by the owner's decision of 2026-12-30, "over a value that the encoder refuses unless it is empty", and are not in the table:
+  - `staticNames` met with the board: 8731, 25.8 a game;
+  - `exertCombatNames` met with the attackers: 10628, 10.0 a game;
+  - `excluded_attackers`, which exerting fills, asked for each creature: 10567, 10586 and 10597, 28.9, 28.8 and 30.9 a game;
+  - `fetch_home`, which a creature's land search fills, asked for each creature: 10565, 10567 and 10598, 32.4, 28.9 and 30.9 a game.
+- **How far it was looked**: `hatch.blood` and `combat.blood` beside the exporter's lines. That these are all of their kind, there or elsewhere, is not claimed: no check would show another.
+- `exits.py` names the first four as places that differ ("Reach and early exits"), and the fifth's 10542 as the same question by another structure.
+
+### The counters, 44
+
+**The rule**: a search, a scan or a count of the game's zones, board, lines or payments that Python makes also where what the game has already found out says what it will give, or where nothing uses it, has a counter of its own. That its number follows from another counter is no reason to go without. A pass that only keeps a dictionary has none. Python's side is still the interpreter's report on the exporter's own code: a function entered, or one word of one line come to (`Place`, `goldfish_trace.py`), which is found by the line's text and has to be there once.
+
+Three counters of the 23 added up two functions each, so that one search too few beside one too many would not have shown. They are two each now: `held_reach` and `walk`, `static_haste_active` and `team_haste_active`, `engine_hold_cost` and `assault_hold`. 18 are new. Calls over the export's 10,000 games (`goldfish_totals_step3_run2.txt`), the 24 split and new; the 20 others are as in the table of the section above:
+
+| Counter | What is counted | Exporter | broodfire-hatchery | zada-hedron-grinder | anvil-chorus |
+|---|---|---|---|---|---|
+| `held_reach` | which holds are payable, asked of a pool as the attackers are declared (**Corrected 2026-12-31:** "what a cast has to leave for the lines" stood here) | 10537 | 113,615 | 102,260 | 100,033 |
+| `walk` | the calls of the search that lists every payment beside the preferred one; it calls itself, and each call counts, also one that ends with a payment found or for too little mana left (5321 to 5337): for one kind, with one mana there and one to pay, three (**Corrected 2026-12-31:** "what it would leave" stood here) | 5321 | 5,861 | 548 | 0 |
+| `static_haste_active` | a card that gives haste, by itself | 8723 | 257,622 | 0 | 0 |
+| `team_haste_active` | the same, for the team | 8736 | 248,042 | 0 | 0 |
+| `engine_hold_cost` | what a cast has to keep for the abilities that are ready, her activation and the combat that is sold (**Corrected 2026-12-31:** "what the commander's activation has to keep" stood here) | 9398 | 90,355 | 110,013 | 92,019 |
+| `assault_hold` | what a payment of the hatch engine has to keep for the combat that is sold | 9417 | 32,828 | 0 | 0 |
+| `present_colors_played` | the colours of the lands, for a land's score | 6829 | 159,211 | 177,792 | 181,908 |
+| `present_colors_searched` | the same, for a land that is found | 4691 | 23,974 | 0 | 6,420 |
+| `land_enters_tapped` | how a land enters | 4623 | 459,534 | 250,682 | 373,731 |
+| `crack_target_entry` | how the land that was found enters, again | 6791 | 19,981 | 0 | 0 |
+| `creature_entry_triggers` | what sees a permanent enter | 8811, 8820 | 145,987 | 74,902 | 88,771 |
+| `set_entry_ready_turn` | the card that entered, from the end | 8709 | 78,451 | 0 | 0 |
+| `mark_combat_entry` | who entered in a combat | 9284 | 10,359 | 0 | 0 |
+| `landfall_maker` | a maker of Eggs, as a land enters | 9549, 9550 | 4,885 | 0 | 0 |
+| `untapper` | what untaps the commander | 10252 | 9,786 | 0 | 0 |
+| `engine_hold_combat` | the board gone through for the card that sells a combat, for a cast's hold | 9411, 9412 | 90,355 | 0 | 0 |
+| `assault_hold_combat` | the same, for a hold of the engine's payment | 9424 to 9426 | 32,828 | 0 | 0 |
+| `commander_out` | the commander on the battlefield | 9373 | 190,355 | 0 | 0 |
+| `limited_outlet` | an outlet to tap | 10437 | 4,402 | 0 | 0 |
+| `extra_hatches_main` | what adds a hatch, before combat | 10454 | 24,462 | 0 | 0 |
+| `extra_hatches_untap` | the same, on the opponents' turns | 10490 | 7,073 | 0 | 0 |
+| `extra_hatches_combat` | the same, in an added combat | 9329 | 21,912 | 0 | 0 |
+| `first_attackers` | a creature among the first combat's attackers | 10595 | 281,651 | 0 | 0 |
+| `powers_compared` | an attacker of enough power | 10624 | 38,745 | 0 | 0 |
+
+**Two are counted at the statement beside the one they are of**: `extra_hatches_main` at 10455 (`main_deaths = ...`) for the count on 10454, and `extra_hatches_untap` at 10491 (`run_hatches(...)`) for the one on 10490. The count's own line, `hatches_per_egg = 1 + len(...)`, is there twice in the function in the same words, and a place is found by a text that is there once. Nothing stands between the two lines, so the one is come to as often as the other.
+
+`test_the_counters_are_the_calls_the_interpreter_sees` holds each of the 44 to a second count, by the interpreter's calls or, for a place inside a function, by the conditions beside it in a counting copy of the source, and names the counters that a deck never moves.
+
+### Edits that were called equal
+
+All of `mutate.py` again, on the source of `broodfire-2` (`mutations_goldfish_step3_run3.txt`, 2026-12-31, 04:43 to 05:18 UTC, begun at a load of 5): 483 edits, the 239 of the steps before that the source still has and 244 of this step's. The control passes, 818 tests.
+
+| Outcome | Edits |
+|---|---|
+| a test's assertion fails | **456** |
+| no assertion fails, and an error ends a test that ran | 10: 23, 24, 44, 45, 46, 82, 87, 94, 369, 483 |
+| not built: an edit of the steps before whose line has a `?` today | 1: 30; its like in today's words is 484, fails at an assertion (`_run4`) |
+| survives | 16 |
+
+- **Two that were called equal are not**, and are caught now: the engine's kills and hatches gone through with no Egg there (291 in run 1, 289 here), by the counts of the game's work; and haste not given to a card as it hatches (293, 291 here), which took a look for the card from the end away: `set_entry_ready_turn`.
+- 400 is gone with its line. The fifteen others of run 1's 18: **Corrected 2026-12-31:** "are equal still" stood here, of all of them. **Eleven** are, by the reasons in the table there: 93, 100, 223, 270, 352, 386, 402, 405, 406, 409 and 424 here. None of them makes one search of Python's more or less (409 makes the list of the pool's mana that is left once more, 424 no longer reads one permanent's state). **Four are equal in result and differ in a search that nothing counts**, which is why no test sees them:
+
+| Edit, run 3's number | What it does to the search |
+|---|---|
+| 243: the Staff on the commander not forgotten from game to game | whether the Staff is out is asked in later games before she is, where neither Python nor the port asks |
+| 285: whether the Staff is out not asked | one test less, 0.48 a game (4,847; exporter 10379) |
+| 299: no outlet asked for in the untap steps of the others | one or two tests less (10482, 10483; **Corrected 2026-12-31:** 10472 and 10473 stood here) |
+| 359: the board's names for the card that sells a combat gathered anew | the names listed once more (10639) |
+
+
+- **One of `KNOWN` survives**, 476: a maker of Eggs looked for in the turn that it came in. No game comes to it, since a land drop is before the turn's casts and hatches.
+- The nineteen others of `KNOWN` fail at an assertion, 459 to 475, 477 and 478. **Corrected 2026-12-31:** "the first eight of them the forms of `broodfire-1`" stood here; 461, 463 and 464 were not (above). In its own words, with 461 for the whole of what it did with the first attackers, all seven fail at an assertion, and so does 462, the variation (`mutations_goldfish_step3_run5.txt`, 8 of 8, the control passing).
+
+### A permanent that leaves from between others
+
+`Board.leave` moved the places of the permanents behind the one that left. No game ran that: a fetch land leaves as it enters, so it is the last. `Board.leave_last` (`board.blood:334`) takes the last off and refuses another ("the battlefield: a permanent leaves that did not enter last", exit 2); the edit that lets the found land in first is stopped by it. The moving comes with its test when a deck needs it.
+
+### Bounds
+
+Two were missing at the binary's edge and at the encoder's.
+
+| | Before | Observed | Now | Tests |
+|---|---|---|---|---|
+| The symbols of one kind in a cost | any number to 2^31 - 1, and the check of the tables wrote each symbol out in a list, as the binary's trace does | not run at that size: the list alone would be some 16 GiB by arithmetic | **100**, by the encoder before it writes any out, and by the binary as it reads the tables | 100 passes; 101 and a million are refused, for less than 1 MB of memory where a million written out take 8: `test_tables_whose_cost_has_too_many_symbols_are_refused_before_they_are_written_out` (**Corrected 2026-12-31:** it put nothing in the place of the function that writes them out, and asked for 2^31 - 1; it runs that function now, and fails for each kind without its bound, `mutations_goldfish_step3_adapter_run5.txt`, and for the hybrid symbols, which that function writes out, with the writing before the check, 8.3 MB held; what it measures is the memory that the call adds, also where memory is traced already: all three cases in `goldfish_written_first_step3_run4.txt`, each held to the kinds that have to fail and to why), `test_a_refusal`, `test_a_refusal_of_a_deck_with_a_hatch_engine` |
+| The cards that double tokens | bounded only in the product with the Eggs that a deck can make, which is 0 for a deck that makes none | with 64 of them the binary stopped, exit 101, `blood trap: shift_out_of_bounds in goldfish:goldfish.Game.egg_multiplier`; with 30, 31 and 63 it played as Python does, and Python plays with 64 too (raw output not kept) | **30**, 2^30 tokens for one, by itself | 30 passes in a game that makes no Egg, 31 is refused: `test_thirty_token_doublers_in_a_game_that_makes_no_egg`, the two tests of refusals |
+
+The comment in `hatch.blood` that said a shift that far gives 0 is corrected: it stops the binary.
+
+### Two hands of the exporter's tests, on the binary
+
+The exporter's tests of the hatch and of what sees a creature enter replace functions inside the game, so they cannot be played on the binary as they are. `tests/test_goldfish_replayed.py` deals the hands of two of them to it and holds what each turn's combats deal to literals, before it compares the record with Python's. The literals are worked by hand from what those tests say of the hand (which card is hatched, drawn and cast in which turn, and Elesh Norn's 5 and the One Drop's 3 of combat), in the test's docstring:
+
+| The exporter's test | Combat, turns 1 to 6 | Fails, at the literal, with this edit of the source (`goldfish_hands_step3_run1.txt`) |
+|---|---|---|
+| `test_a_hatch_draws_and_its_card_waits_for_the_next_turn` | 0, 0, 9, 22, 31, 40 | nothing drawn as a creature enters: 0, 0, 9, then less; a hatched creature attacks in its turn: 9 in turn 2 |
+| `test_elesh_norn_doubles_the_trigger_her_own_entry_included` | 0, 0, 0, 8, 8, 8 | nothing drawn: 5 in turn 4; a doubled trigger puts one counter: 6 from turn 4 |
+
+A doubled trigger that draws one card fails neither: the second card can be cast in neither hand. **Corrected 2026-12-31:** "The records do show it" stood here, and nothing kept supports it: both tests, which compare the record too, pass with that edit, so the record of these six turns does not show it. The export's games do: the edit, 433, fails at an assertion of `test_the_exports_games_and_the_published_figures` (`mutations_goldfish_step3_run3.txt`).
+
+### Reach and early exits
+
+- **One condition was called impossible, and a table that the encoder takes reaches it**: the search from the end for the card that entered, with nothing on the battlefield (8715). A spell that is no permanent and has printed haste is asked for as it resolves (9271 to 9273), here in a deck without lands and with a commander that is never cast: `test_haste_for_a_spell_that_is_no_permanent_is_looked_for_on_an_empty_battlefield`. The reason of another did not say why (9291). Two more stood in `left.py` for conditions that the decks drawn at random do reach, so they were never printed (9382, 10460: a commander who is no permanent); they are out of it, and `test_a_commander_who_is_no_permanent_is_cast_and_never_there` is a game of its own for them. The other reasons of the kind were read again, and hold.
+- Of 1,675 conditions 929 are read, 125 that the deck's own games leave without an outcome have it in the tests' games, and **313 never take one, none unexplained** (`goldfish_reach_tests_step3_run2`, `goldfish_reach_left_step3_run2.txt`): 69 impossible, 244 refused, as before.
+- **Early exits**: 225 places and 162 loops (`goldfish_exits_step3_run4.txt`): 138 stop where Python stops, 63 pass nothing over, 18 ask the same by another structure, 2 leave something out, as before, and **4 differ in a search that nothing counts**. **Corrected 2026-12-31:** 137, 67, 19 and 2 stood here (`_run3`): the four of "Searches the port makes differently, known" were called equal, and whether the Staff is out (10379) a value, where it is a test that stops as Python's does. 17 lines can end a game with a refusal, and 9 raise one. The verdicts for the places above are corrected, and each "stops" of `hatch.blood` and `combat.blood` names the exporter's line, each looked up again. That a verdict is true is still by reading.
+
+### The same checks on the new binary
+
+| Check | Result | Raw, 2026-12-31 UTC |
+|---|---|---|
+| Parity and fidelity: the export's 10,000 games and 100,000 further ones a deck; records, questions with their CRC-32, four counters and the 44 | **110,000 of 110,000 equal, for each of the three decks** | `goldfish_parity_step3_broodfire-hatchery_run5`, `_zada-hedron-grinder_run5`, `_anvil-chorus_run5`, 05:19 to 05:23 |
+| broodfire-hatchery on the patched Python, the 100,000 further games | records and libraries are the pinned Python's | `goldfish_parity_step3_patched_run3` against `goldfish_parity_step3_further_run2` |
+| The published `goldfish` and `comboAssembly` sections, and the binary's own shuffles | equal as JSON text for each deck; 143 figures of broodfire-hatchery and zada-hedron-grinder and 133 of anvil-chorus, each mean within 5 standard errors of Python's | `goldfish_published_step3_run4.txt` |
+| The exporter's own whole-game tests, and the two hands | 98 passed: 96 as before, and 2 | `goldfish_replayed_step3_run3.txt` |
+| Decks drawn at random, ten games each | broodfire-hatchery's tables 4,800 of 4,800, zada-hedron-grinder's 400 of 400, anvil-chorus's 400 of 400 | `goldfish_random_decks_step3_broodfire_run3.txt`, `_zada-hedron-grinder_run3`, `_anvil-chorus_run3` |
+| The goldfish suite, seven files, 320 games | **2,062 passed in 352 s**, begun at a load of 6.7 | `goldfish_tests_step3_run3.txt` |
+| Lines covered, the same suite | 100% of each file of this port in `adapter/` but `goldfish_trace.py` (97%); 95% to 100% of those in `bench/`. Not covered: what `sys.monitoring` calls, whose counts tests read, and one early return; what `goldfish_parity.py`'s own processes play and a refusal; two refusals of `goldfish_compare.py`. **Five data files of processes that the tests started could not be read back** ("Combined 43 files, skipped 404, 5 files errored"): what only those five ran would stand as not covered, never as covered, so the shares can be too low and not too high | `goldfish_coverage_step3_run2.txt` |
+| The 14 replayed tests that came with this deck, against this step's edits | each fails on 11 to 29 of the 245 edits, and at a literal of its own on 1 to 6 | `mutations_goldfish_step3_replayed_run2.txt` |
+| The Python of the adapter and the bench | 95 edits, 31 of step 2's and 64 of this step's: 76 fail at an assertion, 13 stop at an exception, 3 at the harness's own assertion, 3 survive. Of the three, one is equal in counts and slower (80), one counts at another line of the same branch (85), and one was asked of tests that do not come to it: with the tests of the reach it fails (82, `mutations_goldfish_step3_adapter_run4.txt`) | `mutations_goldfish_step3_adapter_run3.txt` |
+| Builds | three times, from the source's own folder, from a copy elsewhere and with an empty cache: the listed sha1 each time, 846,229 bytes; `blood check` and `blood lint` find nothing | `goldfish_builds_b31b5f4b_run1.txt` |
+| Builds, from the source as it is handed over: a comment at the head of `tables.blood` was wrapped anew after the row above | from its own folder, from a copy and with an empty cache: `b31b5f4b392f55d77a6bf54281f6edd92df6b25d` each time, the listed one; `blood check` and `blood lint` find nothing | `goldfish_builds_b31b5f4b_run2.txt` |
+| The goldfish suite, seven files, 320 games, before the last change of `tests/test_goldfish_tables.py` (the row below) | **2,062 passed in 692 s**, begun at a load of 33 (352 s in the row above, begun at 6.7) | `goldfish_tests_step3_run4.txt` |
+| `tests/test_goldfish_tables.py` by itself, as it is handed over: how the memory of a refusal is measured has changed since the suite's run (a comment before that, after which the file was run too, raw output not kept) | **195 passed** | `goldfish_tables_tests_step3_run1.txt` |
+| Allocations a game | 78 and 10.5 kB (`broodfire-1`: 71 and 9.6 kB), in all but 29 of 9,984 games: the seven more are the lists of who attacked first and of who could, which an added combat's searches go through. `allocs.sh` masks paths before it cuts a line since that run; as edited it was run once, with the same 16 lines of counts, raw output not kept | `goldfish_allocations_step3_run3.txt` |
+
+- The fingerprint of a deck's 110,000 records and their libraries, all Python's (`records` in the `.json`), is that of `broodfire-1`'s run 4: `4746063e...f15d5f9` for broodfire-hatchery, `878cc392...0edce1c` for zada-hedron-grinder, `e4ab8503...54c1847` for anvil-chorus.
+- **Counting on Python's side was slow, and is not now.** A place in a function was looked for anew for each game that was played by itself, and each count hashed the whole code of its function. The games and the counts are the same as before. **Corrected 2026-12-31:** the times that stood here had no raw output kept, and are taken out: how much faster it is, is not on record. The parity runs, the published sections, the 98 cases and the decks off broodfire-hatchery's tables were made before that, the decks off the two others and the suite after.
+
+### Against `broodfire-1` and `zada-3`
+
+The binaries in turn, 100,000 games off the export's 16 seeds, 6,250 each (**Corrected 2026-12-31:** "160 seeds" stood here, as in the files' headers), on the binary's own shuffles, trace off, 10 rounds, 2026-12-31, 05:36 to 05:42 UTC; median (least to most):
+
+| `broodfire-2` over `broodfire-1` | broodfire-hatchery | zada-hedron-grinder | anvil-chorus |
+|---|---|---|---|
+| Instructions | **+1.35%** (+1.28% to +1.38%) | +0.27% (+0.25% to +0.28%) | +0.19% (+0.17% to +0.20%) |
+| CPU time | **+1.3%** (+0.2% to +1.9%), more in 10 of 10 rounds | +0.3% (-0.6% to +1.0%), 7 of 10 | -0.7% (-1.9% to +1.3%), 2 of 10 |
+| CPU seconds | 4.260 and 4.315 | 3.110 and 3.120 | 1.540 and 1.530 |
+| Peak memory | +1.4% | +1.9% | +1.9% |
+| Raw, load as a round starts | `goldfish_pairs_step3_broodfire_run1.txt`, 3.5 to 4.3 | `goldfish_pairs_step3_zada_run6.txt`, 3.9 to 4.7 | `goldfish_pairs_step3_anvil_run6.txt`, 3.7 to 3.8 |
+
+| `broodfire-2` over `zada-3` | zada-hedron-grinder | anvil-chorus |
+|---|---|---|
+| Instructions | +5.1% (+5.0% to +5.1%) | +4.3% (+4.2% to +4.3%) |
+| CPU time | **+2.8%** (+2.0% to +3.7%), more in 10 of 10 rounds | **+2.7%** (+2.0% to +4.0%), 10 of 10 |
+| CPU seconds | 3.030 and 3.115 | 1.490 and 1.535 |
+| Peak memory | +6.7% | +6.8% |
+| `broodfire-1` over `zada-3` in the same rounds, CPU time | +2.6% (+2.0% to +4.3%) | +2.7% (+2.0% to +4.0%) |
+| Raw, load as a round starts | `goldfish_pairs_step3_zada_run5.txt`, 5.8 to 12.2 | `goldfish_pairs_step3_anvil_run5.txt`, 4.4 to 5.3 |
+
+- The answers are the same byte for byte, of each deck on every binary that plays it.
+- **What the restored searches and their 21 counters more cost broodfire-hatchery is 1.3%**; for the two others it is not told from nothing in CPU time.
+- The two landed decks' +4.5% and +2.6% above were taken at loads of 6 to 20. These rounds are quieter and agree with each other: +2.7% and +2.8%.
+- **The counters cost**, in instructions of the whole process on 100,000 games of the binary's own shuffles, one core, against the same source without them: +0.8% for broodfire-hatchery (`goldfish_counting_step3_run2.txt`: 62.28 G and 61.76 G), +0.9% for anvil-chorus and +1.5% for zada-hedron-grinder (`goldfish_ablations_step3_run3.txt`: 24.85 G and 24.62 G, 49.42 G and 48.69 G). They stay in the timed binary, one binary for the three decks. What they cost in time, with Python's games or with 16 processes was not measured.
+- **What the third deck costs the two others, taken apart again** (`goldfish_ablations_step3_run3.txt`, each side three times, every count kept), instructions without a part, over the source as it stands. The rows of the section above hold within 0.5 points:
+
+| Left out | anvil-chorus | zada-hedron-grinder |
+|---|---|---|
+| that the board is read again where a permanent's combat or turn has changed | -1.4% | -0.7% |
+| the 44 counters | -0.9% | -1.5% |
+| the seventh kind of a cost, {R/G} | -0.45% | -0.8% |
+| the cards out, listed for a combat | -0.4% | -0.2% |
+| an ability's cost asked for at each payment | -0.3% | -0.2% |
+| what is asked as a permanent enters | -0.1% | -0.1% |
+| **all six** | **-3.4%** | **-3.25%** |
+| nothing: `broodfire-2` over `zada-3` | +4.25% | +5.1% |
+| all six, over `zada-3` | +0.75% | +1.65% |
+
+### The benchmark on `broodfire-2`
+
+Raw: `goldfish_compare_step3_broodfire_run4` (`.json` holds every sample), 2026-12-31, 05:23 to 05:36 UTC, begun at a load of 16. As run 3 of `broodfire-1` was made: the export's 10,000 games in 16 chunks, four sides in turn, n = 10 a side and layout after a warm-up round, each side let in by its records, on 18 cores. Load before a sample: 3.6 to 5.9 on one core, 4.2 to 13.9 with 16 processes. **Every round is quiet** by the rule of step 2 (all of it at a load under 18; `goldfish_quiet_rounds_step3_run3.txt`).
+
+Median (least to most); pinned Python over the side, round by round, and the patched Python over it below that:
+
+One core:
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 30.98 (30.51 to 31.48) | 23.19 (22.76 to 23.28) | 0.428 (0.427 to 0.429) | 0.467 (0.463 to 0.472) |
+| over pinned | | 1.3x (1.3x to 1.4x) | 72x (71x to 74x) | 66x (65x to 67x) |
+| over patched | | | 54x (53x to 54x) | 50x (49x to 50x) |
+| End to end, CPU s | 30.98 (30.51 to 31.49) | 23.19 (22.76 to 23.28) | 1.080 (1.069 to 1.106) | 2.243 (2.217 to 2.310) |
+| over pinned | | 1.3x (1.3x to 1.4x) | 29x (28x to 29x) | 14x (13x to 14x) |
+| over patched | | | 22x (21x to 22x) | 10x (10x to 10x) |
+| End to end, wall s | 31.00 (30.52 to 31.51) | 23.21 (22.77 to 23.31) | 1.081 (1.070 to 1.157) | 2.244 (2.219 to 2.312) |
+| over pinned | | 1.3x (1.3x to 1.4x) | 29x (26x to 29x) | 14x (13x to 14x) |
+| over patched | | | 22x (20x to 22x) | 10x (10x to 10x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 71.1 (65.9 to 71.9) | 72.1 (71.5 to 72.1) | 109.3 (108.7 to 109.4) | 160.7 (160.4 to 161.6) |
+| over pinned | | 1.0x (-1.1x to 1.0x) | -1.5x (-1.7x to -1.5x) | -2.3x (-2.4x to -2.2x) |
+| over patched | | | -1.5x (-1.5x to -1.5x) | -2.2x (-2.3x to -2.2x) |
+| Peak memory of what plays, MiB | 58.9 (58.5 to 59.2) | 59.4 (59.3 to 59.4) | 11.5 (11.5 to 11.5) | 36.3 (36.3 to 36.6) |
+| over pinned | | 1.0x (1.0x to 1.0x) | 5.1x (5.1x to 5.1x) | 1.6x (1.6x to 1.6x) |
+| over patched | | | 5.1x (5.1x to 5.2x) | 1.6x (1.6x to 1.6x) |
+
+16 processes, a chunk each:
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 41.56 (40.27 to 42.64) | 31.37 (30.80 to 32.83) | 0.466 (0.459 to 0.475) | 0.499 (0.495 to 0.511) |
+| over pinned | | 1.3x (1.3x to 1.3x) | 89x (87x to 91x) | 83x (81x to 85x) |
+| over patched | | | 68x (67x to 69x) | 63x (62x to 65x) |
+| End to end, CPU s | 41.56 (40.28 to 42.64) | 31.37 (30.81 to 32.83) | 1.528 (1.506 to 1.566) | 2.718 (2.685 to 2.769) |
+| over pinned | | 1.3x (1.3x to 1.3x) | 27x (26x to 28x) | 15x (15x to 16x) |
+| over patched | | | 21x (20x to 21x) | 12x (11x to 12x) |
+| End to end, wall s | 2.765 (2.699 to 2.850) | 2.104 (2.048 to 2.199) | 1.054 (1.037 to 1.086) | 2.201 (2.168 to 2.238) |
+| over pinned | | 1.3x (1.3x to 1.3x) | 2.6x (2.6x to 2.7x) | 1.3x (1.2x to 1.3x) |
+| over patched | | | 2.0x (2.0x to 2.0x) | 1.0x (-1.1x to 1.0x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 773.9 (772.9 to 774.6) | 764.0 (762.2 to 765.4) | 154.4 (153.3 to 155.5) | 204.0 (201.7 to 207.4) |
+| over pinned | | 1.0x (1.0x to 1.0x) | 5.0x (5.0x to 5.0x) | 3.8x (3.7x to 3.8x) |
+| over patched | | | 4.9x (4.9x to 5.0x) | 3.7x (3.7x to 3.8x) |
+| Peak memory of what plays, MiB, added, an upper bound | 708.6 (708.2 to 709.6) | 698.9 (697.3 to 700.1) | 60.3 (60.0 to 60.5) | 81.2 (81.2 to 81.6) |
+| over pinned | | 1.0x (1.0x to 1.0x) | 12x (12x to 12x) | 8.7x (8.7x to 8.7x) |
+| over patched | | | 12x (12x to 12x) | 8.6x (8.6x to 8.6x) |
+
+**Which figure to quote for this deck**, less CPU time, beside the run before of `broodfire-1`:
+
+| | `broodfire-2`, over pinned and patched Python | Load | `broodfire-1`, run 3 | Load |
+|---|---|---|---|---|
+| **The engine on the same games, one core** | **66x and 50x** (66.3x, 49.6x) | 4 to 6 | 66.9x, 51.7x | 4 to 11 |
+| the same, 16 processes | 83x and 63x (83.2x, 62.6x) | 4 to 14 | 84.1x, 63.4x | 11 to 26 |
+| The engine on its own shuffles, one core | 72x and 54x (72.4x, 54.2x) | 4 to 6 | 71.6x, 55.6x | 4 to 11 |
+| the same, 16 processes | 89x and 68x (89.1x, 67.7x) | 4 to 14 | 89.1x, 67.0x | 11 to 26 |
+| End to end on its own shuffles, one core | 29x and 22x (28.7x, 21.5x) | 4 to 6 | 28.2x, 21.8x | 4 to 11 |
+| the same, 16 processes | 27x and 21x (27.2x, 20.6x) | 4 to 14 | 27.1x, 20.5x | 11 to 26 |
+| End to end, wall time, quiet rounds, one core | 29x and 22x (28.7x, 21.5x; 10 rounds) | 4 to 6 | 28.1x, 21.9x (10 rounds) | 4 to 11 |
+| the same, 16 processes | 2.6x and 2.0x (2.60x, 1.99x; 10 rounds) | 4 to 14 | 2.64x, 2.00x (6 rounds) | 11 to 15 |
+
+- **The multiples are those of `broodfire-1` within 5%**, some up and some down: what the restored searches cost is measured between the two binaries, above, not here.
+- The seconds are less for every side than in run 3, on a quieter machine: pinned Python's 30.98 s and 32.14 s, Blood's 0.467 s and 0.486 s on the same games.
+- One process is still the better layout in CPU time, 1.08 s end to end against 1.53 s, and 16 processes save nearly nothing in wall time: 1.08 s and 1.05 s. Of Blood's end-to-end CPU time Python's share is 60% on one core, 69% with 16 processes; on Python's games 79% and 82% (medians of the ten rounds: 60.3%, 69.5%, 79.1%, 81.6%).
+- The peak memory end to end is 1.5x either Python's on one core by the median, and 5.0x and 4.9x less with 16 processes; both are the processes' peaks added, an upper bound.
+
+### What the port does not repeat, measured again
+
+`passes.py` again, beside the source of `broodfire-2` (1,600 games, elements a game, `goldfish_passes_step3_broodfire-hatchery_run2.txt`). One row differs from the section above: who could attack in the first combat and who can now, in the combats that are added (10595, 10596), is 58.6 a game in Python and 58.6 in the port, nothing left out, where 3.7 were. The passes left out are together 12,819 a game of 35,605, 36% as before. It is an approximate inventory by counts of elements, with the limits stated there.
+
+### Runs, and what they replace
+
+- What this section names was made on `broodfire-2`, or asks Python alone. It takes the place of the same checks on `broodfire-1` above, whose files stay: `goldfish_parity_step3_*_run4`, `_patched_run2`, `_further_run1`, `goldfish_published_step3_run3.txt`, `goldfish_replayed_step3_run2.txt`, `goldfish_random_decks_step3_*_run2.txt`, `goldfish_tests_step3_run2.txt`, `goldfish_coverage_step3_run1.txt`, `goldfish_reach_tests_step3_run1`, `goldfish_reach_left_step3_run1.txt`, `goldfish_totals_step3_run1.txt`, `goldfish_passes_step3_broodfire-hatchery_run1.txt`, `goldfish_exits_step3_run2.txt`, `goldfish_allocations_step3_run2.txt`, `goldfish_counted_step3_*_run2.txt`, `goldfish_counting_step3_run1.txt`, `goldfish_ablations_step3_run2.txt`, and the edits' `mutations_goldfish_step3_run1.txt` and `_run2`, `_adapter_run1` and `_run2`, `_replayed_run1`.
+- `goldfish_compare_step3_broodfire_run3` is `broodfire-1`'s benchmark and stands as that. The pairs of `broodfire-1` over `zada-3` (`goldfish_pairs_step3_*_run4.txt`) stand too; `_run5` holds the same pair on a quieter machine.
+- `mutations_goldfish_step3_adapter_run4.txt` is one edit of `_run3`, with the tests of the reach among those that are asked.
+- One change came after the runs of the replayed tests and of the suite: the two hands' tests compare with the literals before they compare with Python's record, and not after. They were run again as they are now (`goldfish_hands_step3_run1.txt`).
+- **Made later on 2026-12-31**: `mutations_goldfish_step3_run5.txt`, `goldfish_counted_step3_*_run4.txt`, `goldfish_forms_step3_run3.txt` (`_run1` and `_run2` are the same runs, which printed less of what was counted), `goldfish_exits_step3_run4.txt`, `mutations_goldfish_step3_adapter_run5.txt`, `goldfish_written_first_step3_run1.txt`, `goldfish_written_first_step3_run3.txt` (in the place of `_run1`, one of the three cases, and of `_run2`, whose case of memory traced already could not fail), `goldfish_tables_tests_step3_run1.txt`, `goldfish_builds_b31b5f4b_run2.txt` and `goldfish_tests_step3_run4.txt`. No line of the Blood source changed for them, and no parity and no time was measured again. `goldfish_exits_step3_run3.txt` is replaced; of `goldfish_counted_step3_*_run3.txt` the three forms named above are, and of `mutations_goldfish_step3_run3.txt` 461, 463 and 464.
+
+### Limits of what this section says
+
+- **What nothing counts is held by reading alone**: a search, or a part of one, that differs inside a call that both sides count ("Searches the port makes differently, known").
+- **One package more was fetched, once**: `pyflakes`, by `uv run --with`, to look for names that nothing uses in this step's Python. It went into uv's cache and into no environment or file of the repository; the leave to install covers the Blood toolchain, and it is not used again. No raw output was kept and no figure rests on it.
+
+### Step 3 applied to the work branch
+
+2026-12-31, step 3 applied to commit `2a119942`, which has steps 1 and 2 in it. Source, adapter, scripts and tests are as handed over.
+
+| Run | Result | Wall | Load | Raw |
+|---|---|---|---|---|
+| `broodfire-2` built three times, 09:10 UTC | in place, from another folder into another, and with an empty cache: `b31b5f4b392f55d77a6bf54281f6edd92df6b25d`, the listed one, 846,229 bytes. `blood check` and `blood lint` find nothing; `anvil-2` and `zada-3` have their listed sha1s | 12 s, all of it | 30 before, 30 after | `goldfish_builds_b31b5f4b_run3.txt` |
+| Quick, every test file, the mana engine's and the goldfish's, the seven binaries, `anvil-2`, `zada-3` and `broodfire-2`, 320 games a deck, 09:10 to 09:21 UTC | 4,100 passed: the mana engine's 2,038 and the goldfish's 2,062, `test_every_early_exit_has_a_verdict` and `test_the_counters_are_the_calls_the_interpreter_sees` among them | 659.17 s | 28 before, 11 after | `goldfish_quick_all_labels_run4.txt` |
+
+- **Not run again here**: parity on the export's 10,000 games and on the 100,000 further ones of each deck, the patched Python's, the published sections, the separate campaigns of 4,800, 400 and 400 random decks (the suite above draws its own, 40 of each kind for each binary and deck, and five picked by seed), the mutations, the coverage, the reach and every benchmark. Their figures are those of the runs above, on a binary of the same sha1.
+- The suite's time is no measure of speed: other work on the machine took its load from 28 to 11 meanwhile.
+
+**Added after it, 2026-12-31.** No line of the Blood source changed.
+
+| Run | Result | Raw |
+|---|---|---|
+| `written_first.py`, its three cases | as each has to be. The script took any failure of the test for the right one before; now the three tests have to run, those fail that have to, and each for its reason: without the bound all three kinds, `DID NOT RAISE`; with the writing first the hybrid symbols alone, 8,292,355 bytes held | `goldfish_written_first_step3_run4.txt` |
+| `mutate.py 1 0 485`: step 2's edit 170, a sort of the attackers that does not keep equals in their order, on the line as it stands today, `combat.blood:182` | fails at an assertion, in a deck drawn at random (`test_a_deck_drawn_at_random`); the control passes, 818 tests | `mutations_goldfish_step3_run6.txt` |
+| `test_goldfish_tables.py` 195, `test_goldfish_replayed.py` at 320 games 94, `test_stages.py` 14; of `test_goldfish_blood.py` the refusal of a binary that is not the listed one and the list of early exits, 7 | 303 and 7 passed | `goldfish_tests_step3_run5.txt` |

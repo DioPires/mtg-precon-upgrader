@@ -294,9 +294,9 @@ def ports(name: str, tables, played: list) -> float:
     return sum(game.work.refresh_pool for game in games) / len(games)
 
 
-if __name__ == "__main__":
-    games = int(sys.argv[2])
-    deck, chunks = r.load(sys.argv[1]), r.export_chunks(games)
+def main(deck_id: str, games: int) -> bool:
+    """Prints it all. Whether a pass is in none of the four."""
+    deck, chunks = r.load(deck_id), r.export_chunks(games)
     sites, added, played = pythons(deck, chunks)
     tables = goldfish_tables.tables_of(deck.decklist, deck.context, deck.threshold)
     by_place, by_line = {}, {}
@@ -356,4 +356,8 @@ if __name__ == "__main__":
         if items >= LEAST and place not in given and str(site["line"]) not in given:
             unread.append(place)
     print(f"passes of {LEAST} elements a game or more in none of the four: {unread or 'none'}")
-    sys.exit(bool(unread))
+    return bool(unread)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1], int(sys.argv[2])))

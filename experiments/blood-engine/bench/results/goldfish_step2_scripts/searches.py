@@ -5,7 +5,9 @@
 The binary is built in a new folder of its own from the source as it stands, with three of the trace's counters put to
 those instead, and then once for each edit of WITHOUT, which stops early where the source once did: that has to show;
 and of UNSEEN, the edits of edits.py by number that no game shows though the work is another: whether a count here does.
-GAMES games off the export's 16 seeds."""
+GAMES games off the export's 16 seeds.
+For the source of `zada-3`. Since step 3 the trace has a counter for each of the three, which every parity run holds to
+Python's, and goldfish_step3_scripts/counted.py makes the edits."""
 import os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 from unittest.mock import patch

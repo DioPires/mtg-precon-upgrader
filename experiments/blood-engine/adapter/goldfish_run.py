@@ -1,16 +1,17 @@
 """Run a Blood goldfish binary on a request (goldfish_wire.py)."""
 
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import NamedTuple
 
 import run
-from goldfish_wire import Answer, Request, decoded, sent
+from goldfish_wire import Answer, Game, Request, decoded, sent
 
 # Every goldfish binary by its label, as ``run.STAGES`` has the mana engine's: the
 # tests run each of them, by ``run.binary_of(label, stages=STAGES)``. Built in
 # ``folder`` by ``blood build FLAGS -o BINARY``.
-ANVIL, ZADA = "anvil-2", "zada-3"
+ANVIL, ZADA, BROODFIRE = "anvil-2", "zada-3", "broodfire-2"
 STAGES = {
     # anvil-chorus, the whole game. Its first binary, "anvil", did
     # less than Python at five places (results-stage2.md, "Step 1, after its first review"); its source has no commit.
@@ -22,9 +23,23 @@ STAGES = {
     ZADA: run.Stage("0d4fe4a6", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                     run.EXPERIMENT / "goldfish" / "build" / "zada-3" / "goldfish",
                     "d2910bcb8afa4c34303e830abed6331c9a4fc851"),
+    # broodfire-hatchery's game beside them, and the counts of ``goldfish_trace.Searches``.
+    BROODFIRE: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+                         run.EXPERIMENT / "goldfish" / "build" / "broodfire-2" / "goldfish",
+                         "b31b5f4b392f55d77a6bf54281f6edd92df6b25d"),
 }
 # The decks whose tables each reads: a binary refuses the fields that came after it.
-PLAYS = {ANVIL: ("anvil-chorus",), ZADA: ("anvil-chorus", "zada-hedron-grinder")}
+PLAYS = {ANVIL: ("anvil-chorus",), ZADA: ("anvil-chorus", "zada-hedron-grinder"),
+         BROODFIRE: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery")}
+
+WITHOUT_SEARCHES = (ANVIL, ZADA)        # those from before the binary counts ``goldfish_trace.Searches``
+
+
+def as_counted_by(binary: Path, games: list[Game]) -> list[Game]:
+    """Python's games as the binary answers them: without the searches where it does not count them."""
+    if binary not in [STAGES[label].binary for label in WITHOUT_SEARCHES]:
+        return games
+    return [replace(game, work=game.work and replace(game.work, searches=None)) for game in games]
 
 
 class Result(NamedTuple):

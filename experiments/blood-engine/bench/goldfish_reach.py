@@ -36,6 +36,7 @@ loop had; an ``assert``; an exception and what catches it.
 import argparse
 import ast
 import enum
+import functools
 import inspect
 import json
 import os
@@ -163,6 +164,7 @@ def counted(source: str = SOURCE, start: str = GAME) -> Iterator[list[dict]]:
         exec(code, vars(exporter))
         game = vars(exporter)[start]
 
+        @functools.wraps(game)
         def counted_game(*args):
             under_way.append(True)
             try:

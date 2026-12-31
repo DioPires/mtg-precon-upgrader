@@ -296,9 +296,9 @@ def show(layout: str, figures: dict) -> None:
 def main():
     import goldfish_run
     parser = argparse.ArgumentParser(description="Time the Blood goldfish against Python's")
-    decks = goldfish_run.PLAYS[goldfish_run.ZADA]       # those that the port plays
+    decks = goldfish_run.PLAYS[goldfish_run.BROODFIRE]       # those that the port plays
     parser.add_argument("--deck", choices=decks, default=decks[0])
-    parser.add_argument("--label", choices=goldfish_run.STAGES, default=goldfish_run.ANVIL)
+    parser.add_argument("--label", choices=goldfish_run.STAGES, default=goldfish_run.BROODFIRE)
     parser.add_argument("--patched", type=Path, metavar="CHECKOUT",
                         help="A checkout with this folder and a patched exporter, to time that too; needs --further")
     parser.add_argument("--further", type=Path, metavar="FILE",

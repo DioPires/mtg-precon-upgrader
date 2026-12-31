@@ -1,0 +1,30 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=10000 uv run --with pytest python -m pytest -q -s experiments/blood-engine/tests/test_goldfish_blood.py -k '(test_the_exports_games_and_the_published_figures or own_shuffles) and broodfire-2'
+Settings: 10,000 games of each deck, the export's and the binary's own shuffles; untimed; machine paths cut
+Thu Dec 31 05:42:55 UTC 2026
+ 5:42  up 13 days, 20:43, 12 users, load averages: 3.91 5.11 9.04
+
+broodfire-2, anvil-chorus: 10000 games in 16 chunks: parity, fidelity, published figures
+  sha256 of the binary's games in play order, each as its answer's JSON: fb543f23992f56e0492fb3f41d8c4b4f0dd57f06d142ae805cd454b5845a24ac
+  work, all games: {'asked': 585359, 'match': 868203, 'refresh_pool': 780964, 'combo_line_costs': 0, 'assembly_tutor_cost': 296687}
+  the binary's games: 150.2 ms, with the digest 183.3 ms; Python's CPU, recording the trace and the deals: 34.4 s; load 3.6
+.
+broodfire-2, anvil-chorus: 133 figures of 10000 games of the binary's own shuffles: each mean within 5 standard errors of Python's
+.
+broodfire-2, zada-hedron-grinder: 10000 games in 16 chunks: parity, fidelity, published figures
+  sha256 of the binary's games in play order, each as its answer's JSON: d957321c84cb0ddbfa38b2c26b7440780b65e5c8180473f2dbb2de5d6a4f6c22
+  work, all games: {'asked': 688246, 'match': 1198778, 'refresh_pool': 869122, 'combo_line_costs': 329723, 'assembly_tutor_cost': 649783}
+  the binary's games: 307.4 ms, with the digest 349.8 ms; Python's CPU, recording the trace and the deals: 61.8 s; load 3.7
+.
+broodfire-2, zada-hedron-grinder: 143 figures of 10000 games of the binary's own shuffles: each mean within 5 standard errors of Python's
+.
+broodfire-2, broodfire-hatchery: 10000 games in 16 chunks: parity, fidelity, published figures
+  sha256 of the binary's games in play order, each as its answer's JSON: da459d1f2d2bb861f9b1bb976231a3c81c4e1020ebffe00c2730f9ffdd9f474c
+  work, all games: {'asked': 888024, 'match': 1378690, 'refresh_pool': 969850, 'combo_line_costs': 350017, 'assembly_tutor_cost': 686695}
+  the binary's games: 426.7 ms, with the digest 504.7 ms; Python's CPU, recording the trace and the deals: 77.2 s; load 3.3
+.
+broodfire-2, broodfire-hatchery: 143 figures of 10000 games of the binary's own shuffles: each mean within 5 standard errors of Python's
+.
+6 passed, 1546 deselected in 194.73s (0:03:14)
+Exit code: 0
+Thu Dec 31 05:46:11 UTC 2026
+ 5:46  up 13 days, 20:46, 12 users, load averages: 3.56 4.35 7.90

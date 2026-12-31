@@ -1,6 +1,6 @@
 """The tables of a goldfish request (adapter/goldfish_tables.py): that they hold
-all that anvil-chorus's and zada-hedron-grinder's games read, and that what the
-port does not play is refused by name. No Blood binary is run.
+all that the three decks' games read, and that what the port does not play is refused
+by name. No Blood binary is run.
 
     uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_goldfish_tables.py
 """
@@ -8,8 +8,9 @@ port does not play is refused by name. No Blood binary is run.
 import ast
 import copy
 import sys
+import tracemalloc
 import types
-from dataclasses import replace
+from dataclasses import is_dataclass, replace
 
 import pytest
 
@@ -17,14 +18,14 @@ import goldfish_fields
 import goldfish_reference
 from goldfish_reach import functions_of_a_game
 from goldfish_schema import Only, Unread
-from goldfish_tables import (COLOURS, COMBO_LINE, CONTEXT, DELIVERY, FETCH, LINE, MODULE, PROFILE, READY_HASTE, SLOT,
-                             USE, Card, ComboLine, Cost, Fetch, Haste, LandSearch, ManaOnCast, NeedsLandType,
-                             NeedsLegendaryCreature, OtherLandsAtMost, Piece, Supply, Tables, Tapped, Unsupported,
-                             Untapped, tables_of)
+from goldfish_tables import (COLOURS, COMBAT_MODIFIERS, COMBO_LINE, CONTEXT, CRACK, DELIVERY, FETCH, HASTE_SOURCES,
+                             LINE, MODULE, PROFILE, READY_HASTE, SLOT, USE, Card, ComboLine, Cost, Fetch, Haste,
+                             LandSearch, ManaOnCast, NeedsLandType, NeedsLegendaryCreature, OtherLandsAtMost, Piece,
+                             Supply, Tables, Tapped, Unsupported, Untapped, canonical, tables_of)
 from goldfish_wire import Seeded
 
 exporter = goldfish_reference.exporter
-ANVIL, ZADA = map(goldfish_reference.load, ("anvil-chorus", "zada-hedron-grinder"))
+DECKS = ANVIL, ZADA, BROOD = list(map(goldfish_reference.load, goldfish_reference.DECKS))
 SOL_RING, STOIC, HORN = "Sol Ring", "Stoic Farmer", "Herald's Horn"
 
 
@@ -35,6 +36,10 @@ def tables(context: dict = ANVIL.context, decklist: list[str] = ANVIL.decklist,
 
 def of_deck(deck: goldfish_reference.Deck) -> Tables:
     return tables_of(deck.decklist, deck.context, deck.threshold)
+
+
+def cost(generic: int, red: int = 0) -> Cost:
+    return Cost(**dict.fromkeys((*COLOURS, "RG"), 0) | dict(generic=generic, R=red))
 
 
 # --- What they hold ---
@@ -103,9 +108,6 @@ def test_zadas_lines_read_by_hand():
     names = [card.name for card in held.cards]
     number = names.index
 
-    def cost(generic: int, red: int) -> Cost:
-        return Cost(**dict.fromkeys(COLOURS, 0) | dict(generic=generic, R=red))
-
     def supplies(*of: tuple[str, str, Cost]) -> list[Supply]:
         return [Supply(card=number(card), role=role, cost=paid) for card, role, paid in of]
     # Conspicuous Snoop {R}{R} on the battlefield since an earlier turn, or with haste; Goblin Recruiter {1}{R} cast;
@@ -122,7 +124,7 @@ def test_zadas_lines_read_by_hand():
             Piece(card=number("Impact Tremors"), cost=cost(1, 1), cast_from_hand=False, supplies=supplies(
                 ("Gamble", "tutor", cost(1, 2)), ("Underworld Breach", "recursion", cost(2, 2))))],
         ready=[number("Conspicuous Snoop")],
-        haste_static=[number("Goblin Chieftain"), number("Howlsquad Heavy")],
+        haste_static=[number("Goblin Chieftain"), number("Howlsquad Heavy")], haste_equip=[],
         haste_instants=[Haste(card=number("Expedite"), cost=cost(0, 1)),
                         Haste(card=number("Crimson Wisps"), cost=cost(0, 1))])
     assert len(held.combo_lines) == 8 and not any(line.ready for line in held.combo_lines[2:])
@@ -150,6 +152,74 @@ def test_zadas_lines_read_by_hand():
     assert {"Expedite", "Mountain"} & {names[card] for card in held.copy_engine.creatures} == set()
 
 
+def named(held: Tables, of) -> object:
+    """A record of the tables as a dict, or a list of them, with each card by its name."""
+    names = [card.name for card in held.cards]
+    if isinstance(of, list):
+        return [named(held, each) for each in of]
+    if isinstance(of, Cost):
+        return "".join(str(count) if kind == "generic" else f"{{{'/'.join(kind)}}}" * count
+                       for kind, count in vars(of).items() if count) or "0"
+    if is_dataclass(of):
+        numbers = {"basic_only", "counters", "draws", "eggs", "least", "most_activations", "most_hatches",
+                   "sorcery_outlet_draws", "untap_step_activations", "most_phases", "gate_power", "colours", "types"}
+        return {field: value if field in numbers else named(held, value) for field, value in vars(of).items()}
+    return of if of is None else names[of]
+
+
+def test_broodfires_engines_read_by_hand():
+    # Not reached end to end, as above: from each card's text; the most of a turn and the seven power of Tifa's gate
+    # are the goldfish's own settings.
+    held = of_deck(BROOD)
+    assert named(held, held.cracks) == [
+        {"card": name, "basic_only": False, "types": types} for name, types in (
+            ("Bloodstained Mire", ["Swamp", "Mountain"]), ("Flooded Strand", ["Plains", "Island"]),
+            ("Windswept Heath", ["Plains", "Forest"]), ("Wooded Foothills", ["Mountain", "Forest"]))]
+    # Its {T} sacrifices a creature too.
+    assert named(held, held.reserves) == ["High Market"]
+    # "As long as your devotion to red and green is less than seven, Xenagos isn't a creature."
+    assert named(held, held.gods) == [{"card": "Xenagos, God of Revels", "colours": "RG", "least": 7}]
+    names = [card.name for card in held.cards]
+    symbols = {names[each.card]: each.symbols for each in held.symbols}
+    assert (symbols["Raph & Mikey, Troublemakers"], symbols["The Great Henge"]) == (["RG", "RG"], ["G", "G"])
+    assert "Sol Ring" not in symbols
+    raph = held.cards[names.index("Raph & Mikey, Troublemakers")]
+    assert named(held, raph.cost) == "5{R/G}{R/G}"
+    assert named(held, held.greatest_power) == ["The Great Henge"]
+    assert [held.powers[names.index(name)] for name in ("Xenagos, God of Revels", "Birds of Paradise", "Forest")] == [
+        6, 0, 0]
+    # "Whenever a nontoken creature you control enters, put a +1/+1 counter on it and draw a card."
+    assert named(held, held.entry_triggers) == {
+        "cards": [{"card": "The Great Henge", "counters": 1, "draws": 1}],
+        "doubler": "Elesh Norn, Mother of Machines"}
+    # Palani's Hatcher gives other Dinosaurs haste: every creature is one with Maskwood Nexus out.
+    assert named(held, held.haste_sources) == {
+        "printed": ["Raph & Mikey, Troublemakers"], "entering": ["Rhythm of the Wild", "Surrak and Goreclaw"],
+        "pairs": [["Maskwood Nexus", "Palani's Hatcher"]]}
+    engine = named(held, held.hatch_engine)
+    creatures = set(engine.pop("creatures"))
+    assert {"Xenagos, God of Revels", "Birds of Paradise", "Atla Palani, Nest Tender"} <= creatures
+    assert not creatures & {"Thornbite Staff", "Forest", "Annie Joins Up"}
+    assert engine == {
+        "activation_cost": "2", "most_activations": 4, "most_hatches": 8,
+        "instant_outlets": ["Ashnod's Altar", "Goblin Bombardment", "Phyrexian Altar"],
+        "limited_outlets": ["High Market"], "combat_outlets": ["Palani's Hatcher"],
+        "sorcery_outlet": "Skullclamp", "sorcery_outlet_cost": "1", "sorcery_outlet_draws": 2,
+        "entry_eggs": [{"card": "Palani's Hatcher", "eggs": 2}], "entry_doubler": "Elesh Norn, Mother of Machines",
+        "landfall_eggs": ["Nesting Dragon"], "token_doublers": ["Elspeth, Storm Slayer", "Mondrak, Glory Dominus"],
+        "extra_hatches": ["Annie Joins Up", "Roaming Throne"], "combat_hatches": ["Raph & Mikey, Troublemakers"],
+        "legendary_doubler": "Annie Joins Up", "untapper": "Thornbite Staff", "untapper_requires": "Ashnod's Altar",
+        "untap_step": "Seedborn Muse", "untap_step_activations": 3}
+    assert named(held, held.combat_modifiers) == {
+        "most_phases": 4, "team_doublers": ["Zopandrel, Hunger Dominus"],
+        "largest_doublers": ["Xenagos, God of Revels"], "double_strikes": ["Raphael, the Nightwatcher"],
+        "extra_combats": ["Aurelia, the Warleader"], "gated_combats": ["Tifa, Martial Artist"], "gate_power": 7,
+        "legendary_doubler": "Annie Joins Up", "paid_combat": "Aggravated Assault", "paid_combat_cost": "3{R}{R}"}
+    # "Equip {0}", in a combo line.
+    [greaves] = {named(held, each)["card"] for line in held.combo_lines for each in line.haste_equip}
+    assert greaves == "Lightning Greaves"
+
+
 def test_what_each_reducer_matches():
     # Not reached end to end: few games have Maskwood Nexus out (results-stage2.md).
     held = tables()
@@ -169,7 +239,7 @@ def test_what_each_reducer_matches():
     assert [names[number] for number in held.every_type_cards] == ["Maskwood Nexus"]
 
 
-@pytest.mark.parametrize("deck", [ANVIL, ZADA], ids=lambda deck: deck.deck_id)
+@pytest.mark.parametrize("deck", DECKS, ids=lambda deck: deck.deck_id)
 def test_the_tables_alone_give_the_same_games(deck):
     """Python plays on a context and module values made from the tables: every
     record, question and count of work is as from its own, and a read of what they
@@ -232,17 +302,21 @@ def test_the_types_of_a_card_that_the_tables_do_not_hold_cannot_be_asked_for(ask
 
 
 def test_the_defaults_that_the_module_gave_at_import_are_known():
-    # Not reached end to end: no game of the two decks calls the function.
+    # Not reached end to end: the deck whose games call the function has the doubler that the module names.
     functions = functions_of_a_game()
     defaults = {(name, value.id) for name, function in functions.items() for node in ast.walk(function)
                 if isinstance(node, (ast.FunctionDef, ast.Lambda)) for each in (*node.args.defaults,
                                                                                  *filter(None, node.args.kw_defaults))
                 for value in ast.walk(each) if isinstance(value, ast.Name) and value.id in MODULE.keys}
     assert defaults == {("entry_trigger_times", "ENTRY_TRIGGER_DOUBLER")}
-    assert {name for name, _ in defaults} == set(goldfish_fields.DEFAULTED)
-    with goldfish_fields.playing_from(tables()):
-        with pytest.raises(AssertionError, match="a game uses entry_trigger_times"):
-            exporter.entry_trigger_times([])
+    norn, dragon = ([{"name": name}] for name in ("Elesh Norn, Mother of Machines", "Nesting Dragon"))
+    held = of_deck(BROOD)
+    number = [card.name for card in held.cards].index("Nesting Dragon")
+    with goldfish_fields.playing_from(held):
+        assert [exporter.entry_trigger_times(out) for out in (norn, dragon)] == [2, 1]
+    with goldfish_fields.playing_from(replace(held, entry_triggers=replace(held.entry_triggers, doubler=number))):
+        assert [exporter.entry_trigger_times(out) for out in (norn, dragon)] == [1, 2]
+        assert exporter.entry_trigger_times(norn, "Elesh Norn, Mother of Machines") == 2
 
 
 # --- What the schema names ---
@@ -268,7 +342,7 @@ def test_the_schema_names_every_module_value_a_game_can_read():
     assert {"LOTUS_TOKEN", "CREATURE_ENTRY_TRIGGERS", "NUM_TURNS"} <= reads.keys()
 
 
-@pytest.mark.parametrize("deck", [ANVIL, ZADA], ids=lambda deck: deck.deck_id)
+@pytest.mark.parametrize("deck", DECKS, ids=lambda deck: deck.deck_id)
 def test_no_line_that_a_deck_executes_names_a_value_said_to_be_unread(deck):
     # Not reached end to end: a value can be read and change no game.
     functions = functions_of_a_game()
@@ -289,8 +363,10 @@ def test_no_line_that_a_deck_executes_names_a_value_said_to_be_unread(deck):
         sys.monitoring.set_events(tool, 0)
         sys.monitoring.free_tool_id(tool)
     read = {name for name, lines in module_reads(functions).items() if lines & executed}
-    assert {"NUM_TURNS", "SPELL_COST_REDUCER_COLOURS"} <= read
-    assert ({"PIECE_SUPPLY", "COST_KEYS"} if deck is ZADA else {"CAST_TURN_ACTIVATION_DRAW"}) <= read
+    assert "NUM_TURNS" in read
+    assert {"anvil-chorus": {"CAST_TURN_ACTIVATION_DRAW", "SPELL_COST_REDUCER_COLOURS"},
+            "zada-hedron-grinder": {"PIECE_SUPPLY", "COST_KEYS", "SPELL_COST_REDUCER_COLOURS"},
+            "broodfire-hatchery": {"CREATURE_ENTRY_TRIGGERS"}}[deck.deck_id] <= read
     assert not {name for name in read if isinstance(MODULE.keys.get(name), Unread)}
 
 
@@ -403,10 +479,13 @@ REFUSED = {
     **{f"{key} of a card": (profile(SOL_RING, **{key: value}), f"Sol Ring: {key}=") for key, value in {
         "manaOnce": [{"C"}], "onceLeaves": True, "onceRearm": {"generic": 3}, "manaBoard": [("extra",)],
         "manaLandfall": [{"G"}], "manaOneColour": True, "manaTurns": 3, "imprint": {"kind": "a"},
-        "landEntryCost": {"count": 1}, "landFaces": [1], "landFetch": {"count": 1}, "landCrack": {"count": 1},
+        "landEntryCost": {"count": 1}, "landFaces": [1], "landFetch": {"count": 1}, "landCrack": 1,
         "eachLandIs": "Swamp", "landGrant": {"W"}, "enchantsLandType": "Forest", "neverPlayed": True, "landSwap": True,
-        "conditionalCreature": True, "creatureDevotion": ({"R"}, 5), "manaReserve": True, "landEngineHeld": True,
-        "stationBody": True, "xPaid": 2}.items()},
+        "landEngineHeld": True, "stationBody": True, "xPaid": 2}.items()},
+    "a creature on a condition that is no devotion": (profile(SOL_RING, conditionalCreature=True),
+                                                      "Sol Ring: creatureDevotion=None is not a devotion"),
+    "a devotion of a creature on no condition": (profile(SOL_RING, creatureDevotion=(frozenset("R"), 5)),
+                                                 "Sol Ring: creatureDevotion=(frozenset({'R'}), 5) is not a devotion"),
     # A reduction of another kind.
     "a reduction of a colour": (reducer({"amount": {"W": 1}, "spells": "creature"}), "Herald's Horn: amount"),
     "affinity": (reducer({"amount": "affinity", "spells": "creature"}), "Herald's Horn: amount='affinity'"),
@@ -418,8 +497,8 @@ REFUSED = {
     "a reducer with no filter": (reducer({"amount": 1}), "Herald's Horn: keys that are not known: []; keys"),
     "a 1 for convoke's self": (reducer({"amount": "convoke", "self": 1}), "Herald's Horn: self=1"),
     "a first spell each turn": (reducer({"amount": 2, "spells": "creature", "firstEachTurn": True}), "firstEachTurn"),
-    "a reducer of itself": (reducer({"amount": "greatestPower", "self": True}),
-                            "Herald's Horn: amount='greatestPower'"),
+    "a reducer of itself by its affinity": (reducer({"amount": "affinity", "self": True}),
+                                            "Herald's Horn: amount='affinity'"),
     "a free cast": (reducer({"amount": "free", "spells": "colourless"}), "Herald's Horn: amount='free'"),
     # Numbers.
     "damage that a sum cannot hold": (profile(STOIC, combat=2**28), "cards=2684355560 is not 2147483647 or less"),
@@ -473,7 +552,8 @@ LINES_REFUSED = {
     "a piece with {X}": (combo(minX={"Impact Tremors": 1}), f"{FIRST}minX="),
     "a line that needs a creature": (combo(needsCreature=1), f"{FIRST}needsCreature=1"),
     "a line with a cost of its own": (combo(extraCost=RED), f"{FIRST}extraCost="),
-    "haste from an Equipment": (haste(equip={"Lightning Greaves": RED}), f"{FIRST}readyHaste: equip="),
+    "haste from an Equipment that is no card": (haste(equip={"Lightning Greaves": RED}),
+                                                f"{FIRST}readyHaste: equip: Lightning Greaves='Lightning Greaves' is"),
     "a way onto the battlefield": (delivery(route="battlefield"), f"{WAY}route='battlefield' is not 'hand'"),
     "a way that takes a card of a kind": (delivery(kinds=("creature",)), f"{WAY}kinds=('creature',)"),
     "a way by a bargain": (delivery(route="bargain", parts=[], kinds=("bargain",)), f"{WAY}route='bargain' is not"),
@@ -506,12 +586,12 @@ LINES_REFUSED = {
                                    f"{FIRST}readyHaste: instant: Expedite="),
     "an engine that copies otherwise": (of_context(copyEngine={"mode": "tap_gate", "tapCost": 1}), "copyEngine="),
     # Numbers.
-    "a line past 2^31 - 1": (delivery(parts=[{**RED, "R": 2**31 - 10, "total": 2**31 - 10}]),
+    "a line past 2^31 - 1": (delivery(parts=[{**RED, "R": 0, "generic": 2**31 - 10, "total": 2**31 - 10}]),
                              "is not 2147483647 or less: a card with all that a line can cost"),
     # Each of the two pieces by an instant of its own, 2^30 mana at most.
     "haste for two pieces past 2^31 - 1": (
         lambda context: [combo(readyPieces=["Conspicuous Snoop", "Impact Tremors"])(context),
-                         haste(instant={"Expedite": {**RED, "R": 2**30, "total": 2**30}})(context)],
+                         haste(instant={"Expedite": {**RED, "R": 0, "generic": 2**30, "total": 2**30}})(context)],
         "is not 2147483647 or less: a card with all that a line can cost"),
     "copies past 2^31 - 1": (lambda context: [context["profiles"][card].update(tokenCreatures=2**8) for card in (
         "Expedite", "Crimson Wisps", "Fists of Flame", "Ancestral Anger")],
@@ -528,6 +608,148 @@ def test_what_a_deck_with_combo_lines_is_refused_for(family):
     assert message in str(refusal.value)
 
 
+def engine(name: str, /, **values):
+    return lambda context: context[name].update(values)
+
+
+def crack(**values):
+    return lambda context: context["profiles"]["Windswept Heath"]["landCrack"].update(values)
+
+
+HATCH_REFUSED = {
+    # What Python plays otherwise.
+    "a fetch land that finds two": (crack(count=2), "Windswept Heath: landCrack: count=2"),
+    "one that finds a land for the hand": (crack(toHand=1), "Windswept Heath: landCrack: toHand=1"),
+    "one whose land enters tapped": (crack(entersTapped=True), "Windswept Heath: landCrack: entersTapped=True"),
+    "one whose land untaps on a condition": (crack(untapIf=("lands", 4)), "Windswept Heath: landCrack: untapIf="),
+    "one that is given up as it enters": (crack(onEntry=True), "landCrack: keys that are not known: ['onEntry']"),
+    "one that finds a land of each type": (crack(perType=["Plains"]), "Windswept Heath: landCrack: perType="),
+    "one that finds lands of one type": (crack(sharedType=True), "Windswept Heath: landCrack: sharedType=True"),
+    "haste for all from one card": (engine("hasteSources", staticNames={"Fervor"}), "hasteSources: staticNames="),
+    "a creature that exerts": (engine("combatModifiers", exertCombatNames={"Combat Celebrant"}),
+                               "combatModifiers: exertCombatNames="),
+    "an ability that costs {X}": (engine("hatchEngine", activationCost={"X": 1}), "hatchEngine: activationCost: "),
+    "an engine with a key more": (engine("hatchEngine", newKey=1), "hatchEngine: keys that are not known: ['newKey']"),
+    "a hybrid symbol of other colours": (
+        lambda context: context["profiles"]["Raph & Mikey, Troublemakers"]["manaCost"].update(
+            hybrid=[frozenset("GW")] * 2), "Troublemakers: manaCost: hybrid: 0: "),
+    "a hybrid symbol of one colour": (
+        lambda context: context["profiles"]["Raph & Mikey, Troublemakers"]["manaCost"].update(
+            hybrid=[frozenset("R")] * 2), "Troublemakers: manaCost: hybrid: 0"),
+    # Python writes out each symbol, and so does the trace.
+    "101 hybrid symbols": (lambda context: context["profiles"]["Raph & Mikey, Troublemakers"]["manaCost"].update(
+        hybrid=[frozenset("RG")] * 101), "is not a list of 1 to 100 (a frozenset of 2"),
+    "101 symbols of a colour": (lambda context: context["profiles"]["Raph & Mikey, Troublemakers"]["manaCost"].update(
+        W=101), "Troublemakers: manaCost: W=101 is not a whole number from 0 to 100"),
+    "an ability with 101 symbols": (engine("hatchEngine", activationCost={"W": 101}),
+                                    "activationCost: W=101 is not a whole number from 1 to 100"),
+    "an ability's cost with a part of nothing": (engine("hatchEngine", activationCost={"generic": 0}),
+                                                 "hatchEngine: activationCost: generic=0"),
+    # Numbers.
+    "Eggs past 2^31 - 1": (engine("hatchEngine", entryEggNames={"Palani's Hatcher": 2**30}),
+                           "is not 2147483647 or less: the cards that its Eggs could hatch"),
+    "a damage past it, by combats": (engine("combatModifiers", maxCombatPhases=2**20),
+                                     "is not 2147483647 or less: the deck's damage over 10 turns"),
+}
+
+
+@pytest.mark.parametrize("family", HATCH_REFUSED)
+def test_what_a_deck_with_a_hatch_engine_is_refused_for(family):
+    # Not reached end to end: broodfire-hatchery's set-up holds none of these.
+    edit, message = HATCH_REFUSED[family]
+    with pytest.raises(Unsupported) as refusal:
+        of_deck(BROOD._replace(context=changed(edit, BROOD)))
+    assert message in str(refusal.value)
+
+
+def test_a_pair_that_gives_haste_with_a_card_that_is_not_in_the_deck_is_left_out():
+    # Not reached end to end: the deck has both cards of its one pair.
+    edit = engine("hasteSources", staticPairs=[("Fires of Yavimaya", "Mountain"), ("Mountain", "Forest")])
+    names = [card.name for card in of_deck(BROOD).cards]
+    assert "Fires of Yavimaya" not in names
+    assert of_deck(BROOD._replace(context=changed(edit, BROOD))).haste_sources.pairs == [
+        sorted([names.index("Mountain"), names.index("Forest")])]
+
+
+def test_a_deck_that_copies_and_hatches_has_one_list_of_creatures():
+    # Not reached through the exporter's set-up: a card's type line says there what both read.
+    held = of_deck(BROOD)
+    copying = replace(of_deck(ZADA).copy_engine, spells=[], copied=[], makers=[], creatures=held.hatch_engine.creatures)
+    assert canonical(replace(held, copy_engine=copying)).copy_engine == copying
+    with pytest.raises(ValueError, match="creatures=.* is not the creatures of the copy engine"):
+        canonical(replace(held, copy_engine=replace(copying, creatures=[])))
+
+
+def of_engine(name: str, **changes) -> dict:
+    return {name: replace(getattr(of_deck(BROOD), name), **changes)}
+
+
+@pytest.mark.parametrize("change, most, past", [
+    # The Great Henge's counters alone do damage: 10 turns x 100 cards x 2 x the counters x 2 combats, and doubled by
+    # the largest's, by double strike and by the team's at each combat: 64,000 for each counter.
+    pytest.param(lambda counters: dict(
+        cards=[replace(card, combat=0) for card in of_deck(BROOD).cards],
+        **of_engine("entry_triggers", cards=[replace(of_deck(BROOD).entry_triggers.cards[0], counters=counters)]),
+        **of_engine("combat_modifiers", most_phases=2)), 33554, 2147520000, id="damage"),
+    # (10 turns x (1,000 activations + those of the untap steps + a land's Egg) + a maker's 5, twice) x 2 x 2 for the
+    # two that double tokens, x 3 for the two that hatch one more: 120 for each activation, and 120,240.
+    pytest.param(lambda activations: of_engine(
+        "hatch_engine", most_activations=1000, untap_step_activations=activations,
+        entry_eggs=[replace(of_deck(BROOD).hatch_engine.entry_eggs[0], eggs=5)]), 17894695, 2147483760, id="Eggs"),
+    # 2^30 tokens for one, and 2^31, in a deck that can make no Egg: the bound above is of none then.
+    pytest.param(lambda doublers: of_engine(
+        "hatch_engine", token_doublers=[*range(doublers)], most_activations=0, untap_step_activations=0,
+        landfall_eggs=[], entry_eggs=[]), 30, 2147483648, id="token doublers"),
+    # Worldspine Wurm's 11, the line's 2 + 3 + 4, the abilities' 2 + 1 + 5, and the Equipment's.
+    pytest.param(lambda equip: dict(combo_lines=[
+        replace(line, haste_equip=[replace(line.haste_equip[0], cost=cost(equip))])
+        for line in of_deck(BROOD).combo_lines]), 2147483619, 2147483648, id="an Equipment"),
+    # A combat of {R}{R} and so much more: that, the line's 9, and all three abilities, 2 + 1 + that.
+    pytest.param(lambda generic: of_engine("combat_modifiers", paid_combat_cost=cost(generic, red=2)),
+                 1073741815, 2147483648, id="an ability")])
+def test_the_most_that_the_engines_of_a_deck_add_up_to(change, most, past):
+    # Not reached end to end: no deck comes near. The sums are worked out by hand, above.
+    held = of_deck(BROOD)
+    assert canonical(replace(held, **change(most)))
+    with pytest.raises(ValueError, match=f"={past} is not 2147483647 or less"):
+        canonical(replace(held, **change(most + 1)))
+
+
+def most_held(call) -> int:
+    """The most memory that the call holds beyond what is held as it begins. Tracing is on or off after it as before; a
+    caller that traces already loses the peak it had up to this call."""
+    tracing = tracemalloc.is_tracing()
+    if not tracing:
+        tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        before = tracemalloc.get_traced_memory()[0]
+        call()
+        return tracemalloc.get_traced_memory()[1] - before
+    finally:
+        if not tracing:
+            tracemalloc.stop()
+
+
+@pytest.mark.parametrize("kind", ["W", "C", "RG"])
+def test_tables_whose_cost_has_too_many_symbols_are_refused_before_they_are_written_out(kind):
+    # Not reached end to end, as above. ``set_up_of`` writes each hybrid symbol out, in a list of as many: a million of
+    # them take 8 MB there, and are refused in less than 1. The binary writes those of a colour out, in a trace.
+    held = of_deck(BROOD)
+    first, *others = held.cards
+
+    def with_symbols(count: int) -> Tables:
+        return replace(held, cards=[replace(first, cost=replace(first.cost, **{kind: count})), *others])
+    assert canonical(with_symbols(100))
+    for count in (101, 10**6):
+        tables = with_symbols(count)
+
+        def refused():
+            with pytest.raises(ValueError, match=f"cards: 0: cost: {kind}={count} is not a whole number from 0 to 100"):
+                canonical(tables)
+        assert most_held(refused) < 10**6
+
+
 def test_the_mana_of_a_decks_casts_is_bounded():
     # Not reached end to end, for its size: 2^16 copies, each cast with the {R} of all the others.
     birgi = "Birgi, God of Storytelling // Harnfel, Horn of Bounty"
@@ -537,8 +759,9 @@ def test_the_mana_of_a_decks_casts_is_bounded():
 
 def test_every_value_that_the_port_plays_alone_has_a_case_that_refuses_another():
     # Not reached end to end: it is the lists of cases above that are checked.
-    said = {message for _, message in (*REFUSED.values(), *LINES_REFUSED.values())}
-    for schema in (CONTEXT, PROFILE, SLOT, LINE, FETCH, USE, DELIVERY, READY_HASTE, COMBO_LINE):
+    said = {message for _, message in (*REFUSED.values(), *LINES_REFUSED.values(), *HATCH_REFUSED.values())}
+    for schema in (CONTEXT, PROFILE, SLOT, LINE, FETCH, USE, DELIVERY, READY_HASTE, COMBO_LINE, CRACK, HASTE_SOURCES,
+                   COMBAT_MODIFIERS):
         for key in (key for key, rule in schema.keys.items() if isinstance(rule, Only)):
             assert any(key in message for message in said), key
 
@@ -551,11 +774,6 @@ def test_the_changes_are_what_is_refused():
     assert tables(changed(of_context(spellCostReducers=None))).reducers == []
 
 
-def test_the_later_deck_is_refused():
-    with pytest.raises(Unsupported, match="High Market: manaReserve=True"):
-        of_deck(goldfish_reference.load("broodfire-hatchery"))
-
-
 def test_a_module_table_that_the_port_does_not_hold_is_refused(monkeypatch):
     # Not reached end to end: the exporter has one of each table, and its tables are inputs of the encoder that it
     # reads off the module: they are set there, as data.
@@ -565,15 +783,18 @@ def test_a_module_table_that_the_port_does_not_hold_is_refused(monkeypatch):
             ("CAST_TURN_ACTIVATION_DRAW", ["The One Ring"], "CAST_TURN_ACTIVATION_DRAW=\\['The One Ring'\\]"),
             ("SPELL_COST_REDUCER_COLOURS", {"white": "X"}, "SPELL_COST_REDUCER_COLOURS: white='X'"),
             ("SPELL_COST_REDUCER_COLOURS", {"white": "WU"}, "SPELL_COST_REDUCER_COLOURS: white='WU'"),
-            ("CREATURE_ENTRY_TRIGGERS", {STOIC: 1}, "CREATURE_ENTRY_TRIGGERS: Stoic Farmer=1")):
+            ("CREATURE_ENTRY_TRIGGERS", {STOIC: 1}, "CREATURE_ENTRY_TRIGGERS: Stoic Farmer=1"),
+            ("CREATURE_ENTRY_TRIGGERS", {STOIC: {"counters": 1, "draws": True}}, "Stoic Farmer: draws=True"),
+            ("ENTRY_TRIGGER_DOUBLER", None, "ENTRY_TRIGGER_DOUBLER=None")):
         with monkeypatch.context() as patched:
             patched.setattr(exporter, name, value)
             with pytest.raises(Unsupported, match=message):
                 tables()
     with monkeypatch.context() as patched:
-        patched.setitem(exporter.CREATURE_ENTRY_TRIGGERS, STOIC, {"counters": 1, "draws": 1})
-        with pytest.raises(Unsupported, match="'Stoic Farmer' is not a card that .* a trigger as a creature enters"):
-            tables()
+        patched.setitem(exporter.CREATURE_ENTRY_TRIGGERS, STOIC, {"counters": 3, "draws": 2})
+        held = tables()
+        assert named(held, held.entry_triggers) == {"cards": [{"card": STOIC, "counters": 3, "draws": 2}],
+                                                    "doubler": None}
     with monkeypatch.context() as patched:
         patched.setattr(exporter, "COLOR_SYMBOLS", "WUBGRC")
         with pytest.raises(Unsupported, match="COLOR_SYMBOLS='WUBGRC'"):

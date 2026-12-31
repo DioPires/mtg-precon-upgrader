@@ -20,6 +20,7 @@ from types import NoneType, UnionType
 from typing import Annotated, Any, Literal, Union, get_args, get_origin, get_type_hints
 
 MOST = 2**31 - 1
+LEFT_OUT = "left out when it says nothing"      # of a dataclass's field, in its hint
 
 
 # --- The kinds ---
@@ -147,11 +148,12 @@ class Record:
 def kind_of(hint, on_wire: bool = False):
     """The kind that a type hint of the contract's dataclasses says; with
     ``on_wire``, that of the JSON object which a dataclass is written as.
-    ``Annotated[..., kind]`` is ``kind``, for what a hint cannot say; a text there is a
-    note to another reader."""
+    ``Annotated[..., kind]`` is ``kind``, for what a hint cannot say; ``LEFT_OUT`` there:
+    the object may lack the key."""
     if is_dataclass(hint):
-        keys = {name: kind_of(each, on_wire) for name, each in get_type_hints(hint, include_extras=True).items()}
-        return Keys(keys) if on_wire else Record(hint, keys)
+        hints = get_type_hints(hint, include_extras=True)
+        keys = {name: kind_of(each, on_wire) for name, each in hints.items()}
+        return Keys(keys, left_out(hint)) if on_wire else Record(hint, keys)
     origin, args = get_origin(hint), get_args(hint)
     if origin is Annotated:
         return kind_of(args[0], on_wire) if isinstance(args[1], str) else args[1]
@@ -162,6 +164,12 @@ def kind_of(hint, on_wire: bool = False):
     if origin is list:
         return Each(list, kind_of(args[0], on_wire))
     return {int: Whole(), bool: Flag(), str: Text(), NoneType: Only(None)}[hint]
+
+
+def left_out(of: type) -> frozenset[str]:
+    """The fields of a dataclass whose hint has ``LEFT_OUT``."""
+    return frozenset(name for name, hint in get_type_hints(of, include_extras=True).items()
+                     if LEFT_OUT in getattr(hint, "__metadata__", ()))
 
 
 # --- The walk ---

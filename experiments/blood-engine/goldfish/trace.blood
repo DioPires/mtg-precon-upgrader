@@ -1,6 +1,6 @@
 /// The payment trace and the work counters of a game (adapter/goldfish_trace.py,
 /// whose docstring is the contract): the text of each question asked of the pool, and
-/// how often four of the game's steps were taken.
+/// how often some of the game's steps were taken.
 namespace goldfish
 
 pub struct Trace {
@@ -20,6 +20,134 @@ pub struct Trace {
     pub refreshed: u64
     pub combo_checks: u64
     pub assembly_checks: u64
+    pub searches: Searches
+}
+
+/// What Python searches, scans or counts also where the answer is known, or used for
+/// nothing (`goldfish_trace.Searches`): each is made here as often, and counted by the
+/// function that makes it. Counts of 64 bits, as the others.
+pub struct Searches {
+    /// The hands looked through for a mulligan.
+    pub mulligans: u64
+    /// The lands of a hand scored on the board (`Game.land_play_score`), and our lands gone
+    /// through for the colours that they make, for each.
+    pub lands_scored: u64
+    pub colours_to_play: u64
+    /// The searches of the library for its best land, and the same of our lands, for a search
+    /// that has any to choose from.
+    pub best_lands: u64
+    pub colours_to_find: u64
+    /// How a land would enter (`Board.enters_tapped`).
+    pub entries_asked: u64
+    /// The fetch lands that looked for a land, and how that land enters, asked once more.
+    pub cracks: u64
+    pub found_entries: u64
+    /// `cast_cost`, `tap_ways`, `Pool.allocate`, `Pool.pays_pips` and `Lacking.try_from`.
+    pub reductions: u64
+    pub tap_ways: u64
+    pub payments: u64
+    pub colours_tried: u64
+    pub ways_tried: u64
+    /// The pieces that a combo line lacks, each looked for in the zones.
+    pub zones: u64
+    /// The slots of the assembly lines asked whether they are open.
+    pub slots: u64
+    /// The counts of creatures, tokens among them, as a spell is cast.
+    pub creatures: u64
+    /// The holds asked of a pool (`Game.holds_kept`), and the calls of the search for payments
+    /// beside the preferred one.
+    pub holds_asked: u64
+    pub walks: u64
+    /// The devotions counted, and the looks for our greatest power.
+    pub devotions: u64
+    pub greatest_powers: u64
+    /// The looks over the board as a permanent enters: for what sees it, for what doubles a
+    /// trigger, for what gives haste for good and as a creature enters.
+    pub entries_seen: u64
+    pub trigger_times: u64
+    pub static_haste: u64
+    pub team_haste: u64
+    /// The cards that entered looked for from the end, to be ready, and to say in which combat.
+    pub made_ready: u64
+    pub combats_marked: u64
+    /// The cards that lay an Egg for a land, and what untaps the commander, each looked for.
+    pub egg_layers: u64
+    pub untappers: u64
+    /// What abilities are to stay payable, before a cast and before a payment of the engine;
+    /// and for either, the board looked through for what sells a combat.
+    pub engine_holds: u64
+    pub combats_for_casts: u64
+    pub assault_holds: u64
+    pub combats_for_engine: u64
+    /// The engine as the board stands, and for it the commander looked for there.
+    pub engine_states: u64
+    pub commanders: u64
+    /// What doubles tokens.
+    pub egg_multipliers: u64
+    /// The outlets that are tapped for an Egg, looked for.
+    pub outlets: u64
+    /// The counts of what adds a hatch to each death: of the turn's Eggs, of those of the
+    /// others' untap steps and as a combat after the first begins.
+    pub extra_main: u64
+    pub extra_untap: u64
+    pub extra_combat: u64
+    /// The library gone through for a creature.
+    pub hatches: u64
+    /// The combats after the first, and the creatures looked for among the first's attackers.
+    pub combat_hatches: u64
+    pub first_attackers: u64
+    /// The combats, and the attackers looked at for one of enough power.
+    pub combats: u64
+    pub powers: u64
+}
+
+priv fn Searches.none() -> Searches {
+    Searches {
+        mulligans: 0,
+        lands_scored: 0,
+        colours_to_play: 0,
+        best_lands: 0,
+        colours_to_find: 0,
+        entries_asked: 0,
+        cracks: 0,
+        found_entries: 0,
+        reductions: 0,
+        tap_ways: 0,
+        payments: 0,
+        colours_tried: 0,
+        ways_tried: 0,
+        zones: 0,
+        slots: 0,
+        creatures: 0,
+        holds_asked: 0,
+        walks: 0,
+        devotions: 0,
+        greatest_powers: 0,
+        entries_seen: 0,
+        trigger_times: 0,
+        static_haste: 0,
+        team_haste: 0,
+        made_ready: 0,
+        combats_marked: 0,
+        egg_layers: 0,
+        untappers: 0,
+        engine_holds: 0,
+        combats_for_casts: 0,
+        assault_holds: 0,
+        combats_for_engine: 0,
+        engine_states: 0,
+        commanders: 0,
+        egg_multipliers: 0,
+        outlets: 0,
+        extra_main: 0,
+        extra_untap: 0,
+        extra_combat: 0,
+        hatches: 0,
+        combat_hatches: 0,
+        first_attackers: 0,
+        combats: 0,
+        powers: 0,
+    }
 }
 
 /// What a trace leaves of a game.
@@ -30,6 +158,7 @@ pub struct Work {
     refreshed: u64
     combo_checks: u64
     assembly_checks: u64
+    searches: Searches
     /// In a full trace.
     questions: Option<Vec<str>>
 }
@@ -47,6 +176,7 @@ pub fn Trace.new(level: goldfish.wire.Trace) -> Trace {
         refreshed: 0,
         combo_checks: 0,
         assembly_checks: 0,
+        searches: Searches.none(),
     }
 }
 
@@ -61,6 +191,7 @@ pub fn Trace.begin(mut trace: Trace) {
     trace.refreshed = 0
     trace.combo_checks = 0
     trace.assembly_checks = 0
+    trace.searches = Searches.none()
 }
 
 /// The game's work, `.None` where none is asked for.
@@ -73,6 +204,7 @@ pub fn Trace.work(mut trace: Trace) -> Option<Work> {
         refreshed: trace.refreshed,
         combo_checks: trace.combo_checks,
         assembly_checks: trace.assembly_checks,
+        searches: std.mem.replace(mut trace.searches, Searches.none()),
         questions: if trace.level is .Full { .Some(std.mem.take(mut trace.questions)) } else { .None },
     })
 }
@@ -157,6 +289,7 @@ priv fn Trace.mana(mut trace: Trace, mana: Mana) {
         trace.line.push_str("o")
         trace.line.push_u64(mana.order.to_u64())
     }
+    if mana.reserve { trace.line.push_str("r") }
     if mana.taps { trace.line.push_str("t") }
 }
 
@@ -180,6 +313,7 @@ priv fn Trace.cost(mut trace: Trace, cost: Cost) {
             trace.line.push_byte(WUBRGC[symbol])
         }
     }
+    for _ in 0..cost.pips[RED_OR_GREEN] { trace.line.push_str("(RG)") }
 }
 
 pub fn Work.write(work: Work, mut out: std.json.Writer) {
@@ -195,5 +329,56 @@ pub fn Work.write(work: Work, mut out: std.json.Writer) {
     } else {
         out.field_null("questions")
     }
+    out.key("searches")
+    work.searches.write(mut out)
+    out.end_object()
+}
+
+priv fn Searches.write(searches: Searches, mut out: std.json.Writer) {
+    out.begin_object()
+    out.field_u64("should_goldfish_mulligan", searches.mulligans)
+    out.field_u64("land_play_score", searches.lands_scored)
+    out.field_u64("present_colors_played", searches.colours_to_play)
+    out.field_u64("choose_best_land_index", searches.best_lands)
+    out.field_u64("present_colors_searched", searches.colours_to_find)
+    out.field_u64("land_enters_tapped", searches.entries_asked)
+    out.field_u64("crack_target", searches.cracks)
+    out.field_u64("crack_target_entry", searches.found_entries)
+    out.field_u64("spell_cost_reduction", searches.reductions)
+    out.field_u64("tap_payments", searches.tap_ways)
+    out.field_u64("allocate", searches.payments)
+    out.field_u64("plain_payable", searches.colours_tried)
+    out.field_u64("payable_assignments_search", searches.ways_tried)
+    out.field_u64("card_zone", searches.zones)
+    out.field_u64("open_slot", searches.slots)
+    out.field_u64("count_creature_permanents", searches.creatures)
+    out.field_u64("held_reach", searches.holds_asked)
+    out.field_u64("walk", searches.walks)
+    out.field_u64("devotion_to", searches.devotions)
+    out.field_u64("self_reduction", searches.greatest_powers)
+    out.field_u64("creature_entry_triggers", searches.entries_seen)
+    out.field_u64("entry_trigger_times", searches.trigger_times)
+    out.field_u64("static_haste_active", searches.static_haste)
+    out.field_u64("team_haste_active", searches.team_haste)
+    out.field_u64("set_entry_ready_turn", searches.made_ready)
+    out.field_u64("mark_combat_entry", searches.combats_marked)
+    out.field_u64("landfall_maker", searches.egg_layers)
+    out.field_u64("untapper", searches.untappers)
+    out.field_u64("engine_hold_cost", searches.engine_holds)
+    out.field_u64("engine_hold_combat", searches.combats_for_casts)
+    out.field_u64("assault_hold", searches.assault_holds)
+    out.field_u64("assault_hold_combat", searches.combats_for_engine)
+    out.field_u64("hatch_engine_state", searches.engine_states)
+    out.field_u64("commander_out", searches.commanders)
+    out.field_u64("hatch_egg_multiplier", searches.egg_multipliers)
+    out.field_u64("limited_outlet", searches.outlets)
+    out.field_u64("extra_hatches_main", searches.extra_main)
+    out.field_u64("extra_hatches_untap", searches.extra_untap)
+    out.field_u64("extra_hatches_combat", searches.extra_combat)
+    out.field_u64("hatch_from_library", searches.hatches)
+    out.field_u64("run_combat_phase_hatches", searches.combat_hatches)
+    out.field_u64("first_attackers", searches.first_attackers)
+    out.field_u64("combat_phase_damage", searches.combats)
+    out.field_u64("powers_compared", searches.powers)
     out.end_object()
 }

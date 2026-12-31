@@ -8,6 +8,14 @@ pub const WUBRGC: [u8; 6] = b"WUBRGC"
 /// The symbols in the order of their letters, in which Python sorts them.
 priv const BCGRUW: [u64; 6] = [2, 5, 4, 3, 1, 0]
 
+/// The pips of a cost: the six symbols, and {R/G}, which red or green pays. The one
+/// hybrid symbol that this port has: the adapter refuses a deck with another.
+pub const PIPS: u64 = 7
+pub const RED_OR_GREEN: u64 = 6
+
+/// By pip, the bits of the colours that pay it.
+priv const PAID_BY: [u8; 7] = [1, 2, 4, 8, 16, 32, 24]
+
 /// Some of the six: what one mana may be, or the colours of a card.
 @derive(Copy, Eq)
 pub struct Colours {
@@ -41,6 +49,13 @@ pub fn Colours.has(colours: Colours, symbol: u64) -> bool {
     colours.bits.to_u64() >> symbol & 1 == 1
 }
 
+/// Whether one mana of them pays the pip (`pip_pays`): for one of the six, whether it
+/// is among them.
+@inline(always)
+pub fn Colours.pays(colours: Colours, pip: u64) -> bool {
+    colours.bits & PAID_BY[pip] != 0
+}
+
 pub fn Colours.with(colours: Colours, others: Colours) -> Colours {
     Colours { bits: colours.bits | others.bits }
 }
@@ -62,39 +77,43 @@ pub fn Colours.cmp_by_letter(colours: Colours, others: Colours) -> Ordering {
     .Equal
 }
 
+/// Whether one of them is among the others.
+pub fn Colours.meets(colours: Colours, others: Colours) -> bool {
+    colours.bits & others.bits != 0
+}
+
 /// How many: 0 to 6.
 pub fn Colours.len(colours: Colours) -> u64 {
     colours.bits.popcount().to_u64()
 }
 
-/// Mana to pay. None of it is a hybrid symbol or {X}: the adapter refuses a deck
-/// with one.
+/// Mana to pay. None of it is {X}: the adapter refuses a deck with one.
 @derive(Copy)
 pub struct Cost {
     pub generic: u32
-    /// By symbol.
-    pub pips: [u32; 6]
-    /// The sum of the seven, at most `MOST`.
+    /// `PIPS` of them.
+    pub pips: [u32; 7]
+    /// The sum of them all, at most `MOST`.
     pub total: u32
 }
 
 /// What a line costs that has all its cards.
 pub fn Cost.nothing() -> Cost {
-    Cost { generic: 0, pips: [0; 6], total: 0 }
+    Cost { generic: 0, pips: [0; 7], total: 0 }
 }
 
 /// Both together (`combine_mana_costs`). No sum that a game makes of its costs passes
 /// `MOST`: the adapter refuses tables of which one could (`dearest`).
 pub fn Cost.plus(cost: Cost, other: Cost) -> Cost {
     let pips = cost.pips
-    for symbol in 0..6 { pips[symbol] += other.pips[symbol] }
+    for pip in 0..PIPS { pips[pip] += other.pips[pip] }
     Cost { generic: cost.generic + other.generic, pips, total: cost.total + other.total }
 }
 
 /// Whether it asks for no more than the other of any kind of mana.
 pub fn Cost.is_within(cost: Cost, other: Cost) -> bool {
-    for symbol in 0..6 {
-        if cost.pips[symbol] > other.pips[symbol] { return false }
+    for pip in 0..PIPS {
+        if cost.pips[pip] > other.pips[pip] { return false }
     }
     cost.generic <= other.generic
 }

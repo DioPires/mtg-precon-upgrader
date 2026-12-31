@@ -1,6 +1,6 @@
-"""shares.py OUTDIR TREE_FOLDER (stage 1's scripts, for tree.py): every sample under the outermost of the port's
-functions named in WHERE that it is inside (share of a run's samples, median over the runs, least to most), then under
-the function it stood in."""
+"""shares.py OUTDIR TREE_FOLDER [FUNCTION=TITLE ...] (TREE_FOLDER: stage 1's scripts, for tree.py): every sample under
+the outermost of the port's functions named in WHERE that it is inside (share of a run's samples, median over the runs,
+least to most), then under the function it stood in. Further functions are named on the command line."""
 import collections, gzip, pathlib, statistics, sys, tempfile
 sys.path.insert(0, sys.argv[2])
 from tree import load
@@ -16,6 +16,7 @@ WHERE = [("Pool.refresh", "the board read for mana (Pool.refresh)"),
          ("land_score", "a land scored (Board.land_score)"), ("end_turn", "the turn's record (end_turn)"),
          ("Records.write", "the answer written"), ("Request.read", "the request read and the tables made"),
          ("Tables.of", "the request read and the tables made")]
+WHERE = [tuple(each.split("=", 1)) for each in sys.argv[3:]] + WHERE
 def where(frames):
     names = [f[0].removeprefix("goldfish_goldfish.").removeprefix("goldfish.") for f in frames]
     for name in names:

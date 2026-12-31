@@ -1,6 +1,6 @@
-# profile.sh OUT DECK (OUT the absolute path of a folder that is not there yet: it is made): 8 profiles of each of
-# two builds of the listed source with --symbols: plain, without --lto thin, which keeps the functions
-# apart; lto, as the listed binary. From the repository root.
+# profile.sh OUT DECK [FUNCTION=TITLE ...] (OUT the absolute path of a folder that is not there yet: it is made; the
+# others are for shares.py): 8 profiles of each of two builds of the listed source with --symbols: plain, without
+# --lto thin, which keeps the functions apart; lto, as the listed binary. From the repository root.
 set -eo pipefail
 set -o noclobber
 work=$(mktemp -d)              # its own, and taken away at the end
@@ -15,5 +15,5 @@ for build in plain lto; do
     ~/.blood/bin/blood build "${flags[@]}" --symbols -o "$work/$build" > "$work/$build.txt")
   echo "== $build"
   python3 -B "$scripts/prof.py" "$work/$build" "$work/request.json" "$1/$build" 8 "$2"
-  python3 -B "$scripts/shares.py" "$1/$build" "$scripts/../stage1_profile_2026-12-29/scripts"
+  python3 -B "$scripts/shares.py" "$1/$build" "$scripts/../stage1_profile_2026-12-29/scripts" "${@:3}"
 done

@@ -2,7 +2,7 @@
 
 The ledger of this work; stage 2's own is [`results-stage2.md`](results-stage2.md), of which this file has a summary. Every measurement has a row or a table here with its raw file, or the words "raw output not kept". A results file is never overwritten: a new run gets a new file and new rows, and the old ones stay. `README.md` and `roadmap.md` quote this file.
 
-How to read it: medians, with the least and the most in brackets, unless a column says otherwise. CPU is user and system time. Load is the machine's one-minute load average (18 cores). Every run was made on the same shared machine, busy but for runs 4 and 6 of stage 2, quoted under Stage 2 with their loads, whose rounds were quiet in part: an Apple M5 Pro, macOS 27.3, Python 3.13.13. Python is `scripts/mana_engine_lib.py` at commit `867d9008`; Blood is 0.0.26, binary sha1 `0914dc2b`, unless a line says otherwise. Raw files are under `bench/results/`. Times of day are UTC.
+How to read it: medians, with the least and the most in brackets, unless a column says otherwise. CPU is user and system time. Load is the machine's one-minute load average (18 cores). Every run was made on the same shared machine, busy but for the runs quoted under Stage 2 with their loads, whose rounds were quiet in part or all: an Apple M5 Pro, macOS 27.3, Python 3.13.13. Python is `scripts/mana_engine_lib.py` at commit `867d9008`; Blood is 0.0.26, binary sha1 `0914dc2b`, unless a line says otherwise. Raw files are under `bench/results/`. Times of day are UTC.
 
 ## Stage 0: Python as it is
 
@@ -1739,14 +1739,14 @@ No code or test file changed for the final run: when the suite ran, the document
 
 ## Stage 2: the goldfish
 
-Every figure of stage 2 is in [`results-stage2.md`](results-stage2.md). Steps 1 and 2, the Blood goldfish of anvil-chorus and of zada-hedron-grinder, are done; broodfire-hatchery is next, by the owner's decision of 2026-12-30. The ratios are of the port under a policy that departs from the plan's words and that the owner accepted on 2026-12-30: equal to Python in every decision, without Python's bookkeeping passes, and with the mana costs of a combo line's ways added up once, in set-up. What repeating that work would cost is not measured ("What the port does not repeat, counted" there).
+Every figure of stage 2 is in [`results-stage2.md`](results-stage2.md). Steps 1 to 3, the Blood goldfish of anvil-chorus, of zada-hedron-grinder and of broodfire-hatchery, are done; step 4, the summary with the three decks timed on one binary, is next. The ratios are of the port under a policy that departs from the plan's words and that the owner accepted on 2026-12-30 and 31: equal to Python in every decision, every payment question and every counted kind of work, without Python's bookkeeping passes, with sums made once or kept as they grow, and with small look-ups that nothing counts made otherwise, the known ones listed. What repeating that work would cost is not measured ("What the port does not repeat, counted" there). **Each table is of the binary that was made for its deck**; no two are of one binary.
 
 **anvil-chorus, run 4**, 2026-12-30, the binary `anvil-2`, begun at a load of 6, the export's 10,000 games, n = 10 pairs after a warm-up, medians of the paired ratios, against pinned Python and against Python with the owner's separate speed-up patch. Which figure is of what, and the ranges: "Which figure to quote" and "The benchmark, run 4" there. Raw: `goldfish_compare_run4.json` and `.txt`.
 
 | | One core | 16 processes |
 |---|---|---|
 | **The engine alone on Python's exact games**, CPU | **107x and 72x less** | 115x and 79x less |
-| The engine alone on its own shuffles, CPU | 135x and 92x less | 136x and 93x less |
+| The engine alone on its own shuffles, CPU | 135.5x and 92x less | 136x and 93x less |
 | End to end on its own shuffles, CPU | 26x and 17x less | 23x and 16x less |
 | End to end on its own shuffles, wall, all ten rounds | 26x and 17x faster (load 6 to 15, each round quiet) | 2.3x and 1.7x faster (load 9 to 20) |
 | The same, the quiet rounds | the same ten | 2.3x and 1.6x faster (eight rounds, load 9 to 16) |
@@ -1767,11 +1767,24 @@ Every figure of stage 2 is in [`results-stage2.md`](results-stage2.md). Steps 1 
 
 A round is quiet where every sample of it was taken at a one-minute load under 18, the machine's cores (run 4's: `goldfish_quiet_rounds_run2.txt`). Run 5, of the binary before, `zada-2`, was begun at a load of 31.4, above the limit of 25 for a timed run, and is not to be quoted: its 4.9x and 3.6x of wall time with 16 processes go with loads of 17 to 43 in eight of its ten rounds. That the load is the cause is inferred.
 
+**broodfire-hatchery, step 3's run 4**, 2026-12-31, the binary `broodfire-2`, begun at a load of 16, the export's 10,000 games of this deck, n = 10 pairs after a warm-up, medians. Which figure is of what, and the ranges: "The benchmark on `broodfire-2`" there, in "Step 3, after its first review". Raw: `goldfish_compare_step3_broodfire_run4.json` and `.txt`; the quiet rounds: `goldfish_quiet_rounds_step3_run3.txt`.
+
+| | One core | 16 processes |
+|---|---|---|
+| **The engine alone on Python's exact games**, CPU | **66x and 50x less** (66.3x, 49.6x) | 83x and 63x less (83.2x, 62.6x) |
+| The engine alone on its own shuffles, CPU | 72x and 54x less (72.4x, 54.2x) | 89x and 68x less (89.1x, 67.7x) |
+| End to end on its own shuffles, CPU | 29x and 22x less (28.7x, 21.5x) | 27x and 21x less (27.2x, 20.6x) |
+| End to end on its own shuffles, wall, all ten rounds, each quiet | 29x and 22x faster (28.7x, 21.5x; load 4 to 6) | 2.6x and 2.0x faster (2.60x, 1.99x; load 4 to 14) |
+| End to end, peak memory, the processes' peaks added, an upper bound | -1.5x against both (50% more), to -1.7x in a round over the pinned one | 5.0x and 4.9x less |
+| Python's part of Blood's end-to-end CPU, on its own shuffles | 60% | 69% |
+
+The 44 counters of searches that came with step 3 found two places where `zada-3`'s work is not Python's, one search of a payment too few (0.09% of them) and one search for the ways of a line too many (0.73%); no decision differs, and the figures of its table stand ("What the counters found in the landed port" there). On `broodfire-2` the two decks before take 4.3% (anvil-chorus) and 5.1% (zada-hedron-grinder) more instructions than on `zada-3`, and 2.7% and 2.8% more CPU time ("Against `broodfire-1` and `zada-3`"; `goldfish_pairs_step3_anvil_run5.txt`, `goldfish_pairs_step3_zada_run5.txt`); neither has been timed against Python on it.
+
 On `zada-3` anvil-chorus takes 2.6% more instructions and 2.0% more CPU time than on `anvil-2`, whose figures the first table has, with the same answers byte for byte (`goldfish_pairs_anvil_run3.txt`).
 
 "Its own shuffles" are other games than Python's, as many and off the same seeds, as an export would run the binary; only the first row of each table sets the two on the same games.
 
-These are Python's medians for the three decks, copied from its section "Python's goldfish timed", which has their ranges, their loads and what is timed; for broodfire-hatchery there is nothing else.
+These are Python's medians for the three decks, copied from its section "Python's goldfish timed", which has their ranges, their loads and what is timed. They came before the port, and each deck's pairs above have Python's times of their own.
 
 Raw: `goldfish_baseline_run1.json` and `.txt` (`bench/goldfish_baseline.py`), 2026-12-29, 14:39 to 15:02, the export's 10,000 games a deck, n = 10 samples a side and deck after a warm-up. **Indicative only**: the samples fall into two regimes, which a median hides, and no ratio is to be taken from them.
 
@@ -1782,6 +1795,8 @@ Raw: `goldfish_baseline_run1.json` and `.txt` (`bench/goldfish_baseline.py`), 20
 | broodfire-hatchery | 40.86 | 47.63 | 46.05 | 5.75 | 70.85 | 38.12 |
 
 ## Gains so far
+
+This is of the mana engine. Stage 2 is another simulator, the goldfish: its tables are above, under Stage 2, and its rows come with step 4.
 
 One row a stage and deck, against stage 0 (Python as it is) and against the stage before; a later stage adds its rows and changes none. Python's figures are those of the same pairs: for stage 1 its run 2, for stage 1b the final run (`compare_867d9008_stage1b_run1.json`), one row a change and deck. Ratios are medians of the paired ratios. Memory is medians of peaks: on one core Python's one process; then Blood's Python process and its binary, read apart, and the most the two can have held at once (the median of each sample's sum). What they held at once was not measured.
 

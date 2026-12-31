@@ -8,9 +8,9 @@ that says nothing, and the games that change are counted.
 ``playing_from`` is how Python plays from tables: the context is made of them, and
 so is each value of the exporter's module that ``MODULE`` names. What the tables do
 not hold is not there to be read: a game that asks for it stops, a key that the
-schema calls ``Unread``, a type word that no field holds and a default that a
-function took from the module at import (``DEFAULTED``) among it. A game's one other
-input, ``spell_matches_reducer``, a pure function of a card's data, is answered
+schema calls ``Unread`` and a type word that no field holds among it. The default that
+``entry_trigger_times`` took from the module at import is the tables' too. A game's one
+other input, ``spell_matches_reducer``, a pure function of a card's data, is answered
 from ``Reducer.matches`` and ``matches_every_type``.
 
 A field that no game shows is not proven by parity: the port can read it wrongly
@@ -33,13 +33,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "adapter"))
 import goldfish_reference
 import goldfish_run
 from goldfish_schema import Keys, Unread, below
-from goldfish_tables import (COLOURS, COMBO_LINE, CONTEXT, DELIVERY, FETCH, LINE, MODULE, OF_A_FILTER, OF_COPIES,
-                             PROFILE, READY_HASTE, SEARCH, SLOT, USE, LandSearch, Tables, Untapped, canonical,
-                             set_up_of, tables_of)
+from goldfish_tables import (COLOURS, COMBAT_CARD, COMBO_LINE, CONTEXT, DELIVERY, FETCH, HATCH_CARD, LINE, MODULE,
+                             OF_A_FILTER, OF_COPIES, OF_DEVOTION, OF_POWER, PROFILE, READY_HASTE, SEARCH, SLOT, USE,
+                             Cost, LandSearch, Tables, Untapped, canonical, set_up_of, tables_of, triggers_as_set_up)
 from goldfish_wire import Game, Seeded
 
 exporter = goldfish_reference.exporter
-DECKS = goldfish_run.PLAYS[goldfish_run.ZADA]           # those that the port plays
+DECKS = goldfish_run.PLAYS[goldfish_run.BROODFIRE]      # those that the port plays
 SEEDS = (14599011, 7)           # the export's first, and one that is none of its
 
 
@@ -64,7 +64,7 @@ class Closed(dict):
     read; a read of any other stops the game."""
 
     # What the exporter itself asks for with ``get``. A key that is Unread stops the game there too.
-    MAY_LACK = {"givesUp"} | {key for key in PROFILE.may_lack if not isinstance(PROFILE.keys[key], Unread)}
+    MAY_LACK = {"givesUp", "onEntry"} | {key for key in PROFILE.may_lack if not isinstance(PROFILE.keys[key], Unread)}
 
     def __missing__(self, key):
         raise AssertionError(f"a game reads {key!r}, which the tables do not hold")
@@ -107,20 +107,20 @@ class TypeLine(TypeWords):
     KNOWN = {"Creature", "Instant", "Sorcery"}
 
 
-# The functions a game can reach whose default is a value of ``MODULE``: it was
-# bound at import, so that putting another in the module does not change it.
-DEFAULTED = ("entry_trigger_times",)
-
-
 def closed(schema: Keys, values: dict, **others) -> Closed:
     """``values``, of the kind ``schema``, without the keys that the tables do not hold
-    or, of a card, hold for a copy engine alone."""
-    return Closed({key: value for key, value in values.items() if key not in {*OF_A_FILTER, *OF_COPIES}
-                   and not isinstance(schema.keys[key], Unread)}, **others)
+    or, of a card, hold for some engines alone."""
+    of_some = {*OF_A_FILTER, *OF_COPIES, *OF_POWER, *OF_DEVOTION}
+    return Closed({key: value for key, value in values.items()
+                   if key not in of_some and not isinstance(schema.keys[key], Unread)}, **others)
 
 
-def of_copies(profile: dict, engine: dict | None) -> dict:
-    return {**{key: profile[key] for key in OF_COPIES}, "typeLine": TypeLine(profile["typeLine"])} if engine else {}
+def of_engines(profile: dict, tables: Tables) -> dict:
+    """What the tables hold of a card for the engines that they have."""
+    keys = [*(OF_COPIES if tables.copy_engine else ()), *(OF_POWER if tables.powers else ()),
+            *(OF_DEVOTION if tables.gods else ())]
+    line = {"typeLine": TypeLine(profile["typeLine"])} if tables.copy_engine or tables.hatch_engine else {}
+    return {key: profile[key] for key in keys} | line
 
 
 def closed_deliveries(line: dict) -> dict:
@@ -136,8 +136,9 @@ def context_of(tables: Tables) -> dict:
         CONTEXT, context, profiles={name: closed(
             PROFILE, profile, typeWords=TypeWords(profile["typeWords"]),
             landRamp=profile["landRamp"] and closed(SEARCH, profile["landRamp"]),
+            landCrack=profile["landCrack"] and Closed(profile["landCrack"]),
             isBasic=NotHeld("isBasic"),         # copied to a land's record, and there read by nothing that is played
-            **of_copies(profile, context["copyEngine"])) for name, profile in context["profiles"].items()},
+            **of_engines(profile, tables)) for name, profile in context["profiles"].items()},
         assemblyLines=[closed(LINE, line, slots=[closed(SLOT, slot) for slot in line["slots"]], fetches=[
             [closed(FETCH, each, use=closed(USE, each["use"])) for each in tutors] for tutors in line["fetches"]])
                        for line in context["assemblyLines"]],
@@ -159,11 +160,13 @@ def playing_from(tables: Tables) -> Iterator[goldfish_reference.Deck]:
     def matches(entry: dict, profile: dict, every_type: bool = False) -> bool:
         reducer = entry["spells"]
         return names.index(profile["name"]) in (reducer.matches_every_type if every_type else reducer.matches)
-    values = {name: NotHeld(name) for name in (*MODULE.keys, *DEFAULTED)} | {
+    values = {name: NotHeld(name) for name in MODULE.keys} | {
         **{name: MODULE.keys[name].value for name in (
             "COLOR_SYMBOLS", "COST_KEYS", "HYBRID_PIPS", "PIECE_SUPPLY")},
         "NUM_TURNS": tables.turns, "GOLDFISH_LETHAL_DAMAGE_PROXY": tables.lethal_damage,
-        "CREATURE_ENTRY_TRIGGERS": {},          # a deck with a card of it has no tables
+        **(own := triggers_as_set_up(names, tables.entry_triggers)),
+        "entry_trigger_times": lambda permanents, doubler=own["ENTRY_TRIGGER_DOUBLER"], times=(
+            exporter.entry_trigger_times): times(permanents, doubler),
         "spell_matches_reducer": matches}
     with patch.dict(vars(exporter), values):
         yield goldfish_reference.Deck("of tables", (), [names[card] for card in tables.decklist], context,
@@ -232,6 +235,36 @@ def variants(tables: Tables) -> Iterator[tuple[str, Tables]]:
         yield "copy_engine.spells: as copied", replace(tables, copy_engine=replace(engine, spells=engine.copied))
         for field in ("copied", "creatures", "makers"):
             yield f"copy_engine.{field}", replace(tables, copy_engine=without(engine, field))
+    yield from engine_variants(tables)
+
+
+def engine_variants(tables: Tables) -> Iterator[tuple[str, Tables]]:
+    """Those of what broodfire-hatchery's tables have beside the others'."""
+    for field, parts in (("cracks", ("basic_only", "types")), ("reserves", ()), ("greatest_power", ())):
+        if held := getattr(tables, field):
+            yield field, without(tables, field)
+            for part in parts:
+                yield f"{field}.{part}", replace(tables, **{field: [without(each, part) for each in held]})
+    if tables.gods:
+        yield "gods", replace(tables, gods=[], symbols=[])
+        yield "gods.least", replace(tables, gods=[without(god, "least") for god in tables.gods])
+        yield "symbols", without(tables, "symbols")
+    if tables.powers:
+        yield "powers", replace(tables, powers=[0] * len(tables.powers))
+    if triggers := tables.entry_triggers:
+        yield "entry_triggers", replace(tables, entry_triggers=None)
+        yield "entry_triggers.doubler", replace(tables, entry_triggers=replace(triggers, doubler=None))
+        for part in ("counters", "draws"):
+            yield f"entry_triggers.cards.{part}", replace(tables, entry_triggers=replace(
+                triggers, cards=[without(each, part) for each in triggers.cards]))
+    for name in ("haste_sources", "hatch_engine", "combat_modifiers"):
+        if engine := getattr(tables, name):
+            yield name, replace(tables, **{name: None})
+            for field in fields(engine):
+                value = getattr(engine, field.name)
+                nothing = (Cost(**dict.fromkeys(("generic", *COLOURS), 0)) if isinstance(value, Cost)
+                           else None if field.name in {*HATCH_CARD, *COMBAT_CARD} else NOTHING[type(value)])
+                yield f"{name}.{field.name}", replace(tables, **{name: replace(engine, **{field.name: nothing})})
 
 
 def line_variants(tables: Tables) -> Iterator[tuple[str, Tables]]:
@@ -251,10 +284,11 @@ def line_variants(tables: Tables) -> Iterator[tuple[str, Tables]]:
         tables, assembly_lines=[without(line, "fetches") for line in tables.assembly_lines])
     yield "assembly_lines.fetches.cost", fetches(lambda fetch: replace(fetch, cost=free))
     yield "combo_lines", without(tables, "combo_lines")
-    for field in ("ready", "haste_static", "haste_instants"):
+    for field in ("ready", "haste_static", "haste_equip", "haste_instants"):
         yield f"combo_lines.{field}", combos(lambda line, field=field: without(line, field))
-    yield "combo_lines.haste_instants.cost", combos(lambda line: replace(
-        line, haste_instants=[replace(each, cost=free) for each in line.haste_instants]))
+    for field in ("haste_equip", "haste_instants"):
+        yield f"combo_lines.{field}.cost", combos(lambda line, field=field: replace(
+            line, **{field: [replace(each, cost=free) for each in getattr(line, field)]}))
     yield "combo_lines.pieces.cost", pieces(lambda piece: replace(piece, cost=free))
     for field in ("cast_from_hand", "supplies"):
         yield f"combo_lines.pieces.{field}", pieces(lambda piece, field=field: without(piece, field))

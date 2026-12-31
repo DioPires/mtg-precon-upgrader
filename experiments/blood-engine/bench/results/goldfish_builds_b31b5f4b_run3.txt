@@ -1,0 +1,34 @@
+Command, zsh, from the repository root: in each case, in the source's folder, BLOOD_CACHE_DIR=... BLOOD_TOOLCHAIN_AUTO=0 ~/.blood/bin/blood build --lto thin -o OUT; shasum OUT
+Settings: Blood 0.0.26, one build a case; the source is goldfish/ of the working tree, step 3 applied to commit 2a119942
+Thu Dec 31 09:10:10 UTC 2026
+ 9:10  up 14 days, 10 mins, 13 users, load averages: 30.47 36.83 35.62
+ok: check
+ok: 0 lint findings
+exit 0 b31b5f4b392f55d77a6bf54281f6edd92df6b25d  in place, into build/broodfire-2/goldfish, the usual cache
+exit 0 b31b5f4b392f55d77a6bf54281f6edd92df6b25d  from a copy of the source in another folder, into another folder, the usual cache
+exit 0 b31b5f4b392f55d77a6bf54281f6edd92df6b25d  the same, with an empty cache
+846229 bytes
+87212baa3f4d4af40cdcc580175acd6edba62a95  build/anvil-2/goldfish, as built before
+d2910bcb8afa4c34303e830abed6331c9a4fc851  build/zada-3/goldfish, as built before
+Thu Dec 31 09:10:22 UTC 2026
+ 9:10  up 14 days, 11 mins, 13 users, load averages: 30.36 36.58 35.54
+--- the script
+# From the repository root. $1: the raw file.
+R=experiments/blood-engine; T=$(mktemp -d)
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+b() { ( cd "$1" && ~/.blood/bin/blood build --lto thin -o "$2" >/dev/null 2>&1 ); echo "exit $? $(shasum < "$2" | cut -c1-40)  $3"; }
+{
+echo "Command, zsh, from the repository root: in each case, in the source's folder, BLOOD_CACHE_DIR=... BLOOD_TOOLCHAIN_AUTO=0 ~/.blood/bin/blood build --lto thin -o OUT; shasum OUT"
+echo "Settings: Blood 0.0.26, one build a case; the source is goldfish/ of the working tree, step 3 applied to commit 2a119942"
+date -u; uptime
+(cd $R/goldfish; ~/.blood/bin/blood check; ~/.blood/bin/blood lint)
+mkdir -p $R/goldfish/build/broodfire-2 $T/a $T/out
+cp $R/goldfish/*.blood $R/goldfish/blood-lint.json $T/a/
+b $R/goldfish $PWD/$R/goldfish/build/broodfire-2/goldfish "in place, into build/broodfire-2/goldfish, the usual cache"
+b $T/a $T/out/goldfish "from a copy of the source in another folder, into another folder, the usual cache"
+BLOOD_CACHE_DIR=$T/cache
+b $T/a $T/out/goldfish "the same, with an empty cache"
+echo "$(stat -f %z $R/goldfish/build/broodfire-2/goldfish) bytes"
+for label in anvil-2 zada-3; do echo "$(shasum < $R/goldfish/build/$label/goldfish | cut -c1-40)  build/$label/goldfish, as built before"; done
+date -u; uptime
+} > $1 2>&1

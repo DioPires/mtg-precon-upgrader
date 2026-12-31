@@ -1,5 +1,5 @@
 # allocs.sh DECK: the allocations of each game and their sites. From the repository root. What it builds is in a new
-# temporary folder, which it makes and takes away.
+# temporary folder, which it makes and takes away; its path and the home folder's are masked before a line is cut.
 set -eo pipefail
 set -o noclobber
 work=$(mktemp -d)
@@ -14,7 +14,9 @@ import sys
 def edit(path, *pairs):
     text = open(path).read()
     for old, new in pairs:
-        assert text.count(old) == 1, (path, old); text = text.replace(old, new)
+        if text.count(old) != 1:
+            sys.exit(f"{text.count(old)} times: {old}")
+        text = text.replace(old, new)
     open(path, "w").write(text)
 edit(sys.argv[1], ("    for _ in 0..deals.games() {\n        game.play(tables, deals, mut dealer, mut records)?\n",
     "    let (first, later, some, bytes): (u64, u64, u64, u64) = (0, 0, 0, 0)\n    for number in 0..deals.games() {\n"
@@ -31,7 +33,7 @@ edit(sys.argv[2], ("needs { std.sys.Stdio } {", "needs { std.sys.Stdio, std.sys.
 edit(sys.argv[3], ("[.Stdio]", "[.Stdio, .Fs, .Env]"))
 P
 (cd "$work/counted" && ~/.blood/bin/blood build --lto thin -o "$work/bin/counted")
-experiments/blood-engine/goldfish/build/zada-3/goldfish < "$work/request.json" 2> /dev/null > "$work/expected.json"
+experiments/blood-engine/goldfish/build/broodfire-2/goldfish < "$work/request.json" 2> /dev/null > "$work/expected.json"
 echo "== allocations by game, 16 chunks of 625 games; the instrumented binary, --lto thin"
 "$work/bin/counted" < "$work/request.json" 2> "$work/counts.txt" > "$work/answer.json"
 cmp "$work/answer.json" "$work/expected.json"
@@ -40,4 +42,4 @@ grep first "$work/counts.txt"
 echo "== sites: blood profile --alloc, without --lto thin, the request read from a file"
 cd "$work/file"
 ~/.blood/bin/blood profile goldfish.main --alloc --limit 60 --runs 2 --no-checksum -- "$work/request.json" 2>&1 |
-  sed -n '/^ALLOC:/,$p' | cut -c1-200
+  sed -n -e "s#/private$work#WORK#g; s#$work#WORK#g; s#$HOME#~#g" -e '/^ALLOC:/,$p' | cut -c1-200

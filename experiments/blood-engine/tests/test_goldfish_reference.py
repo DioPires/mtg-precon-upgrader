@@ -12,17 +12,20 @@ What an end-to-end run cannot reach is said at each test that is none.
 
 import hashlib
 import json
+import linecache
 import os
 import random
 import subprocess
 import sys
 from collections import Counter
-from dataclasses import asdict, replace
+from collections.abc import Callable
+from dataclasses import asdict, fields, replace
 from unittest.mock import patch
 
 import pytest
 
 import goldfish_merge
+import goldfish_reach
 import goldfish_reference
 import goldfish_run
 import goldfish_trace
@@ -33,7 +36,15 @@ from goldfish_tables import tables_of
 from goldfish_wire import TURN_FIELDS, Dealt, Orders, Seeded, Start, game_fault
 
 exporter = goldfish_reference.exporter
-PLAYED = goldfish_run.PLAYS[goldfish_run.ZADA]          # the decks that the port plays
+PLAYED = goldfish_run.PLAYS[goldfish_run.BROODFIRE]          # the decks that the port plays
+CALLS = ("asked", "match", "refresh_pool", "combo_line_costs", "assembly_tutor_cost")
+SEARCHES = [each.name for each in fields(goldfish_trace.Searches)]
+
+
+def work_of(games: list) -> dict[str, int]:
+    """The sums of the games' counts of work."""
+    return {**{name: sum(getattr(game.work, name) for game in games) for name in CALLS},
+            **{name: sum(getattr(game.work.searches, name) for game in games) for name in SEARCHES}}
 
 
 @pytest.fixture(scope="module", params=goldfish_reference.DECKS)
@@ -87,8 +98,8 @@ def test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures
     print("  games in which each line is assembled:",
           [sum(game.assembly[line] is not None for chunk in played for game in chunk)
            for line in range(len(deck.context["assemblyLines"]))])
-    print("  work a game:", {name: sum(getattr(game.work, name) for chunk in played for game in chunk) / GOLDFISH_GAMES
-                             for name in ("asked", "match", "refresh_pool", "combo_line_costs", "assembly_tutor_cost")})
+    print("  work a game:", {name: count / GOLDFISH_GAMES
+                             for name, count in work_of([game for chunk in played for game in chunk]).items()})
 
 
 def test_sections_are_of_the_exports_chunks_alone(anvil, monkeypatch):
@@ -147,7 +158,8 @@ def test_the_lines_of_a_hand_worked_trace():
         full = recorder.work(True)
         recorder.begin()
         assert recorder.work(False) == goldfish_trace.Work(
-            asked=0, digest=0, match=0, refresh_pool=0, combo_line_costs=0, assembly_tutor_cost=0, questions=None)
+            asked=0, digest=0, match=0, refresh_pool=0, combo_line_costs=0, assembly_tutor_cost=0, questions=None,
+            searches=goldfish_trace.Searches(**dict.fromkeys(SEARCHES, 0)))
     start = "3:m:W0t,C1t,C1t,WG2o4t,R-::"
     assert full.questions == [
         f"can {start} 2W yes",
@@ -179,29 +191,99 @@ def test_the_digest_is_crc_32():
     assert goldfish_trace.digest_of(["a", "b"]) != goldfish_trace.digest_of(["b", "a"])
 
 
+def outcomes(text: str, *which: str, function: str, kind: str = "if", number: int = 0) -> Callable[[list[dict]], int]:
+    """How often the condition of this text, the function's first or ``number``-th, had one of these outcomes."""
+    def count(sites: list[dict]) -> int:
+        site = [site for site in sites if (site["text"], site["function"], site["kind"]) == (text, function, kind)]
+        return sum(site[number]["outcomes"][outcome] for outcome in which)
+    return count
+
+
+EITHER, GAME = ("true", "false"), "simulate_goldfish_game"
+POWERS = ('any(profiles[permanent["name"]]["printedPower"] >= combat_modifiers["powerGateThreshold"] '
+          'for permanent in attackers)')
+# The counters of a place inside a function: by a condition that says how often that place is come to.
+PLACES = {
+    "present_colors_played": outcomes('profile["landCrack"]', *EITHER, function="land_play_score"),
+    "present_colors_searched": outcomes("not candidate_indices", "false", function="choose_best_land_index"),
+    "crack_target_entry": outcomes("not found", "false", function="crack_target"),
+    "open_slot": outcomes('not slot["isCommander"]', *EITHER, function="assembly_tutor_cost", kind="operand"),
+    "landfall_maker": outcomes("turn > entry_turn", "true", function=GAME, kind="operand"),
+    "untapper": outcomes("hatch_engine is not None", "true", function=GAME, number=1),
+    "engine_hold_combat": outcomes('combat_modifiers["paidCombatName"] in board', *EITHER, function=GAME,
+                                   kind="operand"),
+    "assault_hold_combat": outcomes('combat_modifiers["paidCombatName"] in board', *EITHER, function=GAME,
+                                    kind="operand", number=1),
+    "commander_out": outcomes("commander_record is not None", *EITHER, function=GAME, kind="operand"),
+    "limited_outlet": outcomes("not instant_outlet", "true", function=GAME),
+    "extra_hatches_main": outcomes(
+        "commander_in_play and outlet_online and eggs_on_board + tough_eggs_on_board > 0", "true", function=GAME),
+    "extra_hatches_untap": outcomes(
+        'engine_online and hatch_engine["untapStepName"] in board and (hatch_engine["instantOutletNames"] & board or '
+        'hatch_engine["limitedOutletNames"] & board)', "true", function=GAME),
+    "extra_hatches_combat": outcomes("hatch_engine is None", "false", function=GAME, number=1),
+    "first_attackers": outcomes("p not in first_attackers", *EITHER, function=GAME, kind="filter"),
+    # Less one for each time that they were gone through: ``watch`` sees the end of it too.
+    "powers_compared": lambda sites: -outcomes(POWERS, *EITHER, function=GAME, kind="operand")(sites),
+}
+
+
 def test_the_counters_are_the_calls_the_interpreter_sees(deck):
     # Not reached end to end: the counts are not in the published figures.
-    pool = exporter.GoldfishManaPool
-    counted = {pool._match.__code__: "match", **{getattr(exporter, name).__code__: name for name in (
-        "refresh_pool", "combo_line_costs", "assembly_tutor_cost")}}
+    pool, game = exporter.GoldfishManaPool, "simulate_goldfish_game.<locals>."
+    counted = {
+        pool._match.__code__.co_qualname: "match", "GoldfishManaPool._allocate": "allocate",
+        "GoldfishManaPool._payments.<locals>.walk": "walk", "_plain_payable": "plain_payable",
+        "payable_assignments.<locals>.search": "payable_assignments_search",
+        **{f"{game}{name}": name for name in (
+            "held_reach", "mark_combat_entry", "engine_hold_cost", "assault_hold", "hatch_engine_state",
+            "run_combat_phase_hatches")},
+        **{name: name for name in (
+            "refresh_pool", "combo_line_costs", "assembly_tutor_cost", "should_goldfish_mulligan", "land_play_score",
+            "choose_best_land_index", "land_enters_tapped", "crack_target", "spell_cost_reduction", "tap_payments",
+            "card_zone", "count_creature_permanents", "devotion_to", "self_reduction", "creature_entry_triggers",
+            "entry_trigger_times", "static_haste_active", "team_haste_active", "set_entry_ready_turn",
+            "hatch_egg_multiplier", "hatch_from_library", "combat_phase_damage")}}
+    assert {*counted.values()} | PLACES.keys() == {*CALLS, *SEARCHES} - {"asked"}
     asked = {pool.can_cast.__code__, pool.pay.__code__}
-    seen, deals = Counter(), Seeded(seed=5, games=10)
+    seen, deals = Counter(), Seeded(seed=5, games=30)
 
     def watch(frame, event, _):
         if event == "call":
-            seen[counted.get(frame.f_code)] += 1
+            seen[counted.get(frame.f_code.co_qualname)] += 1
             # A question comes from a frame outside the pool's class.
             seen["asked"] += frame.f_code in asked and "GoldfishManaPool" not in frame.f_back.f_code.co_qualname
+            # The expression that ``any`` goes through is called for each attacker.
+            seen["powers_compared"] += frame.f_code.co_qualname == f"{game}<genexpr>" and linecache.getline(
+                frame.f_code.co_filename, frame.f_code.co_firstlineno).strip() == f"and {POWERS.split(' >=')[0]}"
     sys.setprofile(watch)
     try:
         plain, _ = goldfish_reference.play(deck, deals)
     finally:
         sys.setprofile(None)
+    # What no call is made for: a condition beside it is counted in a copy of the exporter's source.
+    with goldfish_reach.counted() as sites:
+        assert goldfish_reference.play(deck, deals)[0] == plain
+    # ``Counter.update`` adds.
+    seen.update({name: count(sites) for name, count in PLACES.items()})
     games, _ = goldfish_reference.play(deck, deals, "digest")
     assert [replace(game, work=None) for game in games] == plain
-    for name in ("asked", "match", "refresh_pool", "combo_line_costs", "assembly_tutor_cost"):
-        assert sum(getattr(game.work, name) for game in games) == seen[name]
-        assert seen[name] or (name, deck.deck_id) == ("combo_line_costs", "anvil-chorus")
+    assert work_of(games) == {name: seen[name] for name in (*CALLS, *SEARCHES)}
+    nothing = {name for name in (*CALLS, *SEARCHES) if not seen[name]}
+    of_broodfire = {
+        "crack_target", "crack_target_entry", "devotion_to", "self_reduction", "entry_trigger_times",
+        "static_haste_active", "team_haste_active", "set_entry_ready_turn", "mark_combat_entry", "landfall_maker",
+        "untapper", "engine_hold_combat", "assault_hold", "assault_hold_combat", "hatch_engine_state",
+        "commander_out", "hatch_egg_multiplier", "limited_outlet", "extra_hatches_main", "extra_hatches_untap",
+        "extra_hatches_combat", "hatch_from_library", "run_combat_phase_hatches", "first_attackers",
+        "powers_compared"}
+    assert nothing == {
+        "anvil-chorus": {"combo_line_costs", "card_zone", "count_creature_permanents", "plain_payable",
+                         "payable_assignments_search", "walk", *of_broodfire},
+        "zada-hedron-grinder": {"choose_best_land_index", "present_colors_searched", "plain_payable", "walk",
+                                *of_broodfire},
+        "broodfire-hatchery": {"count_creature_permanents", "payable_assignments_search"},
+    }[deck.deck_id]
 
 
 # --- The deals ---
@@ -234,7 +316,12 @@ def test_a_paid_mulligan_puts_the_dearest_spell_that_no_line_needs_on_the_bottom
     [game], used = goldfish_reference.play(anvil, orders, "full")
     [after], none = goldfish_reference.play(anvil, dealt, "full")
     assert (game.shuffles, after.shuffles, used, none) == (3, 0, orders, None)
-    assert replace(game, shuffles=0) == after
+    # The one given its hand differs in what the mulligans count: three hands looked through, and the land of the
+    # third scored, which is the one land it has: our lands' colours gathered, and asked how it enters.
+    searches = replace(after.work.searches, should_goldfish_mulligan=3, **{
+        name: getattr(after.work.searches, name) + 1
+        for name in ("land_play_score", "present_colors_played", "land_enters_tapped")})
+    assert replace(game, shuffles=0) == replace(after, work=replace(after.work, searches=searches))
 
 
 def test_a_deal_of_other_cards_is_replayed_with_them_as_the_decklist(deck):

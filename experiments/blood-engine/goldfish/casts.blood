@@ -3,7 +3,7 @@ namespace goldfish
 
 /// What the reducers out take off a spell (`spell_cost_reduction`). A sum of 64 bits:
 /// a reducer takes less than 2^31 for each copy, and fewer than 2^31 copies are out.
-priv fn reduction(tables: Tables, board: Board, spell: goldfish.ids.CardId) -> u64 {
+priv fn reduction(tables: Tables, board: Board, spell: goldfish.ids.CardId, mut trace: Trace) -> u64 {
     let every_type = board.has_any(tables.every_type)
     let taken: u64 = 0
     for reducer in tables.reducers {
@@ -13,12 +13,14 @@ priv fn reduction(tables: Tables, board: Board, spell: goldfish.ids.CardId) -> u
             taken += reducer.generic.to_u64() * copies
         }
     }
+    if tables.cards.at(spell).costs_less_by_power { taken += board.greatest_power(tables, mut trace) }
     taken
 }
 
 /// The printed cost less that (`cast_cost`).
-pub fn cast_cost(tables: Tables, board: Board, spell: goldfish.ids.CardId) -> Cost {
-    tables.cards.at(spell).cost.less(reduction(tables, board, spell))
+pub fn cast_cost(tables: Tables, board: Board, mut trace: Trace, spell: goldfish.ids.CardId) -> Cost {
+    trace.searches.reductions += 1
+    tables.cards.at(spell).cost.less(reduction(tables, board, spell, mut trace))
 }
 
 /// One way to pay a spell: creatures to tap for it, and what the pool pays then.
@@ -37,7 +39,7 @@ priv struct Tapper {
 /// The pips that some of the tappers pay, by symbol, and which of them pay what.
 priv struct Cover {
     /// Each at most the tappers' count, below 2^31.
-    pips: [u32; 6]
+    pips: [u32; 7]
     /// Places among the tappers.
     used: Vec<(u64, u64)>
 }
@@ -53,10 +55,12 @@ pub fn tap_ways(
     pool: Pool,
     spell: goldfish.ids.CardId,
     cost: Cost,
+    mut trace: Trace,
     mut ways: Vec<TapWay>,
 ) {
+    trace.searches.tap_ways += 1
     ways.clear()
-    let tappers = if tables.cards.at(spell).convoke { tappers_out(tables, board, pool) } else { [] }
+    let tappers = if tables.cards.at(spell).convoke { tappers_out(tables, board, pool, mut trace) } else { [] }
     if tappers.is_empty() || cost.total == 0 {
         ways.push(TapWay { cost, tapped: [] })
         return
@@ -76,12 +80,13 @@ pub fn tap_ways(
 
 /// The creatures that convoke may tap (`tap_eligible`): untapped, not to attack this
 /// turn, with no mana of their own in the pool and no other use for their {T}.
-priv fn tappers_out(tables: Tables, board: Board, pool: Pool) -> Vec<Tapper> {
+priv fn tappers_out(tables: Tables, board: Board, pool: Pool, mut trace: Trace) -> Vec<Tapper> {
     let tappers: Vec<Tapper> = []
     for permanent in board.permanents {
         let card = tables.cards.at(permanent.card)
-        if permanent.tapped || permanent.is_ready(pool.turn) || card.tap_used || !card.is_creature { continue }
+        if permanent.tapped || permanent.is_ready(pool.turn) || card.tap_used { continue }
         if pool.mana.any({ mana => mana.source == .Some(permanent.id) }) { continue }
+        if !board.is_creature(tables, card, mut trace) { continue }
         tappers.push(Tapper { id: permanent.id, colours: card.colours })
     }
     tappers
@@ -90,7 +95,7 @@ priv fn tappers_out(tables: Tables, board: Board, pool: Pool) -> Vec<Tapper> {
 /// Every set of coloured pips that the tappers can pay, each creature at most one, with
 /// the first way found for each.
 priv fn covers_of(tappers: Vec<Tapper>, cost: Cost) -> Vec<Cover> {
-    let covers: Vec<Cover> = [Cover { pips: [0; 6], used: [] }]
+    let covers: Vec<Cover> = [Cover { pips: [0; 7], used: [] }]
     for index in 0..tappers.len() {
         let before = covers.len()
         for place in 0..before {

@@ -15,17 +15,14 @@ holds:
 - never     a game holds what none of the three decks does: the encoder refuses it;
 - unpinned  a game's hand and library are not the test's: it takes what Python's
             generator gives, so there is no deal of the test's to replay;
-- later     a game holds what one of the three decks does (broodfire-hatchery), and
-            the schema does not yet;
 - schema    the encoder refuses for another reason;
 - now       every game replays.
 
 What is not seen: whether a test reads something beside the record (the library it
 passed, after the game), games played in another process (a pool's), and games of
-a test that replaces ``simulate_goldfish_game`` itself. "later" is by kind of
-value: a kind that a later deck has can still hold a value that no deck has. For
-each test, of any group: ``deal_pinned``, whether each of its games is dealt by the
-test; ``tables_changed``, the exporter's tables that it changes;
+a test that replaces ``simulate_goldfish_game`` itself. For each test, of any
+group: ``deal_pinned``, whether each of its games is dealt by the test;
+``tables_changed``, the exporter's tables that it changes;
 ``also_replaced``, the functions that it replaces and no game reaches; and
 ``refused``, how many of its games the encoder refuses.
 """
@@ -46,14 +43,14 @@ import goldfish_reference
 import goldfish_tables
 from goldfish_reach import functions_of_a_game
 from goldfish_schema import Keys, Only, Refused, held, same
-from goldfish_tables import (COMBO_LINE, CONTEXT, COST, DELIVERY, ENTRY, FETCH, PROFILE, READY_HASTE, REDUCER,
-                             SEARCH, USE, Unsupported)
+from goldfish_tables import (COMBAT_MODIFIERS, COMBO_LINE, CONTEXT, COST, CRACK, DELIVERY, ENTRY, FETCH, HASTE_SOURCES,
+                             HATCH_ENGINE, PROFILE, READY_HASTE, REDUCER, SEARCH, USE, Unsupported)
 
 exporter = goldfish_reference.exporter
 TESTS = [str(python_baseline.PROJECT_ROOT / "tests" / name)
          for name in ("test_export_simulation_results_helpers.py", "test_combo_assembly.py")]
 DEAL = {"commander_mulligan_goldfish", "random.shuffle"}
-GROUPS = ("now", "later", "schema", "unpinned", "never", "spies")
+GROUPS = ("now", "schema", "unpinned", "never", "spies")
 IN_A_GAME = functions_of_a_game().keys()
 
 
@@ -71,8 +68,10 @@ def beyond(context: dict) -> set[str]:
         except Refused:
             found.add(what)
     compare("context", context, CONTEXT)
-    found |= {f"combat modifier {key}" for key, value in (context["combatModifiers"] or {}).items() if value}
-    for name, profile in context["profiles"].items():
+    for what, schema in (("combatModifiers", COMBAT_MODIFIERS), ("hasteSources", HASTE_SOURCES),
+                         ("hatchEngine", HATCH_ENGINE)):
+        compare(what, context[what] or {}, schema)
+    for profile in context["profiles"].values():
         compare("card", profile, PROFILE)
         cost = profile["manaCost"]
         tried("card cost " + ("{X}" if cost["X"] else "hybrid"), cost, COST)
@@ -80,8 +79,7 @@ def beyond(context: dict) -> set[str]:
         tried(f"land entry {entry and entry[0]}", entry, ENTRY)
         if profile["landRamp"] is not None:
             tried("land search", profile["landRamp"], SEARCH)
-        if name in exporter.CREATURE_ENTRY_TRIGGERS:
-            found.add("CREATURE_ENTRY_TRIGGERS")
+        compare("fetch land", profile["landCrack"] or {}, CRACK)
     for entry in (context["spellCostReducers"] or {"reducers": {}})["reducers"].values():
         tried(f"reducer {entry['amount'] if isinstance(entry['amount'], str) else 'of another shape'}", entry, REDUCER)
     for line in context["assemblyLines"]:
@@ -162,18 +160,16 @@ def parted(games: list[dict]) -> tuple[set[str], set[str], set[str]]:
     return in_a_game, functions - in_a_game, replaced - functions
 
 
-def group_of(games: list[dict], later: set[str]) -> tuple[str, list[str]]:
+def group_of(games: list[dict]) -> tuple[str, list[str]]:
     """A test's group, and what puts it there."""
     spied, _, _ = parted(games)
     if spied:
         return "spies", sorted(spied)
     needs = set().union(*(game["beyond"] for game in games))
-    if needs - later:
-        return "never", sorted(needs - later)
-    if not all(game["pinned"] for game in games):
-        return "unpinned", sorted(needs)
     if needs:
-        return "later", sorted(each for each in needs if not each.startswith("combat modifier"))   # in "context ..."
+        return "never", sorted(needs)
+    if not all(game["pinned"] for game in games):
+        return "unpinned", []
     refusals = {game["refusal"] for game in games} - {None}
     return ("schema", sorted(refusals)) if refusals else ("now", [])
 
@@ -184,7 +180,6 @@ def main():
     parser.add_argument("--json", type=Path, required=True, metavar="OUT", help="Write every test to this new file")
     args, pytest_args = parser.parse_known_args()
     with python_baseline.results_file(parser, args.json) as write:
-        later = set().union(*(beyond(goldfish_reference.load(deck).context) for deck in goldfish_reference.DECKS))
         inventory = Inventory()
         # The tests import the exporter by this name: they are given the one watched here.
         with (patch.dict(sys.modules, {"scripts.export_simulation_results": exporter}),
@@ -195,14 +190,13 @@ def main():
             sys.exit(f"the tests ended with {code!r}: {inventory.failed}")
         tests = {}
         for test, games in inventory.games.items():
-            group, why = group_of(games, later)
+            group, why = group_of(games)
             _, others, tables = map(sorted, parted(games))
             tests[test] = {"group": group, "for": why, "games": len(games),
                            "refused": sum(game["refusal"] is not None for game in games), "tables_changed": tables,
                            "also_replaced": others, "deal_pinned": all(game["pinned"] for game in games),
                            "deck_is_dealt": all(game["deck_is_dealt"] for game in games)}
-        write({"command": " ".join(["python", *sys.argv]), "later_decks_have": sorted(later),
-               "tests": tests})
+        write({"command": " ".join(["python", *sys.argv]), "tests": tests})
         print(f"\n{len(tests)} tests play a whole game, {sum(test['games'] for test in tests.values())} games")
         for group in GROUPS:
             of = [test for test in tests.values() if test["group"] == group]
@@ -213,7 +207,7 @@ def main():
                 print(f"  {key}: {dict(Counter(each for test in of for each in test[key]).most_common())}")
         print("tests with a game whose hand and library are not its decklist:",
               sum(not test["deck_is_dealt"] for test in tests.values()))
-        for group in ("now", "later", "schema", "unpinned"):
+        for group in ("now", "schema", "unpinned"):
             print(f"\n{group}:", *(f"  {name.split('::', 1)[1]}: {test['games']} games {test['for']} "
                                    f"{test['tables_changed'] or ''} {test['also_replaced'] or ''}"
                                    for name, test in tests.items()
