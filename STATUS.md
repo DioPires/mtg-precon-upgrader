@@ -1,6 +1,6 @@
 # Status
 
-The state of this project's work. Read it before starting, resuming or closing work; update it in the change that alters it. Rules live in [`AGENTS.md`](AGENTS.md), not here. What is done is in `git log`; this file keeps only the done items that left no commit.
+The state of this project's work. Read it before starting, resuming or closing work; update it in the change that alters it. Rules live in [`AGENTS.md`](AGENTS.md), not here. It holds only what is current: what is done is in `git log`, and a done item that left no commit is in [`STATUS-LOG.md`](STATUS-LOG.md), opened when a question needs it.
 
 An item marked "(not re-checked)" was carried over from older notes without being verified when this file was written. "Goldfish" is the solitaire game simulation in `scripts/export_simulation_results.py` ("the exporter"); "mana simulation" is a deck's `scripts/mana_simulation_*.py`.
 
@@ -142,10 +142,6 @@ Decks, raised only if the owner asks:
 - 2026-12-21 A Smaug, the Impenetrable deck (DEC-473).
 - 2026-11-27 Five brewing decks removed: grave-dividends, slivers, armory-protocol, shield-doctrine, gandalf-party-guest.
 - 2026-08-24 Four decks removed and not to be considered again (DEC-551): pyre-and-panic, aziza-mage-tower-captain, calculated-infinity, superfriends-esika.
-
-## Done, with no commit to show it
-
-- 2026-12-22 The trial of an evaluation set for simulator changes: verdict accepted. Blind judging is not kept; the before/after snapshot diff is kept as optional.
 
 ## Deck assessment baselines
 

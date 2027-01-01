@@ -32,7 +32,8 @@ Vercel builds only the `deploy` branch as production (`vercel.json` `git.deploym
 
 ## Project files
 
-- [`STATUS.md`](STATUS.md): the state of this project's work (in progress, open, planned, parked, deferred, declined, dropped, and what was done without a commit). Read it before starting, resuming or closing work, and bring it up to date in the change that alters it.
+- [`STATUS.md`](STATUS.md): the state of this project's work, only what is current (in progress, open, planned, parked, deferred, declined, dropped). Read it before starting, resuming or closing work, and bring it up to date in the change that alters it: what is finished leaves it in that change, for `git log` or, where it left no commit, for the log below.
+- [`STATUS-LOG.md`](STATUS-LOG.md): finished work that left no commit, moved word for word from `STATUS.md`. Open it when a question is about such work.
 - [`data/bracket-philosophy.md`](data/bracket-philosophy.md): before building or changing a Bracket 4 or 5 deck, before assessing any deck against the Bracket 4 bar, and before quoting a simulator figure's limits.
 - [`docs/role-taxonomy.md`](docs/role-taxonomy.md): before building a deck, tagging a card's role or a deck's `wincon_style`, and before reading a metric or the health score.
 - [`docs/discovery-playbook.md`](docs/discovery-playbook.md) and [`data/discovery-playbook.json`](data/discovery-playbook.json): before tagging a deck's `archetypes` or reading a candidate pool.
