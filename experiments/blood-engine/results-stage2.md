@@ -3466,3 +3466,46 @@ The binary is `35bd7227...`, `--lto thin`, the same from three builds (`goldfish
 - Instructions fall by more than cycles on each deck. Why was not looked into.
 - Nothing is allocated otherwise within a game.
 - Other programs ran beside it: samples began at loads of up to 36. What that did is in the intervals of both kinds of pairs.
+
+#### `passes-1`: what each try did again, done once
+
+**Stated before it is measured.** The label's source is `insert-1`'s but for `pool.blood`. Three things within one question, each of which an earlier step of the same search had already settled:
+
+1. *The order of the pool's mana* was made for each try, its rank looked up by source each time. Nothing in a search changes the pool, so it is made once a question (`Search.ordered`), and a try takes from it what it may use, in that order: what is left of an ordered list is in order.
+2. *The mana that a path has tried* was a list emptied for each pip. Now each mana holds the last pip whose path tried it (`Search.seen`, `augment`), and the list is made once a try.
+3. *Generic* asked of each mana twice whether its source is in use, for those that are and then for those that are not. What the second pass meets untaken is of the others, if there is generic left to pay; so it takes what is left, and each pass ends when there is none.
+
+Each try is made as before, in the same order and of the same mana: no answer, no question of the trace and no counted search can change.
+
+The binary is `f5eb5ba4...`, `--lto thin`, the same from three builds (`goldfish_builds_step5_passes-1_run1.txt`).
+
+| Held | Result | Raw |
+|---|---|---|
+| Parity, questions and the counters, and the figures, the export's 10,000 games and 100,000 further ones, a deck | equal in every game of the three decks, all 48 counters | `goldfish_parity_step5_passes-1_{deck}_run1.json`, `.txt` |
+| The same answers as `insert-1`, 100,000 games a deck off the binary's own shuffles, records and figures | the same bytes, 6 of 6 | `goldfish_same_answers_step5_passes-1_run1.txt` |
+| The tests of the binary, 10,000 games and 40 random decks a draw | 1,273 passed | `goldfish_acceptance_step5_passes-1_run1.txt` |
+| 10 edits of the lines whose order or reach decides, each by itself | each fails at an assertion; one more, "a mark for each step of a path", stops the binary | `mutations_goldfish_step5_passes-1_run1.txt`, `_run2.txt` |
+
+**Against `insert-1`**, 2027-01-01, 05:15 to 05:47 UTC, the first sample at a load of 24.9: 40 pairs of each kind a deck, answers of figures, as settled before. `goldfish_pairs_step5_insert-1_passes-1_run1.json`, `.txt`. The one run made.
+
+|  | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Load before a sample | 18 to 42 | 10 to 33 | 6 to 22 |
+| **Cycles** | **-3.41%** (-3.87 to -2.73) | **-2.61%** (-3.57 to -2.06) | **-3.91%** (-4.62 to -3.38) |
+| control | +0.06% (-0.69 to +0.86) | -0.04% (-0.52 to +0.33) | -0.07% (-0.68 to +0.72) |
+| **Verdict, by cycles; by CPU time** | **gain**; gain | **gain**; gain | **gain**; gain |
+| Instructions | -5.88% (-5.93 to -5.81) | -3.87% (-3.92 to -3.85) | -7.63% (-7.67 to -7.59) |
+| control | +0.02% (-0.03 to +0.05) | +0.03% (0.00 to +0.06) | -0.01% (-0.04 to +0.04) |
+| CPU time | -3.21% (-3.98 to -2.48) | -2.52% (-3.23 to -2.11) | -4.12% (-4.68 to -3.75) |
+| control | +0.11% (-0.72 to +0.91) | -0.04% (-0.61 to +0.50) | -0.25% (-0.72 to +0.70) |
+| Wall time | -4.14% (-8.60 to +2.48) | -3.68% (-6.49 to -1.64) | -4.49% (-5.49 to -3.99) |
+| control | +1.07% (-0.93 to +6.76) | -0.19% (-1.27 to +1.10) | +0.38% (-0.93 to +1.95) |
+| Peak memory | +1.68% (-5.41 to +5.04) | -5.01% (-7.01 to +0.37) | +0.65% (-5.78 to +3.46) |
+| control | -1.56% (-8.51 to +4.56) | +3.14% (-0.83 to +3.96) | +1.46% (-2.95 to +6.90) |
+| Medians, before and now: cycles, billion | 8.36 and 7.99 | 14.62 and 14.42 | 16.19 and 15.68 |
+| instructions, billion | 23.45 and 22.08 | 46.52 and 44.71 | 51.53 and 47.60 |
+| CPU time, s; peak, MiB | 1.97 and 1.88; 15.0 and 15.0 | 3.48 and 3.45; 15.9 and 15.3 | 3.84 and 3.70; 18.1 and 18.0 |
+| Allocations a game, after a chunk's first; their kB | 9.61 and 9.61; 2.9 and 2.9 | 13.98 and 13.98; 3.3 and 3.3 | 78.49 and 78.50; 10.5 and 10.5 |
+
+- **Kept: fewer cycles on each deck, each interval wholly below the control's, by cycles and by CPU time alike**: 3.4%, 2.6% and 3.9%, that is 1.04x, 1.03x and 1.04x.
+- The edit that stops the binary marks a mana by the pip that is moved, not by the path: a path then goes round without end.

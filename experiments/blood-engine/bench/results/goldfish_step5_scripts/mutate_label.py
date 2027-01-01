@@ -56,6 +56,28 @@ EDITS = {
         "choices of as much combat in any order": (
             ("pool", "search.choices.sort_by {", "search.choices.sort_unstable_by {"),),
     },
+    "passes-1": {
+        "no edit": (),
+        "what comes stands before its equals": (("pool", "list[at - 1].key > new.key", "list[at - 1].key >= new.key"),),
+        "mana by rank alone": (("pool", MANA + "rank << 3 | mana.colours.len(), place", MANA + "rank << 3, place"),),
+        "mana in the pool's order": (("pool", "put_in_order(mut search.ordered, ", "search.ordered.push("),),
+        "every creature's mana is for every try": (("pool", "each.key >= ATTACKER << 3 &&", "false &&"),),
+        "no creature's mana is for any try": (
+            ("pool", "!search.chosen.contains(source) { continue }", "true { continue }"),),
+        "one mark for the paths of every pip": (
+            ("pool", "mut search.seen, pip + 1, pip)", "mut search.seen, 1, pip)"),),
+        "a mark for each step of a path": (("pool", "mut seen, path, paid - 1)", "mut seen, paid, paid - 1)"),),
+        "a pip that is paid is never moved to other mana": (
+            ("pool", "if paid == 0 || augment(mana, usable, pips, mut pays, mut seen, path, paid - 1) {",
+             "if paid == 0 {"),),
+        "generic by the cheapest alone": (
+            ("pool", "&& is_paying(search.paying, pool.mana[each.place].source) {", "{"),),
+        "generic by sources in use last": (
+            ("pool", "&& is_paying(search.paying, pool.mana[each.place].source) {",
+             "&& !is_paying(search.paying, pool.mana[each.place].source) {"),),
+        "generic by mana that pays already": (
+            ("pool", "if !search.used[each.place] {", "if search.pays[each.place] == 0 {"),),
+    },
 }
 RUNNER = """
 import sys
