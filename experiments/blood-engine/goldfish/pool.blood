@@ -1,8 +1,9 @@
 /// The turn's mana and its payments (`GoldfishManaPool`, `refresh_pool`,
 /// `board_mana`, `permanent_mana`).
 ///
-/// The search is Python's: the same tries in the same order, each counted
-/// (`Trace.matched`), and the first among equals wins where it does there. Of Python's
+/// The search is Python's: its tries in the same order, each counted (`Trace.matched`),
+/// and the first among equals wins where it does there. It ends with the first payment
+/// found; Python tries on, where nothing that it finds is taken (`Pool.allocate`). Of its
 /// pool this port has no one-shot mana and no mana made as one colour of several: the
 /// adapter refuses the cards that make them.
 ///
@@ -170,8 +171,6 @@ pub fn Pool.add(mut pool: Pool, colours: Colours) {
 pub struct Search {
     /// By mana of the pool: whether the payment found takes it.
     priv used: Vec<bool>
-    /// The same of the best of several.
-    priv best: Vec<bool>
     /// By mana of the pool: the pip it pays, plus one, and 0 for none.
     priv pays: Vec<u64>
     /// By mana of the pool: the last pip that tried it, plus one, and 0 for none.
@@ -219,7 +218,6 @@ priv struct Choice {
 pub fn Search.new() -> Search {
     Search {
         used: [],
-        best: [],
         pays: [],
         seen: [],
         ordered: [],
@@ -387,30 +385,19 @@ priv fn Pool.allocate(pool: Pool, mut search: Search, mut trace: Trace, cost: Co
         }
     }
     if !pool.match_pips(mut search, mut trace, cost) { return false }
+    if search.creatures.is_empty() { return true }      // one choice, and it is the try just made
     for size in 0..=search.creatures.len() {
         search.choose(size)
-        let least: Option<u64> = .None
-        for index in 0..search.choices.len() {
-            let choice = search.choices[index]
-            if least is .Some(combat) && choice.combat > combat { break }
+        for choice in search.choices {
             search.chosen.clear()
             for at in choice.from..choice.from + size {
                 let creature = search.creatures[search.places[at]]
                 if pool.mana[creature.place].source is .Some(source) { search.chosen.push(source) }
             }
-            if !pool.match_pips(mut search, mut trace, cost) { continue }
-            // Python looks for the fewest one-shot sources next. There are none, so its
-            // first try is the one just made, made again.
-            let again = pool.match_pips(mut search, mut trace, cost)
-            assert again
-            if least is .None {
-                least = .Some(choice.combat)
-                std.mem.swap(mut search.used, mut search.best)
-            }
-        }
-        if least is .Some(_) {
-            std.mem.swap(mut search.used, mut search.best)
-            return true
+            // The first that pays is the answer. Python tries it again, for the fewest
+            // one-shot sources, and then the others of as much combat, for fewer yet: there
+            // are none of those sources, so nothing it finds then can be better.
+            if pool.match_pips(mut search, mut trace, cost) { return true }
         }
     }
     assert false        // the last choice is all the creatures, which paid above

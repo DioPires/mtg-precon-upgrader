@@ -78,6 +78,23 @@ EDITS = {
         "generic by mana that pays already": (
             ("pool", "if !search.used[each.place] {", "if search.pays[each.place] == 0 {"),),
     },
+    "tries-1": {
+        "no edit": (),
+        "one creature is as none": (
+            ("pool", "if search.creatures.is_empty() {", "if search.creatures.len() < 2 {"),),
+        "the try with every creature is the answer": (("pool", "if search.creatures.is_empty() {", "if true {"),),
+        "the try with no creature is made again": (("pool", "if search.creatures.is_empty() {", "if false {"),),
+        "a try without creatures is left out": (
+            ("pool", "for size in 0..=search.creatures.len() {", "for size in 1..=search.creatures.len() {"),),
+        "what pays is tried again": (
+            ("pool", "if pool.match_pips(mut search, mut trace, cost) { return true }",
+             "if pool.match_pips(mut search, mut trace, cost) {\n"
+             "                return pool.match_pips(mut search, mut trace, cost)\n            }"),),
+        "choices in the order they are made": (("pool", CHOICES, ""),),
+        "choices of as much combat in any order": (
+            ("pool", "search.choices.sort_by {", "search.choices.sort_unstable_by {"),),
+        "creatures in the pool's order": (("pool", "put_in_order(mut search.creatures, ", "search.creatures.push("),),
+    },
 }
 RUNNER = """
 import sys
@@ -87,7 +104,8 @@ sys.path[:0] = [BASE + "adapter", BASE + "bench", BASE + "tests", BASE + "bench/
 import pytest, goldfish_run, outcome, run
 binary, label = Path(sys.argv[1]), sys.argv[2]
 goldfish_run.STAGES[label] = goldfish_run.STAGES[label]._replace(binary=binary, sha1=run.sha1(binary.read_bytes()))
-sys.exit(pytest.main(["-q", "-p", "no:cacheprovider", "--no-header", "-k", f"{label} and not the_one_listed" + " and ".join(["", *sys.argv[3:]]),
+sys.exit(pytest.main(["-q", "-p", "no:cacheprovider", "--no-header", "-k",
+                      f"{label} and not the_one_listed" + " and ".join(["", *sys.argv[3:]]),
                       *(BASE + f"tests/test_goldfish_{each}.py"
                         for each in ("figures_blood", "blood", "same_answers"))], plugins=[outcome]))
 """

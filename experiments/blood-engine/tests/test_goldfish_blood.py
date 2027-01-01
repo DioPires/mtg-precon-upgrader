@@ -96,7 +96,7 @@ class Plays(NamedTuple):
 
 def answers(binary: Path, request: Request, python: list[list[Game]]) -> bool:
     found = goldfish_run.played(binary, request).answer.chunks
-    return found == [goldfish_run.as_counted_by(binary, games) for games in python]
+    return found == [goldfish_run.as_counted_by(binary, games, own) for games, own in zip(python, found, strict=True)]
 
 
 PLAYS = [Plays(label, DECKS[deck_id], TABLES_OF[deck_id])
@@ -137,10 +137,10 @@ def test_the_exports_games_and_the_published_figures(plays, monkeypatch):
     monkeypatch.setattr(goldfish_reference.exporter, "GOLDFISH_GAMES", GOLDFISH_GAMES)
     label, deck, tables = plays
     games, orders, python = exports(deck.deck_id)
-    games = [goldfish_run.as_counted_by(plays.binary, chunk) for chunk in games]
     assert sum(map(len, games)) == GOLDFISH_GAMES
     loads = os.getloadavg()[0]
     traced = goldfish_run.played(plays.binary, request_of(tables, orders, "digest"))
+    games = [goldfish_run.as_counted_by(plays.binary, *each) for each in zip(games, traced.answer.chunks, strict=True)]
     for index, chunk in enumerate(games):                       # by chunk and by game, so that a failure is short
         for number, game in enumerate(chunk):
             assert traced.answer.chunks[index][number] == game, f"chunk {index}, game {number}"
@@ -165,19 +165,63 @@ def test_each_question_and_each_kind_of_deal(plays):
     _, deck, tables = plays
     seeded = Seeded(seed=5, games=60)
     games, orders = goldfish_reference.play(deck, seeded, "full")
-    games = goldfish_run.as_counted_by(plays.binary, games)
     kept = [game[0] for game in orders.games if len(game) == 1]
     hands = Dealt(games=[Start(hand=order[:-8:-1], library=order[:-7]) for order in kept])
-    dealt = goldfish_run.as_counted_by(plays.binary, goldfish_reference.play(deck, hands, "full")[0])
+    dealt, _ = goldfish_reference.play(deck, hands, "full")
     alone = [Orders(games=[game]) for game in orders.games]     # no game leaves the next one anything
     found = goldfish_run.played(plays.binary, request_of(
         tables, [orders, hands, *alone, orders], "full")).answer.chunks
+    games, dealt = (goldfish_run.as_counted_by(plays.binary, *each) for each in ((games, found[0]), (dealt, found[1])))
     for game, played in zip(games, found[0]):
         for number, (question, asked) in enumerate(zip(game.work.questions, played.work.questions)):
             assert asked == question, f"question {number}"
         assert played == game
     assert found == [games, dealt, *([game] for game in games), games]
     assert {game.shuffles for game in games} == {1, 2, 3} and all(game.work.questions for game in games)
+
+
+# Who looks on for the preferred payment once the first try has paid, of the labels that leave out tries.
+LOOKS_ON = {"tries-1": ("can_cast", "pay")}
+
+
+@pytest.mark.parametrize("plays", [each for each in PLAYS if each.label in goldfish_run.FEWER_TRIES],
+                         ids=lambda plays: f"{plays.label}-{plays.deck.deck_id}")
+def test_how_many_tries_a_search_makes(plays, monkeypatch):
+    """As many as its answer hangs on, worked out off Python's own: the mana that each was allowed, and whether it
+    paid. Elsewhere the count is held only to be no more than Python's."""
+    pool = goldfish_reference.exporter.GoldfishManaPool
+    allocate, payment = pool._allocate, pool._payment
+    searches = []                       # of each, who asks, and its tries
+
+    def searched(pool, pips):
+        searches.append((sys._getframe(1).f_code.co_name, []))
+        return allocate(pool, pips)
+
+    def tried(pool, colours, need, by_source, allowed):
+        found = payment(pool, colours, need, by_source, allowed)
+        searches[-1][1].append((set(allowed), found is not None))
+        return found
+
+    def needed(asks: str, tries: list) -> int:
+        if not tries:
+            return 0
+        [(every, pays), *rest] = tries
+        if not pays or rest[0][0] == every or asks not in LOOKS_ON[plays.label]:
+            return 1                    # it pays by no try; no creature is there to choose; or that it pays is all
+        return 1 + [pays for _, pays in rest].index(True) + 1
+    monkeypatch.setattr(pool, "_allocate", searched)
+    monkeypatch.setattr(pool, "_payment", tried)
+    orders, expected, made = [], [], 0
+    for seed in range(40):
+        searches.clear()
+        [game], order = goldfish_reference.play(plays.deck, Seeded(seed=seed, games=1), "digest")
+        assert {asks for asks, _ in searches} == {"can_cast", "pay"}
+        orders.append(order)
+        expected.append(sum(needed(*search) for search in searches))
+        made += game.work.match
+    found = goldfish_run.played(plays.binary, request_of(plays.tables, orders, "digest")).answer.chunks
+    assert [game.work.match for [game] in found] == expected
+    assert 0 < sum(expected) < made
 
 
 @cache
@@ -243,7 +287,7 @@ def test_a_deck_drawn_at_random(pythons_games, plays, draw, seed):
     found = goldfish_run.played(plays.binary, request_of(changed, [orders], "full")).answer.chunks
     for number, (question, asked) in enumerate(zip(*(game.work.questions for game in (games[0], found[0][0])))):
         assert asked == question, f"question {number} of the first game"
-    assert found == [goldfish_run.as_counted_by(plays.binary, games)]
+    assert found == [goldfish_run.as_counted_by(plays.binary, games, found[0])]
 
 
 @pytest.mark.parametrize("medallion, horn", [("colourless", "noncreature"), ("colourless7", "artifact"),
@@ -295,7 +339,7 @@ def game_of_a_hand(binary, hand: list[int], cards: dict[int, dict], library: lis
         games, _ = goldfish_reference.play(deck, deal, "full")
     found = goldfish_run.played(binary, request_of(changed, [deal], "full")).answer.chunks[0][0]
     assert found.work.questions == games[0].work.questions
-    assert [found] == goldfish_run.as_counted_by(binary, games)
+    assert [found] == goldfish_run.as_counted_by(binary, games, [found])
     return games[0]
 
 
@@ -427,7 +471,7 @@ def of_the_hatchery(binary: Path, hand: list[str], library: list[str], tables: T
         [game], _ = goldfish_reference.play(deck, deal, "full")
     [[found]] = goldfish_run.played(binary, request_of(changed, [deal], "full")).answer.chunks
     assert found.work.searches == game.work.searches        # by itself, so that a failure names the count
-    assert found == game
+    assert [found] == goldfish_run.as_counted_by(binary, [game], [found])
     return game
 
 

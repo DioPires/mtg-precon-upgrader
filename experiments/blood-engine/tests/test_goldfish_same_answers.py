@@ -16,6 +16,7 @@ without; that they are right is another file's (tests/test_goldfish_figures_bloo
 """
 
 import json
+import re
 import subprocess
 from itertools import pairwise
 
@@ -45,6 +46,18 @@ def answer(label: str, request: Request, **more) -> bytes:
     done.stderr = done.stderr.decode()
     goldfish_run.times_of(done, len(request.chunks))
     return done.stdout
+
+
+TRIES = re.compile(rb'(?<="match":)[0-9]+')
+
+
+def without_tries(answered: bytes) -> bytes:
+    return TRIES.sub(b"", answered)
+
+
+def tries(answered: bytes) -> list[int]:
+    """By game, how many tries its searches for a payment made."""
+    return list(map(int, TRIES.findall(answered)))
 
 
 @pytest.mark.parametrize("before, now, deck_id", PAIRS)
@@ -85,7 +98,8 @@ def test_a_binary_sends_the_figures_of_the_one_before_it(before, now, deck_id):
 @pytest.mark.parametrize("before, now, deck_id", PAIRS)
 def test_each_trace_each_deal_and_an_answer_that_is_named(before, now, deck_id):
     """Of four chunks of 40 games. The binaries from before the searches were counted answer a trace with fewer counts,
-    so theirs are compared with the trace off alone."""
+    so theirs are compared with the trace off alone; one that leaves out tries of a search makes fewer, and answers
+    the same beside their count."""
     deck = goldfish_reference.load(deck_id)
     tables = tables_of(deck.decklist, deck.context, deck.threshold)
     seeded = [Seeded(seed=seed, games=40) for seed in range(11, 15)]
@@ -96,11 +110,14 @@ def test_each_trace_each_deal_and_an_answer_that_is_named(before, now, deck_id):
     for trace in ["off"] if before in goldfish_run.WITHOUT_SEARCHES else ["off", "digest", "full"]:
         for kind, chunks in deals.items():
             request = request_of(tables, chunks, trace=trace)
-            expected = answer(before, request)
-            same = answer(now, request) == expected
+            expected, found = answer(before, request), answer(now, request)
+            fewer = trace != "off" and now in goldfish_run.FEWER_TRIES
+            same = found == expected if not fewer else without_tries(found) == without_tries(expected)
             assert same, f"{kind}, trace {trace}: {now} answers otherwise than {before}"
+            if fewer:           # or as many: a deck whose creatures make no mana has none to leave out after tries-1
+                assert all(map(int.__le__, tries(found), tries(expected)))
             if now in goldfish_run.WITH_FIGURES:
-                same = answer(now, request, answer="records") == expected
+                same = answer(now, request, answer="records") == found
                 assert same, f"{kind}, trace {trace}, records asked for by name: otherwise than {before}"
 
 

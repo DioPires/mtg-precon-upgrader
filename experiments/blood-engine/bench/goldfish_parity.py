@@ -10,7 +10,9 @@ A chunk is ``--games`` games of one seed, from ``--first-seed`` on; by default 1
 chunks of 625 games, off the seeds after the export's sixteen. In each, Python
 plays, and the binary plays the libraries that Python's shuffles gave. A game is
 compared whole: its record, the libraries it took, the CRC-32 of its questions and
-its counts of work. The first chunk that differs stops the run.
+its counts of work; of a label that leaves out tries of a search
+(``goldfish_run.FEWER_TRIES``) the count of those is to be no more than Python's. The
+first chunk that differs stops the run.
 
 A label that sends figures (``goldfish_run.WITH_FIGURES``) is asked for those too, with no
 trace, chunk by chunk, and of the export's own chunks beside the further ones: once of the
@@ -109,8 +111,10 @@ def play(deck_id: str, binary: Path | None, figures: bool, chunk: Seeded) -> Pla
     def of_the_binary(deals: Deals, **asked) -> list[Game] | Figures:
         tables = tables_of(deck.decklist, deck.context, deck.threshold)
         return goldfish_run.played(binary, request_of(tables, [deals], **asked)).answer.chunks[0]
-    difference = binary and first_difference(goldfish_run.as_counted_by(binary, python),
-                                             of_the_binary(orders, trace="digest"))
+    difference = None
+    if binary:
+        found = of_the_binary(orders, trace="digest")
+        difference = first_difference(goldfish_run.as_counted_by(binary, python, found), found)
     wrong = next((f"{key}, of {deals.kind}," for deals in (orders, Dealt(games=starts))
                   if (key := goldfish_merge.not_of_the_games(of_the_binary(deals, answer="figures"), python))),
                  None) if figures else None
@@ -178,7 +182,9 @@ def main():
                            "deals": [Orders.kind, Dealt.kind]} if with_figures else None})
         print(f"{'this Python' if pinned else args.label}, {args.deck}: {games} games off the seeds {seeds.start} to "
               f"{seeds.stop - 1}: every record{' and library' if pinned else ', digest and count of work'} is "
-              f"{'the pinned ' if pinned else ''}Python's")
+              f"{'the pinned ' if pinned else ''}Python's"
+              + (", but for the tries of a search, in no game more than Python's"
+                 if args.label in goldfish_run.FEWER_TRIES and not pinned else ""))
         if with_figures:
             print(f"  the figures of each of the {len(further + exports)} chunks, the export's {len(exports)} among "
                   "them, are those of Python's games, dealt as libraries and from after the mulligan")

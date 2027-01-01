@@ -14,7 +14,7 @@ from goldfish_wire import Answer, FiguresAnswer, Game, Request, decoded, sent
 # tests run each of them, by ``run.binary_of(label, stages=STAGES)``. Built in
 # ``folder`` by ``blood build FLAGS -o BINARY``.
 ANVIL, ZADA, BROODFIRE, FIGURES, STRICT = "anvil-2", "zada-3", "broodfire-2", "figures-1", "strict-1"
-INSERT, PASSES = "insert-1", "passes-1"
+INSERT, PASSES, TRIES = "insert-1", "passes-1", "tries-1"
 STAGES = {
     # anvil-chorus, the whole game. Its first binary, "anvil", did
     # less than Python at five places (results-stage2.md, "Step 1, after its first review"); its source has no commit.
@@ -47,6 +47,10 @@ STAGES = {
     PASSES: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                       run.EXPERIMENT / "goldfish" / "build" / "passes-1" / "goldfish",
                       "f5eb5ba4e679fef2e5d36b62a2401e56bd050493"),
+    # The same games and payments, and fewer tries: a search for a payment ends with the first that pays.
+    TRIES: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+                     run.EXPERIMENT / "goldfish" / "build" / "tries-1" / "goldfish",
+                     "e798da8d0a45dd9ebbf1bbff04e757c28e0b9d1c"),
 }
 # The decks whose tables each reads: a binary refuses the fields that came after it.
 PLAYS = {ANVIL: ("anvil-chorus",), ZADA: ("anvil-chorus", "zada-hedron-grinder"),
@@ -54,7 +58,8 @@ PLAYS = {ANVIL: ("anvil-chorus",), ZADA: ("anvil-chorus", "zada-hedron-grinder")
          FIGURES: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery"),
          STRICT: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery"),
          INSERT: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery"),
-         PASSES: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery")}
+         PASSES: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery"),
+         TRIES: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery")}
 
 
 def playing(deck_id: str) -> list[str]:
@@ -65,13 +70,22 @@ def playing(deck_id: str) -> list[str]:
 WITHOUT_SEARCHES = (ANVIL, ZADA)        # those from before the binary counts ``goldfish_trace.Searches``
 WITHOUT_FIGURES = (ANVIL, ZADA, BROODFIRE)      # those from before the answer of figures: they refuse a request for it
 WITH_FIGURES = tuple(label for label in STAGES if label not in WITHOUT_FIGURES)
+# Those that leave out tries of a search for a payment whose answer is known: in no game more than the one before it,
+# nor than Python (results-stage2.md, "Tries of the search that the port leaves out").
+FEWER_TRIES = (TRIES,)
 
 
-def as_counted_by(binary: Path, games: list[Game]) -> list[Game]:
-    """Python's games as the binary answers them: without the searches where it does not count them."""
-    if binary not in [STAGES[label].binary for label in WITHOUT_SEARCHES]:
-        return games
-    return [replace(game, work=game.work and replace(game.work, searches=None)) for game in games]
+def as_counted_by(binary: Path, games: list[Game], found: list[Game]) -> list[Game]:
+    """Python's games as the binary answers them, whose answer is ``found``: without the searches where it does not
+    count them, and where it leaves out tries of a search with ``found``'s count of those, if that is not more than
+    Python's, and none only where Python makes none."""
+    if binary in [STAGES[label].binary for label in WITHOUT_SEARCHES]:
+        return [replace(game, work=game.work and replace(game.work, searches=None)) for game in games]
+    if binary in [STAGES[label].binary for label in FEWER_TRIES]:
+        return [replace(game, work=replace(game.work, match=own.work.match))
+                if game.work and own.work and min(game.work.match, 1) <= own.work.match <= game.work.match else game
+                for game, own in zip(games, found)] + games[len(found):]
+    return games
 
 
 class Result(NamedTuple):

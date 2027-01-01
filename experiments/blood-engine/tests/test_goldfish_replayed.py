@@ -133,7 +133,7 @@ def replaying(binary, replayed: list):
         tables = goldfish_tables.tables_of([names[card] for card in hand + library], context, threshold)
         request = request_of(tables, [Dealt(games=[Start(hand=hand, library=library)])], "full")
         [[found]] = goldfish_run.played(binary, request).answer.chunks
-        replayed.append((found, *goldfish_run.as_counted_by(binary, [python])))
+        replayed.append((found, *goldfish_run.as_counted_by(binary, [python], [found])))
         by_turn = {turn: {field: float(value) if field in goldfish_reference.FLOATS else value
                           for field, value in zip(TURN_FIELDS, values)}
                    for turn, values in enumerate(found.turns, 1)}

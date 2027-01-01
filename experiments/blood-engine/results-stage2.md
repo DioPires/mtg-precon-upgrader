@@ -3509,3 +3509,61 @@ The binary is `f5eb5ba4...`, `--lto thin`, the same from three builds (`goldfish
 
 - **Kept: fewer cycles on each deck, each interval wholly below the control's, by cycles and by CPU time alike**: 3.4%, 2.6% and 3.9%, that is 1.04x, 1.03x and 1.04x.
 - The edit that stops the binary marks a mana by the pip that is moved, not by the path: a path then goes round without end.
+
+#### `tries-1`: no try after the answer is known
+
+**Stated before it is measured. This label leaves out counted searches**: it makes fewer of the tries that Python counts as `_match`. The plan allows it where it is said, and then holds the label by parity: every record, every question of a payment with its answer, and each of the 47 other counters stay Python's. The source is the label's before but for `pool.blood` (`Pool.allocate`). Python makes, and the port made with it:
+
+1. a first try with every creature's mana, which says whether the cost can be paid at all. *Where no creature could attack*, the one choice after it is the same mana: the same try. It is not made.
+2. a try of each choice of creatures, from the fewest and the least combat. *The first that pays is tried once more*, for the fewest one-shot sources (`fewest_once`); the port has none, so this is the same try. It is not made.
+3. *the other choices of as much combat*, for one with fewer one-shot sources. There are none, so none of these can take the first's place. They are not tried.
+
+So the search ends with the first payment that it finds, and that is Python's. What a count of `match` is held to is under "Tries of the search that the port leaves out", below.
+
+The binary is `e798da8d...`, `--lto thin`, the same from three builds (`goldfish_builds_step5_tries-1_run1.txt`).
+
+| Held | Result | Raw |
+|---|---|---|
+| Parity, questions and the counters, and the figures, the export's 10,000 games and 100,000 further ones, a deck | every record, every question with its answer and 47 counters equal in every game of the three decks; of tries no more than Python's in any game | `goldfish_parity_step5_tries-1_{deck}_run1.json`, `.txt` |
+| The same answers as `passes-1`, 100,000 games a deck off the binary's own shuffles, records and figures | the same bytes, 6 of 6 | `goldfish_same_answers_step5_tries-1_run1.txt` |
+| The tests of the binary, 10,000 games and 40 random decks a draw | 1,276 passed | `goldfish_acceptance_step5_tries-1_run1.txt` |
+| 8 edits of the lines whose order or reach decides, each by itself | each fails at an assertion | `mutations_goldfish_step5_tries-1_run1.txt` |
+
+**Against `passes-1`**, 2027-01-01, 05:47 to 06:12 UTC, the first sample at a load of 12.0: 40 pairs of each kind a deck, answers of figures, as settled before. `goldfish_pairs_step5_passes-1_tries-1_run1.json`, `.txt`. The one run made.
+
+|  | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Load before a sample | 9 to 17 | 7 to 15 | 8 to 29 |
+| **Cycles** | **-10.87%** (-11.91 to -9.37) | **-8.06%** (-8.45 to -7.03) | **-9.74%** (-10.30 to -9.13) |
+| control | -0.19% (-1.24 to +1.18) | -0.49% (-1.55 to +0.50) | -1.17% (-1.73 to -0.68) |
+| **Verdict, by cycles; by CPU time** | **gain**; gain | **gain**; gain | **gain**; gain |
+| Instructions | -19.52% (-19.56 to -19.48) | -12.89% (-12.90 to -12.85) | -14.56% (-14.60 to -14.52) |
+| control | 0.00% (-0.05 to +0.04) | -0.01% (-0.05 to +0.06) | -0.06% (-0.07 to -0.02) |
+| CPU time | -11.18% (-12.09 to -8.83) | -8.12% (-8.57 to -7.28) | -9.68% (-10.54 to -8.76) |
+| control | -0.30% (-1.18 to +0.90) | -0.64% (-1.77 to +1.27) | -1.09% (-1.67 to -0.47) |
+| Wall time | -11.54% (-12.38 to -8.41) | -8.06% (-8.72 to -6.67) | -10.04% (-11.09 to -8.67) |
+| control | -0.24% (-2.34 to +1.49) | -0.82% (-2.31 to +1.56) | -1.78% (-2.46 to -0.95) |
+| Peak memory | +5.28% (-2.69 to +8.62) | +1.71% (-0.66 to +7.66) | -1.89% (-4.19 to -0.20) |
+| control | -3.73% (-15.08 to +8.76) | -4.54% (-6.95 to -0.01) | +1.01% (-1.14 to +5.74) |
+| Medians, before and now: cycles, billion | 6.57 and 6.12 | 13.10 and 12.18 | 16.87 and 14.95 |
+| instructions, billion | 21.98 and 17.71 | 44.58 and 38.85 | 47.73 and 40.78 |
+| CPU time, s; peak, MiB | 1.57 and 1.45; 15.2 and 15.3 | 3.12 and 2.90; 15.7 and 16.0 | 4.03 and 3.58; 19.3 and 19.0 |
+| Allocations a game, after a chunk's first; their kB | 9.61 and 9.61; 2.9 and 2.9 | 13.98 and 13.98; 3.3 and 3.3 | 78.50 and 78.50; 10.5 and 10.5 |
+
+- **Kept: fewer cycles on each deck, each interval wholly below the control's, by cycles and by CPU time alike**: 10.9%, 8.1% and 9.7%, that is 1.12x, 1.09x and 1.11x.
+- On broodfire-hatchery the control's own interval does not hold zero (-1.73% to -0.68%): both its sides are one binary, and the side called `again` took about 1% fewer cycles than the other whichever of the two ran first. Why is not known; the gain is far outside it.
+- On anvil-chorus the medians of the two sides are 7.0% apart, and the median of the pairs' ratios is 10.9%. The ratios are what the rule goes by; both are far outside the control's.
+- Tries a game, in the export's 10,000 games (`tries.py`, `goldfish_tries_step5_run1.txt`): 86.8 to 29.1, 119.9 to 40.4 and 137.9 to 71.2, that is 0.33, 0.34 and 0.52 of Python's.
+
+### Tries of the search that the port leaves out
+
+From `tries-1` on. Python counts a try of its search as `_match`, and the port counted each as the trace's `match`; so this is the first counter of the 48 that the port no longer repeats. It is another thing than the small look-ups above, which nothing counts: the plan of step 5 allows a change that skips a counted search where that is said, and holds it by parity.
+
+| Left out | Why its answer is known | Since |
+|---|---|---|
+| The one choice of creatures where there is no creature to choose | the first try allowed the same mana | `tries-1` |
+| The try of the choice that pays, made again for the fewest one-shot sources (`fewest_once`) | the port has no one-shot source (the adapter refuses them), so it is the same try | `tries-1` |
+| The other choices of as much combat, after one that pays | none can have fewer one-shot sources than none | `tries-1` |
+
+- **What is still held**: the records, each question of a payment with its answer, and the 47 other counters, `payments` (how often the search is begun) among them, equal to Python's wherever they were.
+- **What a count of tries is held to**: everywhere, no more than Python's in any game, and none only where Python makes none (`goldfish_run.as_counted_by`); no more than the label's before in any game (`test_goldfish_same_answers.py`); and in 120 games, 40 a deck, exactly the number worked out off Python's own tries, by what mana each was allowed and whether it paid, less those of the table (`test_how_many_tries_a_search_makes`). A search that made one try too many in a game that only the first two see would pass.

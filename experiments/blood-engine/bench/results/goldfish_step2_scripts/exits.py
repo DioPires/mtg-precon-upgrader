@@ -11,6 +11,8 @@ otherwise  the same question by another structure: a list gone through where Pyt
 left       what Python does and the port does not: a row of passes.py
 differs    a search that Python makes and the port makes otherwise, or not at all: the same answer, and no counter for
            it. In results-stage2.md, "Searches the port makes differently, known": accepted 2026-12-31
+tries      Python goes on from here with tries of `_match`, which the trace counts, and the port does not: their answer
+           is known. In results-stage2.md, "Tries of the search that the port leaves out"
 loop       listed for its place alone: no verdict on what it goes through
 
 What it does not see: what is done inside a loop, so work moved from one loop into another while both stay, or taken out
@@ -438,14 +440,13 @@ VERDICTS = [
      5155, 'otherwise', 'a dict by source'),
     ('pool', 1, 'if !pool.match_pips(mut search, mut trace, cost) { return false }',
      5160, 'stops', 'all the sources together do not pay'),
+    ('pool', 1, 'if search.creatures.is_empty() { return true }',
+     5180, 'tries', 'the one choice, which is the same try, and fewest_once'),
     ('pool', 1, 'for size in 0..=search.creatures.len() {', 0, 'loop', ''),
-    ('pool', 2, 'for index in 0..search.choices.len() {', 0, 'loop', ''),
-    ('pool', 3, 'if least is .Some(combat) && choice.combat > combat { break }',
-     5178, 'stops', 'more combat than the best'),
+    ('pool', 2, 'for choice in search.choices {', 0, 'loop', ''),
     ('pool', 3, 'for at in choice.from..choice.from + size {', 0, 'loop', ''),
-    ('pool', 3, 'if !pool.match_pips(mut search, mut trace, cost) { continue }',
-     5180, 'stops', 'this choice does not pay'),
-    ('pool', 3, 'return true', 5187, 'stops', 'the best of the fewest creatures that can pay'),
+    ('pool', 3, 'if pool.match_pips(mut search, mut trace, cost) { return true }',
+     5182, 'tries', 'fewest_once, and then the choices of as much combat'),
     ('pool', 1, 'for place in 0..size {', 0, 'loop', ''),
     ('pool', 1, 'loop {', 0, 'loop', ''),
     ('pool', 2, 'for at in from..from + size {', 0, 'loop', ''),

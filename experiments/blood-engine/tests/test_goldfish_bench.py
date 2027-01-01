@@ -193,8 +193,31 @@ def test_further_games_are_held_to_pythons(tmp_path):
     assert shown["lands"] == sum(any(turn[0] for turn in game.turns) for game in games) == 60
     assert shown["line 0"] == sum(game.assembly[0] is not None for game in games)
     assert shown["comboLethal"] == 0
-    assert "every record, digest and count of work is Python's" in done.stdout
+    assert "every record, digest and count of work is Python's\n" in done.stdout
     assert report["figures"] is None and "figures" not in done.stdout       # which this label does not send
+
+
+def test_a_label_that_leaves_out_tries_is_said_to(tmp_path):
+    label = goldfish_run.FEWER_TRIES[-1]
+    done = script("goldfish_parity.py", "--label", label, "--chunks", 1, "--games", 20, "--json", tmp_path / "out")
+    assert (done.returncode, done.stderr) == (0, "")
+    assert "count of work is Python's, but for the tries of a search, in no game more than Python's\n" in done.stdout
+
+
+@pytest.mark.parametrize("more", [1, None], ids=["one more than Python's", "none"])
+def test_a_count_of_tries_that_cannot_be_is_told(more):
+    """Of a label that leaves out tries of a search: its count is taken for Python's from one try to all of them."""
+    label = goldfish_run.FEWER_TRIES[-1]
+    games, _ = goldfish_reference.play(goldfish_reference.load("anvil-chorus"), Seeded(seed=5, games=2), "digest")
+    made = games[1].work.match
+
+    def first_that_differs(tries: int) -> int | None:
+        work = dataclasses.replace(games[1].work, match=tries)
+        found = [games[0], dataclasses.replace(games[1], work=work)]
+        binary = goldfish_run.STAGES[label].binary
+        return goldfish_parity.first_difference(goldfish_run.as_counted_by(binary, games, found), found)
+    assert made > 1 and [first_that_differs(tries) for tries in (1, made)] == [None, None]
+    assert first_that_differs(made + more if more else 0) == 1
 
 
 # goldfish_parity.py with a label more, whose binary is another program, and 32 games for the export's.

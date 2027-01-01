@@ -43,6 +43,10 @@ The counters are a game's calls of four functions, whoever makes them: ``_match`
 (the inner search), ``refresh_pool``, ``combo_line_costs`` and
 ``assembly_tutor_cost``; and ``Searches``.
 
+A binary of ``goldfish_run.FEWER_TRIES`` leaves out calls of ``_match`` whose answer is
+known, and counts those that it makes (results-stage2.md, "Tries of the search that the
+port leaves out"): no more than Python in any game.
+
 What needs a counter of ``Searches``: a search, a scan or a count of the game's
 zones, board, lines or payments that Python makes also where what the game has already
 found out says what it will give, or where nothing uses it. A port that leaves such a
