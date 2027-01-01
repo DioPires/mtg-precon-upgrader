@@ -678,7 +678,7 @@ priv fn combo_line_of(numbers: goldfish.ids.Numbers, given: goldfish.wire.ComboL
         for supply in piece.supplies {
             supplies.push(Supply {
                 card: card_at(numbers, supply.card)?,
-                role: supply.role,
+                role: goldfish.wire.Role.of(supply.role)?,
                 cost: cost_of(supply.cost, "a piece's supply")?,
             })
         }

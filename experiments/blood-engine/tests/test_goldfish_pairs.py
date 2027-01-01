@@ -34,10 +34,10 @@ def compared(monkeypatch, out, before: str, now: str, *options: str, pairs: int 
     return json.loads(out.read_text()) if out.exists() else {}, code
 
 
-def listed(monkeypatch, path, script: str) -> str:
-    """A binary of the test's own that plays anvil-chorus, its label the file's name: a shell script, the listed
+def listed(monkeypatch, path, script: str, label: str = BROODFIRE) -> str:
+    """A binary of the test's own that plays anvil-chorus, its label the file's name: a shell script, the label's
     binary $GOLDFISH in it."""
-    path.write_text(f"#!/bin/sh\nGOLDFISH='{run.binary_of(BROODFIRE, stages=goldfish_run.STAGES)}'\n{script}\n")
+    path.write_text(f"#!/bin/sh\nGOLDFISH='{run.binary_of(label, stages=goldfish_run.STAGES)}'\n{script}\n")
     path.chmod(0o755)
     monkeypatch.setitem(goldfish_run.STAGES, path.name,
                         run.Stage("0" * 8, path.parent, (), path, run.sha1(path.read_bytes())))
@@ -79,6 +79,34 @@ def test_the_command_line_reports_every_deck_that_both_play_with_its_control(tmp
         # Another deck is another game, and has records of its own.
         assert len({deck["records_sha256"] for deck in report["decks"]}) == len(decks)
         assert done.stdout.count("the answers are the same bytes") == len(decks)
+
+
+def test_both_are_asked_for_figures(monkeypatch, tmp_path):
+    """Where they are asked for, and told of the deck: without the option nothing but the records is."""
+    figures, asked = goldfish_run.FIGURES, tmp_path / "asked"
+    tee = listed(monkeypatch, tmp_path / "tee", f'tee -a "{asked}" | "$GOLDFISH"', figures)
+    monkeypatch.setattr(goldfish_run, "WITH_FIGURES", (figures, tee))
+    report, code = compared(monkeypatch, tmp_path / "pairs.json", figures, tee, "--answer", "figures")
+    assert (code, [(deck["deck"], deck["answer"], deck["same_bytes"]) for deck in report["decks"]]) == (
+        None, [("anvil-chorus", "figures", True)])
+    assert asked.read_text().count('"answer":"figures"') == 2       # the warm-up's and the pair's
+    [deck], [other] = report["decks"], compared(monkeypatch, tmp_path / "records.json", figures, tee)[0]["decks"]
+    assert other["answer"] == "records" and asked.read_text().count('"answer"') == 2
+    assert deck["records_sha256"] != other["records_sha256"]
+
+
+def test_figures_of_other_games_are_not_compared(monkeypatch, tmp_path):
+    other = listed(monkeypatch, tmp_path / "other", 'sed "s/\\"seed\\":1/\\"seed\\":2/g" | "$GOLDFISH"',
+                   goldfish_run.FIGURES)
+    monkeypatch.setattr(goldfish_run, "WITH_FIGURES", (goldfish_run.FIGURES, other))
+    assert compared(monkeypatch, tmp_path / "pairs.json", goldfish_run.FIGURES, other, "--answer", "figures") == (
+        {}, f"anvil-chorus: other gives other records than the first sample, {goldfish_run.FIGURES}'s")
+
+
+def test_figures_of_a_binary_that_sends_none_are_refused(monkeypatch, tmp_path, capsys):
+    assert compared(monkeypatch, tmp_path / "pairs.json", BROODFIRE, goldfish_run.FIGURES, "--answer", "figures") == (
+        {}, 2)
+    assert "--answer: broodfire-2 sends no figures" in capsys.readouterr().err
 
 
 def test_a_deck_that_one_of_them_does_not_play_is_refused(monkeypatch, tmp_path, capsys):

@@ -1,0 +1,11 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_pairs.py 'the answer that is asked for is dropped' 'what sends none is not named'
+Settings: two more edits of the option --answer; untimed
+Fri Jan  1 01:51:25 UTC 2027
+ 1:51  up 14 days, 16:52, 12 users, load averages: 28.12 15.93 10.02
+the answer that is asked for is dropped: exit code 1; 1 failed, 17 passed, 109 deselected in 8.76s
+    test_goldfish_pairs.py::test_both_are_asked_for_figures - AssertionError: assert (None, [('anv...ords', True)]) == (None, [('anv...ures', True)])
+what sends none is not named: exit code 1; 1 failed, 17 passed, 109 deselected in 12.67s
+    test_goldfish_pairs.py::test_figures_of_a_binary_that_sends_none_are_refused - AssertionError: assert '--answer: broodfire-2 sends no figures' in 'usage: goldfish_pairs.py [-h] --before LABEL --now LABEL [--decks ID [ID
+Exit code: 0
+Fri Jan  1 01:51:47 UTC 2027
+ 1:51  up 14 days, 16:52, 12 users, load averages: 26.13 16.22 10.26

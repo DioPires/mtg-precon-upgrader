@@ -1,0 +1,15 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_pairs.py 'no edit' 'figures are not asked for' 'figures have the same fingerprint' 'figures are asked of a label that sends none'
+Settings: the edits of the option --answer, and the control; untimed
+Fri Jan  1 01:50:14 UTC 2027
+ 1:50  up 14 days, 16:50, 12 users, load averages: 18.22 11.13 7.92
+no edit: exit code 0; 18 passed, 109 deselected in 14.21s
+figures are not asked for: exit code 1; 2 failed, 16 passed, 109 deselected in 10.91s
+    test_goldfish_pairs.py::test_both_are_asked_for_figures - AttributeError: 'list' object has no attribute 'lands'
+    test_goldfish_pairs.py::test_figures_of_other_games_are_not_compared - AttributeError: 'list' object has no attribute 'lands'
+figures have the same fingerprint: exit code 1; 1 failed, 17 passed, 109 deselected in 11.87s
+    test_goldfish_pairs.py::test_figures_of_other_games_are_not_compared - assert ({'started': ...', ...}, None) == ({}, "anvil-c... figures-1's")
+figures are asked of a label that sends none: exit code 1; 1 failed, 17 passed, 109 deselected in 11.89s
+    test_goldfish_pairs.py::test_figures_of_a_binary_that_sends_none_are_refused - run.BloodError: exit 2: field `answer`: expected a known field, found Token.Str at byte 42165
+Exit code: 0
+Fri Jan  1 01:51:05 UTC 2027
+ 1:51  up 14 days, 16:51, 12 users, load averages: 26.89 14.81 9.49

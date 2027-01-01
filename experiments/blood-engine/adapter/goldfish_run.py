@@ -13,7 +13,7 @@ from goldfish_wire import Answer, FiguresAnswer, Game, Request, decoded, sent
 # Every goldfish binary by its label, as ``run.STAGES`` has the mana engine's: the
 # tests run each of them, by ``run.binary_of(label, stages=STAGES)``. Built in
 # ``folder`` by ``blood build FLAGS -o BINARY``.
-ANVIL, ZADA, BROODFIRE, FIGURES = "anvil-2", "zada-3", "broodfire-2", "figures-1"
+ANVIL, ZADA, BROODFIRE, FIGURES, STRICT = "anvil-2", "zada-3", "broodfire-2", "figures-1", "strict-1"
 STAGES = {
     # anvil-chorus, the whole game. Its first binary, "anvil", did
     # less than Python at five places (results-stage2.md, "Step 1, after its first review"); its source has no commit.
@@ -33,11 +33,17 @@ STAGES = {
     FIGURES: run.Stage("55809d15", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                        run.EXPERIMENT / "goldfish" / "build" / "figures-1" / "goldfish",
                        "389370737dbbfb3b2976552b63b0f70799c56dc9"),
+    # The same, and a request held to the contract at two places more: a name spelt as an object, and an audit past the
+    # contract's bound, are refused.
+    STRICT: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+                      run.EXPERIMENT / "goldfish" / "build" / "strict-1" / "goldfish",
+                      "79c42bb54ba01e2c7da013b39ced3630c8838379"),
 }
 # The decks whose tables each reads: a binary refuses the fields that came after it.
 PLAYS = {ANVIL: ("anvil-chorus",), ZADA: ("anvil-chorus", "zada-hedron-grinder"),
          BROODFIRE: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery"),
-         FIGURES: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery")}
+         FIGURES: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery"),
+         STRICT: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery")}
 
 
 def playing(deck_id: str) -> list[str]:

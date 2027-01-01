@@ -4,9 +4,19 @@
 /// or a text may be is held in `Tables.of` and by the deals.
 namespace goldfish.wire
 
-@derive(Copy, Eq, std.Json)
-@std.Json(rename_all: "snake_case")
+/// How much is said of each game's work. Read off its name by hand, as `Role` and the
+/// answer are: an enum that the decoder reads takes {"off":{}} for "off" too.
+@derive(Copy, Eq)
 pub enum Trace { Off, Digest, Full }
+
+priv fn Trace.of(name: str) -> Trace fails { goldfish.Refusal } {
+    match name {
+        "off" => .Off,
+        "digest" => .Digest,
+        "full" => .Full,
+        _ => fail goldfish.Refusal { message: "trace: neither off, digest nor full" },
+    }
+}
 
 @derive(Copy, std.Json)
 @std.Json(deny_unknown_fields)
@@ -102,15 +112,24 @@ pub struct Fetch {
     pub cost: Cost
 }
 
-@derive(Copy, Eq, std.Json)
-@std.Json(rename_all: "snake_case")
+/// How a card supplies a piece.
+@derive(Copy, Eq)
 pub enum Role { Tutor, Recursion }
 
-@derive(Copy, std.Json)
+pub fn Role.of(name: str) -> Role fails { goldfish.Refusal } {
+    match name {
+        "tutor" => .Tutor,
+        "recursion" => .Recursion,
+        _ => fail goldfish.Refusal { message: "role: neither tutor nor recursion" },
+    }
+}
+
+@derive(std.Json)
 @std.Json(deny_unknown_fields)
 pub struct Supply {
     pub card: u64
-    pub role: Role
+    /// The name of a `Role`.
+    pub role: str
     pub cost: Cost
 }
 
@@ -307,7 +326,8 @@ pub enum Deals {
 @std.Json(deny_unknown_fields)
 pub struct Request {
     pub version: u64
-    pub trace: Trace
+    /// The name of a `Trace` (`Request.wanted`).
+    pub trace: str
     pub tables: Tables
     // `Request.wanted` reads these two. Neither is an `Option`, which would take a null for a
     // key that is not there, and `answer` is no enum, which would take {"figures":{}} too.
@@ -318,6 +338,13 @@ pub struct Request {
     pub chunks: Vec<Deals>
 }
 
+/// What is asked of the chunks' games: their work, and what stdout holds of them.
+@derive(Copy)
+pub struct Wanted {
+    pub trace: Trace
+    pub answer: Answer
+}
+
 /// What stdout holds of the chunks' games.
 @derive(Copy)
 pub enum Answer {
@@ -326,10 +353,11 @@ pub enum Answer {
     Figures { audit: Option<u64> }
 }
 
-/// What stdout is to hold, or the refusal of what `answer`, `audit` and `trace` cannot
-/// say, by themselves or together.
-pub fn Request.wanted(request: Request) -> Answer fails { goldfish.Refusal } {
-    match request.answer {
+/// What is asked, or the refusal of what `answer`, `audit` and `trace` cannot say, by
+/// themselves or together.
+pub fn Request.wanted(request: Request) -> Wanted fails { goldfish.Refusal } {
+    let trace = Trace.of(request.trace)?
+    let answer: Answer = match request.answer {
         "records" => {
             if request.audit != "" {
                 fail goldfish.Refusal { message: "audit: of an answer of records, which holds every chunk's" }
@@ -337,19 +365,22 @@ pub fn Request.wanted(request: Request) -> Answer fails { goldfish.Refusal } {
             .Records
         },
         "figures" => {
-            if !(request.trace is .Off) {
+            if !(trace is .Off) {
                 fail goldfish.Refusal { message: "answer: figures hold no work, which this trace asks for" }
             }
             .Figures { audit: if request.audit == "" { .None } else { .Some(request.audited()?) } }
         },
         _ => fail goldfish.Refusal { message: "answer: neither records nor figures" },
     }
+    Wanted { trace, answer }
 }
 
 priv fn Request.audited(request: Request) -> u64 fails { goldfish.Refusal } {
     let chunk = std.json.decode<u64>(request.audit) catch {
         bad => fail goldfish.Refusal { message: "audit: ${bad.format()}" },
     }
+    // The contract's bound, also for a request of more chunks than that.
+    if chunk > goldfish.MOST { fail goldfish.Refusal { message: "audit: $chunk passes ${goldfish.MOST}" } }
     let chunks = request.chunks.len()
     if chunk >= chunks {
         fail goldfish.Refusal { message: "audit: $chunk is not a place in $chunks chunks" }

@@ -1,0 +1,96 @@
+"""mutate_label.py LABEL [TITLE ...]: each edit of EDITS[LABEL] by itself in a copy of goldfish/, whose source is to be
+LABEL's, built as the listed binary is and put in its place, for the tests of that label at 320 games and 2 random
+decks a draw: test_goldfish_figures_blood.py, test_goldfish_blood.py and test_goldfish_same_answers.py, in this order.
+What they say is told, up to the first assertion that fails (step 2's outcome.py). ONLY in the environment is a name's
+part that a test must have beside the label. In new temporary folders, which this run makes and takes away. With
+pytest, from the repository root."""
+import os, shutil, subprocess, sys, tempfile
+from pathlib import Path
+
+BASE = Path("experiments/blood-engine")
+sys.path.insert(0, str(BASE / "bench/results/goldfish_step2_scripts"))
+import outcome
+
+BLOOD = Path.home() / ".blood/bin/blood"
+MANA = "Ranked { key: "
+CHOICES = "    search.choices.sort_by { a, b => a.combat.cmp(b.combat) }\n"
+EDITS = {
+    "strict-1": {
+        "no edit": (),
+        "a trace by another name is off": (
+            ("wire", '_ => fail goldfish.Refusal { message: "trace: neither off, digest nor full" }', "_ => .Off"),),
+        "a role by another name is a tutor's": (
+            ("wire", '_ => fail goldfish.Refusal { message: "role: neither tutor nor recursion" }', "_ => .Tutor"),),
+        "a tutor is read as recursion": (("wire", '"tutor" => .Tutor', '"tutor" => .Recursion'),),
+        "a digest is read as the whole trace": (("wire", '"digest" => .Digest', '"digest" => .Full'),),
+        "the trace is an enum that the decoder reads": (
+            ("wire", "@derive(Copy, Eq)\npub enum Trace {",
+             '@derive(Copy, Eq, std.Json)\n@std.Json(rename_all: "snake_case")\npub enum Trace {'),
+            ("wire", "    pub trace: str\n", "    pub trace: Trace\n"),
+            ("wire", "    let trace = Trace.of(request.trace)?\n", "    let trace = request.trace\n")),
+        "the role is an enum that the decoder reads": (
+            ("wire", "@derive(Copy, Eq)\npub enum Role {",
+             '@derive(Copy, Eq, std.Json)\n@std.Json(rename_all: "snake_case")\npub enum Role {'),
+            ("wire", "    pub role: str\n", "    pub role: Role\n"),
+            ("tables", "goldfish.wire.Role.of(supply.role)?", "supply.role")),
+        "the contract's bound of an audit is not looked at": (
+            ("wire", "if chunk > goldfish.MOST {", "if false {"),),
+        "the contract's bound of an audit is one less": (
+            ("wire", "if chunk > goldfish.MOST {", "if chunk >= goldfish.MOST {"),),
+        "a figure is given under another's name": (
+            ("figures", '"pressure", |turn| turn.pressure', '"pressure", |turn| turn.available_mana'),),
+    },
+}
+RUNNER = """
+import sys
+from pathlib import Path
+BASE = "experiments/blood-engine/"
+sys.path[:0] = [BASE + "adapter", BASE + "bench", BASE + "tests", BASE + "bench/results/goldfish_step2_scripts"]
+import pytest, goldfish_run, outcome, run
+binary, label = Path(sys.argv[1]), sys.argv[2]
+goldfish_run.STAGES[label] = goldfish_run.STAGES[label]._replace(binary=binary, sha1=run.sha1(binary.read_bytes()))
+sys.exit(pytest.main(["-q", "-p", "no:cacheprovider", "--no-header", "-k", f"{label} and not the_one_listed" + " and ".join(["", *sys.argv[3:]]),
+                      *(BASE + f"tests/test_goldfish_{each}.py"
+                        for each in ("figures_blood", "blood", "same_answers"))], plugins=[outcome]))
+"""
+ENV = {**os.environ, "BLOOD_CACHE_DIR": str(Path.home() / ".blood/cache"), "BLOOD_TOOLCHAIN_AUTO": "0",
+       "BLOOD_PARITY_GAMES": "320", "BLOOD_RANDOM_DECKS": "2"}
+
+
+def tested(binary: Path, label: str) -> str:
+    done = subprocess.run(["uv", "run", "--with", "pytest", "python", "-B", "-c", RUNNER, str(binary), label,
+                           *filter(None, [os.environ.get("ONLY")])],
+                          env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    said = outcome.masked(done.stdout)
+    found, lines = outcome.verdict(said)
+    if (found == "SURVIVES") != (done.returncode == 0):
+        return f"INVALID, exit code {done.returncode}\n      {said[-600:]}"
+    return "\n      ".join([found, said.splitlines()[-1], *lines[:1]])
+
+
+def built(folder: Path, edits: tuple) -> Path:
+    shutil.copytree(BASE / "goldfish", folder, ignore=shutil.ignore_patterns("build"))
+    for file, text, new in edits:
+        path = folder / f"{file}.blood"
+        source = path.read_text()
+        if source.count(text) != 1:
+            sys.exit(f"{file}: {source.count(text)} times: {text}")
+        path.write_text(source.replace(text, new))
+    made = subprocess.run([BLOOD, "build", "--lto", "thin", "-o", "goldfish"], cwd=folder, env=ENV,
+                          capture_output=True, text=True)
+    if made.returncode:
+        sys.exit(made.stdout + made.stderr)
+    return folder / "goldfish"
+
+
+def main():
+    label, *titles = sys.argv[1:]
+    with tempfile.TemporaryDirectory() as work:
+        for number, (title, edits) in enumerate(EDITS[label].items()):
+            if titles and title not in titles:
+                continue
+            print(f"{title}:", tested(built(Path(work) / str(number), edits), label), sep=" ", flush=True)
+
+
+if __name__ == "__main__":
+    main()

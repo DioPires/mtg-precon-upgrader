@@ -200,8 +200,9 @@ def test_a_key_that_is_there_twice(binary, key, value):
     assert key in done.stderr
 
 
-# The label that takes a trace or a role spelt as an object, as each has since step 2. The owner let it stay so and has
-# the next one refuse it (2026-12-31; results-stage2.md, "Known, refused from the next label"): a new label runs this.
+# The label that takes a trace or a role spelt as an object, as each has since step 2, and holds an audit to the number
+# of chunks alone. The owner let it stay so and has the next one refuse both (2026-12-31; results-stage2.md, "Known,
+# refused from the next label"): a new label runs the two tests that follow.
 TAKES_AN_OBJECT = (goldfish_run.FIGURES,)
 
 
@@ -218,6 +219,19 @@ def test_a_name_that_is_spelt_as_an_object(label, field, value):
     done = subprocess.run([plays.binary], input=spelt, capture_output=True, encoding="utf-8")
     assert (done.returncode, done.stdout) == (run.REFUSED, ""), done.stderr
     assert len(done.stderr.splitlines()) == 1 and field in done.stderr
+
+
+@pytest.mark.parametrize("label", [label for label in goldfish_run.WITH_FIGURES if label not in TAKES_AN_OBJECT])
+def test_an_audit_past_the_contracts_bound(label):
+    """Said before the number of chunks is looked at, which refuses it too where there are not that many: only the
+    message tells the two apart in a request that is no larger than a test's."""
+    # Not reached through the adapter: it refuses each before it is sent.
+    binary = run.binary_of(label, stages=goldfish_run.STAGES)
+    for audit, message in ((2**31, "audit: 2147483648 passes 2147483647\n"),
+                           (2**64 - 1, "audit: 18446744073709551615 passes 2147483647\n"),
+                           (2**31 - 1, "audit: 2147483647 is not a place in 2 chunks\n")):
+        done = answered(binary, raw(**FIGURES, audit=audit))
+        assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", message)
 
 
 def test_another_version_is_said_before_an_answer_that_there_is_not(binary):

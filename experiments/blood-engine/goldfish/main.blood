@@ -16,7 +16,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
     try {
         let text = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
         let request = goldfish.wire.Request.read(text.view_of())?
-        let answer = request.wanted()?
+        let wanted = request.wanted()?
         let tables = Tables.of(request.tables)?
         let audited: Option<Records> = .None
         let out = std.json.Writer.new()
@@ -26,10 +26,10 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
         out.begin_array()
         for index in 0..request.chunks.len() {
             let start = std.perf.now_ns()
-            let records = play(tables, request.chunks[index], request.trace)?
+            let records = play(tables, request.chunks[index], wanted.trace)?
             std.sys.Stdio.eprintln("chunk $index loop_ns ${std.perf.now_ns() - start}")
             // After the timer line, so that it says the same of either answer.
-            match answer {
+            match wanted.answer {
                 .Records => records.write(tables, mut out),
                 .Figures { audit } => {
                     records.write_figures(tables, mut out)
@@ -38,7 +38,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
             }
         }
         out.end_array()
-        if answer is .Figures { audit: .Some(chunk) } && audited is .Some(records) {
+        if wanted.answer is .Figures { audit: .Some(chunk) } && audited is .Some(records) {
             out.key("audit")
             out.begin_object()
             out.field_u64("chunk", chunk)

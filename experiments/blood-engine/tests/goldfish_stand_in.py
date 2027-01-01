@@ -68,8 +68,10 @@ def refusal(request: dict) -> str | None:
         return "answer: figures with a trace"
     if "audit" in request:
         audit = request.pop("audit")
+        if type(audit) is int and audit > 2**31 - 1:
+            return f"audit: {audit} passes {2**31 - 1}"
         if type(audit) is not int or not 0 <= audit < len(request["chunks"]):
-            return f"audit: {audit!r} is not a place in the chunks"
+            return f"audit: {audit!r} is not a place in {len(request['chunks'])} chunks"
         if answer != "figures":
             return "audit: of an answer of records"
     return None

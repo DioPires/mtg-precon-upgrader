@@ -10,9 +10,9 @@ games are others than Python's. BLOOD_PARITY_GAMES sets the games a deck (defaul
 100000). The chunks are played by one process, and by a process each, with both
 binaries: the answers of those are the parts of the one's, so no chunk leaves the next
 one anything. What is compared is the bytes as they were written, not their text, whose
-ends of a line Python would make alike; the text is held against the contract. These are
-answers of records; figures, which not every binary sends, are held to the same binary's
-records (tests/test_goldfish_figures_blood.py).
+ends of a line Python would make alike; the text is held against the contract. Figures
+are compared too where both binaries send them, with the records of an audited chunk and
+without; that they are right is another file's (tests/test_goldfish_figures_blood.py).
 """
 
 import json
@@ -68,6 +68,18 @@ def test_a_binary_answers_as_the_one_before_it(before, now, deck_id):
         same = answered == joined
         assert same, f"{label}'s answer to all chunks is not the parts that it gave chunk by chunk"
     decoded(found.decode(), whole)
+
+
+@pytest.mark.parametrize("before, now, deck_id", [pair for pair in PAIRS if pair[0] in goldfish_run.WITH_FIGURES])
+def test_a_binary_sends_the_figures_of_the_one_before_it(before, now, deck_id):
+    deck = goldfish_reference.load(deck_id)
+    tables, chunks = tables_of(deck.decklist, deck.context, deck.threshold), goldfish_reference.export_chunks(GAMES)
+    for audit in (None, 1):
+        whole = request_of(tables, chunks, answer="figures", audit=audit)
+        expected, found = answer(before, whole), answer(now, whole)
+        same = found == expected
+        assert same, f"figures, audit {audit}: {now} answers otherwise than {before}"
+        decoded(found.decode(), whole)
 
 
 @pytest.mark.parametrize("before, now, deck_id", PAIRS)

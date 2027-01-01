@@ -3359,3 +3359,71 @@ Two places where the binary reads a request more loosely than the contract (`ada
 2. **A name may be spelt as an object**, since step 2: where the contract has the text `"off"`, `{"off":{}}` is read as the same. Seen on `broodfire-2` and on `figures-1` alike (`enum_spellings.py`, `goldfish_enum_spellings_step5_run1.txt`), for `trace` and for the `role` of a card that supplies a piece, `"tutor"` or `"recursion"`, in zada-hedron-grinder's tables: `{"off":{}}`, `{"off":{"x":1}}`, `{"tutor":{}}` and `{"tutor":{"x":1}}` are played, exit code 0, with the answer of the good request. `{"off":null}`, a name that there is not, and that in an object are refused, exit code 2, by the field's name. `answer` is read by hand and refuses each of these.
 
 The refusal of the second is written as a test that each label after `figures-1` runs (`test_a_name_that_is_spelt_as_an_object`); on `figures-1` it fails, which is the gap (`goldfish_figures_spelt_red_step5_run1.txt`), and it passes on the stand-in.
+
+### Change C, first group: the search for a payment
+
+2027-01-01, on commit `37ac6beb`. The plan's row C: a profile, then the search for a payment, its sorts first, one label a change, each built on the last one kept. The group begins with a label that changes no speed, `strict-1`, which refuses the two requests above. It ends after at most four candidates of the search, or where the next item of the profile's could give under 2% end to end by arithmetic.
+
+**The method, settled before the first run.**
+
+- *What is timed*: `goldfish_pairs.py --answer figures` (the option is new; before it the harness asked for records alone): 100,000 games a sample, off the binary's own shuffles from the export's 16 seeds, one thread, a fresh process a sample, the trace off, both sides asked for figures. A change pair and a control pair a number, in the order of "The method" above, after a warm-up.
+- *How many*: **20 pairs a deck for `strict-1`, 40 for each candidate of the search**, which tell about 3% (`can_see.py`, above). The median of the pairs' ratios and its 95% interval.
+- *The verdict*, by cycles, is step 5's: kept with a gain on at least one deck, its interval wholly below the control's, and a loss on none. Within the noise on every deck is not kept. `strict-1` is not held to that: it is kept because the owner decided it, and its run is to show that it costs nothing; **within the noise is what is expected of it**, as no line that plays a game changed.
+- A run starts at a one-minute load under 25. A run that is made again is pooled with the first and each is shown.
+- *Told beside the cycles*: instructions, CPU time, peak memory, and the allocations a game.
+- *What is not kept* is taken out of the source and of `STAGES`, and stays as a patch beside its measurements.
+
+**What each candidate has to show before it is timed**: both kinds of answer byte for byte those of the label before (`test_goldfish_same_answers.py`, which now compares figures too, with an audit and without), unless it says that it leaves out a counted search; the records, each question of a payment and the 48 counters Python's on the export's 10,000 games and 100,000 further ones, a deck, and the figures (`goldfish_parity.py`); the tests, random decks among them; and mutants of each line whose order decides what is found, each failing at an assertion.
+
+#### `strict-1`: the two requests refused. Kept, by the owner's decision
+
+The label's source is `figures-1`'s but for the reading of a request, in three files. `Request.audited` refuses a chunk past 2^31 - 1, the contract's bound, before it looks at how many chunks there are (`audit: 2147483648 passes 2147483647`). `trace` and a supply's `role` are read as texts and matched by hand (`Trace.of`, `Role.of`), as `answer` already was: an object is refused by the field's name, and a text that is no name by what it may be (`trace: neither off, digest nor full`). The binary is `79c42bb5...`, `--lto thin`, the same from three builds (`goldfish_builds_step5_strict-1_run1.txt`).
+
+**These two are all the names of a request that an object could stand for.** Each field that the decoder reads into an enum was looked for in the source and asked with an object, a list, a null and a bare text: `trace` and `role` took the object; the enums with fields, a card's `entry` and a chunk of deals, are objects in the contract, with the name in `kind`, and refuse all four; `answer` is read by hand. That was tried on `figures-1`, and its output was not kept; the tests hold the three names on each label.
+
+| Held | Result | Raw |
+|---|---|---|
+| Parity, questions and all 48 counters, and the figures, the export's 10,000 games and 100,000 further ones, a deck | equal in every game of the three decks | `goldfish_parity_step5_strict-1_{deck}_run1.json`, `.txt` |
+| The same answers as `figures-1`, 100,000 games a deck off the binary's own shuffles: records in one process and in a process a chunk, figures without an audit and with one | the same bytes, 6 of 6 | `goldfish_same_answers_step5_strict-1_run1.txt` |
+| The tests of the binary, 10,000 games and 40 random decks a draw, the exporter's own tests replayed among them | 1,273 passed | `goldfish_acceptance_step5_strict-1_run1.txt` |
+| The new tests on `figures-1`'s binary | 5 failed, each at its assertion: the four names spelt as an object, the audit past the bound | `goldfish_strict_red_step5_run1.txt` |
+| Nine edits of the source, each by itself | each fails at an assertion | `mutations_goldfish_step5_strict-1_run1.txt`, `_run2.txt` |
+| Allocations | a game `figures-1`'s, in number and bytes; the whole run up to 10 more, as the request is read | `goldfish_allocations_step5_strict-1_{deck}_figures_run1.txt` |
+
+**Against `figures-1`**, 2027-01-01, 02:42 to 02:56 UTC, the first sample at a load of 23: 20 pairs of each kind a deck, answers of figures. `goldfish_pairs_step5_figures-1_strict-1_run1.json`, `.txt`. The one run made. As expected, within the noise on each deck: the two checks cost nothing that shows.
+
+|  | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Load before a sample | 10 to 23 | 7 to 14 | 5 to 9 |
+| **Cycles** | **-0.13%** (-2.11 to +1.58) | **+0.08%** (-0.33 to +1.03) | **+0.24%** (-0.42 to +1.11) |
+| control | -0.08% (-1.36 to +0.69) | +0.26% (-0.13 to +0.60) | +0.09% (-1.36 to +0.55) |
+| **Verdict, by cycles; by CPU time** | **within the noise**; within the noise | **within the noise**; within the noise | **within the noise**; within the noise |
+| Instructions | 0.00% (-0.03 to +0.04) | 0.00% (-0.01 to +0.01) | +0.01% (-0.01 to +0.08) |
+| control | +0.01% (-0.05 to +0.03) | 0.00% (-0.01 to +0.03) | 0.00% (-0.02 to +0.02) |
+| CPU time | -0.33% (-2.10 to +1.55) | +0.10% (-0.42 to +2.14) | +0.18% (-0.53 to +1.73) |
+| control | -0.34% (-1.78 to +0.84) | +0.05% (-0.23 to +0.75) | -0.01% (-1.45 to +0.60) |
+| Wall time | -0.67% (-4.31 to +1.61) | +0.25% (-0.49 to +4.10) | +0.28% (-0.66 to +2.41) |
+| control | -0.11% (-2.60 to +1.78) | +0.28% (-0.19 to +1.81) | +0.12% (-1.84 to +0.66) |
+| Peak memory | +3.09% (-5.60 to +20.74) | -5.16% (-19.85 to +6.05) | -1.19% (-9.49 to +6.09) |
+| control | -0.06% (-4.32 to +5.69) | +7.67% (-7.85 to +18.17) | -4.43% (-10.18 to +0.04) |
+| Medians, before and now: cycles, billion | 6.93 and 6.83 | 13.58 and 13.47 | 18.85 and 18.92 |
+| instructions, billion | 24.43 and 24.43 | 49.01 and 49.00 | 62.06 and 62.06 |
+| CPU time, s; peak, MiB | 1.64 and 1.62; 17.0 and 16.6 | 3.20 and 3.18; 15.0 and 13.8 | 4.50 and 4.47; 18.4 and 18.1 |
+
+Peak memory moves here by up to 7.7% between two runs of one binary, with intervals up to 20.7% from 0, more than with answers of records (2.7% and 3.7%): the peak is a fifth of theirs, and the same few pages are a larger part of it.
+
+#### The profile of `strict-1`, and what was taken first
+
+2027-01-01, 02:56 to 02:59 UTC, load 8 to 9: `sample` at 1 ms, 8 processes a build, 100,000 games off the binary's own shuffles, answers of figures (`goldfish_profile_step5_strict-1_{deck}_run1.txt`, with its call graphs in the folder of that name). Shares of the binary, by the build without `--lto thin`, which tells the functions apart:
+
+| | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| The search for a payment | 24.5% | 20.0% | 41.8% |
+| of it, the library's sorts | 2.5% | 4.4% | 17.9% |
+| `Pool.match_pips`, a try, without them or the next two | 16.9% | 11.0% | 16.7% |
+| `Search.line_up_pips` and `augment` | 3.3% | 1.6% and less than 1.5% | 5.2% |
+| The lines and the assembly's costs | 22.8% | 51.0% | 21.5% |
+
+(The third row is the function's share less what of it is the library's, which is nearly all sorting: 19.1% - 2.2%, 15.2% - 4.2% and 33.5% - 16.8%.)
+
+So the sorts come first, as planned, with 1.03x, 1.05x and 1.22x at most; then what a try does again that an earlier one of the same question has done; then the tries themselves, which Python makes and the port with it although their answer is known. **The change that leaves out counted tries comes last, so that the others do not stand on it should it not be wanted.** Which of several forms of a change was made a label was chosen by counts of instructions of trial builds, the least of three runs each; those outputs were not kept, and no figure given here is one of them.
