@@ -36,23 +36,23 @@ STAGES = {
                        "389370737dbbfb3b2976552b63b0f70799c56dc9"),
     # The same, and a request held to the contract at two places more: a name spelt as an object, and an audit past the
     # contract's bound, are refused.
-    STRICT: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+    STRICT: run.Stage("6bb0c4b2", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                       run.EXPERIMENT / "goldfish" / "build" / "strict-1" / "goldfish",
                       "79c42bb54ba01e2c7da013b39ced3630c8838379"),
     # The same games; the lists of a search for a payment are put in order as they are filled, not sorted after.
-    INSERT: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+    INSERT: run.Stage("b34d8916", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                       run.EXPERIMENT / "goldfish" / "build" / "insert-1" / "goldfish",
                       "35bd7227353acad881d2294aac0f87f7047708e3"),
     # The same games; within a question the order of its mana, the marks of a path and the sources in use are made once.
-    PASSES: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+    PASSES: run.Stage("6f68b42a", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                       run.EXPERIMENT / "goldfish" / "build" / "passes-1" / "goldfish",
                       "f5eb5ba4e679fef2e5d36b62a2401e56bd050493"),
     # The same games and payments, and fewer tries: a search for a payment ends with the first that pays.
-    TRIES: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+    TRIES: run.Stage("6103e827", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                      run.EXPERIMENT / "goldfish" / "build" / "tries-1" / "goldfish",
                      "e798da8d0a45dd9ebbf1bbff04e757c28e0b9d1c"),
     # The same games and payments, and fewer tries yet: whether a cost is payable is asked of the first try alone.
-    PAYABLE: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+    PAYABLE: run.Stage("eacd794c", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                        run.EXPERIMENT / "goldfish" / "build" / "payable-1" / "goldfish",
                        "ee9535ea83bc6379a93f12ac36675e0c20af2f6b"),
 }

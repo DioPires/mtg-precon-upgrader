@@ -659,7 +659,7 @@ Stage 2 ports a second simulator, the goldfish: `simulate_goldfish_game` in `scr
 | `insert-1` | `goldfish/` at `b34d8916` | `--lto thin` | `35bd7227` | The same games. Change C: the lists of a search for a payment are put in order as they are filled. Kept |
 | `passes-1` | `goldfish/` at `6f68b42a` | `--lto thin` | `f5eb5ba4` | The same games. What each try of a search did again is done once a question. Kept |
 | `tries-1` | `goldfish/` at `6103e827` | `--lto thin` | `e798da8d` | The same games and payments, with fewer tries than Python: a search ends with the first payment it finds. Kept |
-| `payable-1` | `goldfish/` at PENDING | `--lto thin` | `ee9535ea` | The same games and payments, with fewer tries yet: whether a cost is payable is asked of the first try alone. Kept; the fewest cycles on zada-hedron-grinder and broodfire-hatchery (by CPU time within the noise on zada-hedron-grinder), within the noise of `tries-1` on anvil-chorus; the source as it stands |
+| `payable-1` | `goldfish/` at `eacd794c` | `--lto thin` | `ee9535ea` | The same games and payments, with fewer tries yet: whether a cost is payable is asked of the first try alone. Kept; the fewest cycles on zada-hedron-grinder and broodfire-hatchery (by CPU time within the noise on zada-hedron-grinder), within the noise of `tries-1` on anvil-chorus; the source as it stands |
 
 `PLAYS`, beside it, says which decks' tables each reads; the tests run every binary on every deck of its own, so anvil-chorus's games are held on all nine, zada-hedron-grinder's on eight and broodfire-hatchery's on seven. `anvil-2` and `zada-3` stay for that, and because their figures are the ones on record for their decks; each refuses the tables of a deck that came after it, whose parts it has no field for. Neither counts the searches, so what it answers is compared without them (`as_counted_by`). Asked for figures, the three before `figures-1` refuse the key and play nothing. The scripts of `bench/` that take one `--label` have `broodfire-2` without it, but for `goldfish_answers.py`, which has the last that sends figures, `payable-1`.
 
@@ -680,7 +680,7 @@ A commit cannot hold its own hash, so an entry is made in two, as the mana engin
 1. The source is committed with its entry in `STAGES`: the sha1 of the binary that was measured, and `"PENDING"` for the commit.
 2. The binary is built again from that commit, off `git archive` in an empty folder, into the entry's place, and must have the listed sha1. Then the next commit writes the hash in place of `"PENDING"`.
 
-The same recipe builds a listed binary once `goldfish/` has changed, as it has for the eight before `payable-1`. From the repository root, with the commit and the label of the entry (`zada-3`: `0d4fe4a6`; `broodfire-2`: `78d35e91`; `figures-1`: `55809d15`; `strict-1`: `6bb0c4b2`; `insert-1`: `b34d8916`; `passes-1`: `6f68b42a`; `tries-1`: `6103e827`; `payable-1`: PENDING):
+The same recipe builds a listed binary once `goldfish/` has changed, as it has for the eight before `payable-1`. From the repository root, with the commit and the label of the entry (`zada-3`: `0d4fe4a6`; `broodfire-2`: `78d35e91`; `figures-1`: `55809d15`; `strict-1`: `6bb0c4b2`; `insert-1`: `b34d8916`; `passes-1`: `6f68b42a`; `tries-1`: `6103e827`; `payable-1`: `eacd794c`):
 
 ```bash
 commit=80294ccc folder=goldfish label=anvil-2 flags=(--lto thin)
