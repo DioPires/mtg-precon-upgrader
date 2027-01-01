@@ -307,9 +307,9 @@ class RivendellTests(unittest.TestCase):
 
     def test_beside_him_it_goes_by_its_name_among_the_untapped_blue_lands(self):
         # Seat of the Synod, the later name, then two Islands, Rivendell tapped
-        # until Namor is out, on T3; then Rivendell before the Islands left. No
-        # figure tells them apart.
-        self.assertEqual(kept_game(["Rivendell", "Seat of the Synod"] + ["Island"] * 4, last=6).lands,
+        # until Namor is out, on T3; then Rivendell before the Islands left,
+        # one of them drawn. No figure tells them apart.
+        self.assertEqual(kept_game(["Rivendell", "Seat of the Synod"] + ["Island"] * 3, ["Island"], last=6).lands,
                          ["Seat of the Synod", "Island", "Island", "Rivendell", "Island", "Island"])
 
 

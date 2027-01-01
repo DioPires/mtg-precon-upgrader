@@ -687,11 +687,11 @@ class MulliganTests(unittest.TestCase):
 
     def test_what_a_paid_mulligan_bottoms(self):
         # Two hands of seven lands, then the hand named, one card of it to the
-        # library's bottom. The dearest card that is no source (mana values:
-        # Storm Herd 10, Archangel of Thune 5, Three Visits and the Tender 2,
-        # Birds 1; Plains cast neither creature), the first of two alike, before
-        # a dearer source; with none, a hand of five lands and
-        # both rocks gives up the real land the land drop would play last on
+        # library's bottom. Of fewer than five lands the dearest card that is no
+        # source (mana values: Storm Herd 10, Archangel of Thune 5, Three Visits
+        # and the Tender 2, Birds 1; Plains cast no green creature), the first of
+        # two alike, before a dearer source. A hand of five lands, whatever else
+        # it holds, gives up the real land the land drop would play last on
         # turn 1, neither spell // land card: Overgrown Farmland (tapped), else
         # Canyons ({C}, before Plaza of Heroes, of more kinds of mana), else the
         # Forest (one colour, the first by name).
@@ -699,8 +699,9 @@ class MulliganTests(unittest.TestCase):
         cases = [
             (["Forest"] * 3 + ["Birds of Paradise", "Archangel of Thune", HERD, VISITS], HERD),
             (["Forest"] * 4 + ["Birds of Paradise", "Archangel of Thune", VISITS], "Archangel of Thune"),
-            (["Plains"] * 5 + [VISITS, TENDER], VISITS), (["Plains"] * 5 + [TENDER, VISITS], TENDER),
-            (["Plains"] * 5 + ["Sol Ring", "Birds of Paradise"], "Birds of Paradise"),
+            (["Plains"] * 4 + ["Sol Ring", VISITS, TENDER], VISITS), (["Plains"] * 4 + ["Sol Ring", TENDER, VISITS], TENDER),
+            (["Plains"] * 4 + ["Sol Ring", "Birds of Paradise", "Avacyn's Pilgrim"], "Birds of Paradise"),
+            (["Plains"] * 5 + [HERD, "Birds of Paradise"], "Plains"),
             (["Forest"] * 4 + [SAGE, SPRAWL, "Soul Warden"], "Soul Warden"),
             # Gathering Place, the one land, makes {G} on the turn it enters and
             # {C} after it. That {G} casts Avacyn's Pilgrim, whose {W} and the

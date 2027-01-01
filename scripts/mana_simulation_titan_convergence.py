@@ -33,10 +33,10 @@ further mana of an Urza's land or Shrine of the Forsaken Gods also while the
 land makes one, so it can give up the Labyrinth or the Temple and keep that land
 (a known limit, low: 28 of the 1,677 times it played the Ruins in 10,000 games
 gave up more mana than needed), and by that choice either can cast Ugin where
-the other cannot; and a paid mulligan bottoms by an order of its own, from five
-lands on a land first, where this one bottoms the dearest card that is neither a
-land nor a source the hand can cast; with none, from five lands on a land, else
-the dearest source. These are the differences that a sweep of 200,000 hands on
+the other cannot; and which spell a paid mulligan bottoms is by an order of its
+own, where this one bottoms the dearest that is no source the hand can cast, or
+with none the dearest source (from five lands on both bottom a land; owner
+decision 2027-01-01). These are the differences that a sweep of 200,000 hands on
 2026-12-31 found, not a proof that there is no other. The lands go in the order
 below in both, each by its own reading of them (land_place).
 
@@ -79,9 +79,9 @@ Ruins for it and the Wastes would have made three and then six.
 Mirrorpool, tapped, adds none that turn and goes after every land that adds
 some: it costs its turn whenever it is played, so the mana is taken first. It
 cuts both ways: with nothing to spend the first turns' mana on, Mirrorpool first
-would have cost nothing. A paid mulligan of a hand of lands bottoms the one this
-order puts last, so Mirrorpool before a land that makes mana at once. Extraplanar
-Lens is held until two Wastes are out, one to exile and one to double, and is
+would have cost nothing. A paid mulligan of five lands or more bottoms the one
+this order puts last, so Mirrorpool before a land that makes mana at once.
+Extraplanar Lens is held until two Wastes are out, one to exile and one to double, and is
 never cast if two never come; paid for by the loop below before that, it exiles
 nothing. A rock is cast before the Monument or the Lens if only its own mana pays
 for both, or if both can be paid for anyway and it makes more than it costs; Mana

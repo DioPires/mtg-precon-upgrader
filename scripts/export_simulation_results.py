@@ -7285,11 +7285,11 @@ def goldfish_bottom_cards(hand: list[str], count: int, library: list[str], conte
     engine of these keeps none.
 
     Exception: a hand of five or more lands (``mulliganLands``) bottoms lands
-    first, as a pilot
-    does not keep a flood by bottoming a spell; five lands of seven leave
-    four in six. The land bottomed is the lowest in the order of lands on the
-    empty opening battlefield, a fetch land by what it would find in
-    ``library`` (land_ranks).
+    first, as the mana simulations do (Simulation.bottom_cards; owner decision
+    2027-01-01): a pilot does not keep a flood by bottoming a spell; five lands
+    of seven leave four in six. The land bottomed is the lowest in the order of
+    lands on the empty opening battlefield, a fetch land by what it would find
+    in ``library`` (land_ranks).
 
     A card that is no land for the mulligan is ranked as a spell here: a
     handOnlyPieces card with a land face, kept; a land the deck's mana
@@ -12263,7 +12263,8 @@ MULLIGAN_READINGS = {
                          "colorless Eldrazi alone, pays for any source here (reads high), unlike in the games, and "
                          "for none in the mana simulation (low beside its games). Ugin's Labyrinth makes {C}{C} "
                          "here only where the hand has a card it can exile, and Urza's Workshop one {C} for each "
-                         "Urza's land only with three artifacts out, as the cards do; the mana simulation asks for neither (it reads high). The "
+                         "Urza's land only with three artifacts out, as the cards do; the mana simulation asks for "
+                         "neither (it reads high). The "
                          "card the Labyrinth exiles here can be Ugin, Eye of the Storms, who is then no source "
                          "(reads low where the mana is enough without the exile). Both play the hand's lands, and "
                          "rank the one that a paid mulligan bottoms, in one order: first the land with which all the "
@@ -12273,11 +12274,10 @@ MULLIGAN_READINGS = {
                          "one, so it can give up Ugin's Labyrinth or Eldrazi Temple and keep that land (reads low; "
                          "28 of the 1,677 times it played the Ruins in 10,000 games gave up more mana than needed), "
                          "and by that choice either can cast Ugin where the other cannot. "
-                         "A paid mulligan bottoms by an order of its own here (above), from five lands on a land "
-                         "first; the mana simulation bottoms the dearest card that is neither a land nor a source "
-                         "the hand can cast; with none, from five lands on a land, else the dearest source. These "
-                         "are the differences that a sweep of 200,000 hands on 2026-12-31 found, not a proof that "
-                         "there is no other.",
+                         "Which spell a paid mulligan of fewer than five lands bottoms is by an order of its own here "
+                         "(above); the mana simulation bottoms the dearest that is no source the hand can cast, or "
+                         "with none the dearest source. These are the differences that a sweep of 200,000 hands on "
+                         "2026-12-31 found, not a proof that there is no other.",
     "verdant-tide": "Nykthos, Shrine to Nyx makes {C} alone before the deck has the devotion, as the card does, and "
                     "{G} in the mana simulation (reads low beside it).",
 }

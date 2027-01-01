@@ -982,8 +982,8 @@ class BothSimulatorsTests(unittest.TestCase):
     all of that read as the goldfish reads it, gives what the goldfish played.
     Not compared: the lands a search spell finds, which the goldfish chooses by
     a rule of its own (choose_best_land_index), one of them played from the hand
-    the same turn among them; the lands that a land takes as it enters; and when
-    a paid mulligan bottoms a land."""
+    the same turn among them; the lands that a land takes as it enters; and
+    which card other than a land a paid mulligan bottoms."""
 
     def drops(self, deck_id, game, turns):
         """A game played out, each of its land drops read and made by both:
@@ -1066,8 +1066,11 @@ class BothSimulatorsTests(unittest.TestCase):
                 self.assertEqual([drop for drop in seen if drop[-2] or drop[-1] != drop[3]], [])
 
     def test_no_bottomed_land_differs_but_for_a_listed_cause(self):
-        # Seven lands that both send back twice, more than a kept hand holds; then seven that are kept as they are
-        # the third: both bottom one of them, whatever each does with other cards.
+        """Seven lands that both send back twice, more than a kept hand holds; then a hand of five, six or seven lands
+        that is kept as it is the third, a card that is never played in none: both bottom one of its lands. Not
+        titan-convergence, whose lands go by an order of its own that ``LandDrop`` does not read:
+        ``test_no_land_drop_differs_but_for_a_listed_cause`` compares that order, its lowest too, and
+        ``test_the_land_a_paid_mulligan_of_lands_bottoms`` names the land that goes from hands of seven lands."""
         for deck_id in DECKS:
             simulation, context = deck_module(deck_id).ENGINE, goldfish_context(deck_id)
             decklist = simulation.build_decklist(deck_data(deck_id))
@@ -1075,10 +1078,11 @@ class BothSimulatorsTests(unittest.TestCase):
             cards = simulation.cards_of(decklist, METADATA, lands)
             flood = [name for name in decklist if context["profiles"][name]["libraryLand"]][:7]
             sent_back = [*(Counter(decklist) - Counter(flood)).elements(), *flood]
+            dealt_from = [name for name in decklist if name in context["mulliganLands"] or name not in lands]
             random.seed(20261231)
             with self.subTest(deck_id):
-                for _ in range(GAMES):
-                    seven = random.sample([name for name in decklist if name in context["mulliganLands"]], 7)
+                for dealt_game in range(GAMES):
+                    seven = self.hand_of(5 + dealt_game % 3, dealt_from, context["mulliganLands"])
                     library = [*(Counter(decklist) - Counter(seven)).elements()]
                     game = simulation.new_game([*library], cards)
                     game.hand = seven
@@ -1090,6 +1094,44 @@ class BothSimulatorsTests(unittest.TestCase):
                         (left[0], None) if left[1:] == library and sorted([left[0], *hand]) == sorted(seven)
                         else (left, hand) for left, hand in ((kept.library, kept.hand), there))
                     self.assertEqual((list(drop.faults()), drop.as_the_goldfish()), ([], drop.there))
+
+    @staticmethod
+    def hand_of(count, decklist, lands):
+        """Seven cards of the deck at random, ``count`` of them ``lands``."""
+        seven = [*random.sample([name for name in decklist if name in lands], count),
+                 *random.sample([name for name in decklist if name not in lands], 7 - count)]
+        random.shuffle(seven)
+        return seven
+
+    def test_a_paid_mulligan_bottoms_a_land_from_five_lands_on_and_no_other(self):
+        """One rule for the two (owner decision 2027-01-01): each counts what its deck plays as a land, a spell // land
+        card too, but for a land never played. Two hands of seven go back; the third is kept. The two count the same
+        cards, but that the goldfish counts no spell // land card that it keeps in the hand as a piece
+        (``handOnlyPieces``), which the mana simulation plays as a land. The sets are read directly because a game
+        shows a difference in them only in the rare hand of four other lands plus the held card, and the library
+        because a record's lands in hand fall from five to four whichever land went."""
+        for deck_id in EVERY_DECK:
+            simulation, context = deck_module(deck_id).ENGINE, goldfish_context(deck_id)
+            decklist = simulation.build_decklist(deck_data(deck_id))
+            lands = {name for name in decklist if simulation.is_land(name, METADATA)}
+            counted = {name for name in lands if not isinstance(simulation.deck.lands[name], engine.NeverPlayed)}
+            random.seed(20270101)
+            with self.subTest(deck_id):
+                spells = {name for name in counted if "Land" not in METADATA[name]["type_line"].split("//")[0]}
+                there = counted - (spells & context["handOnlyPieces"])
+                self.assertEqual((simulation.cards_of(decklist, METADATA, lands).land_set, context["mulliganLands"]),
+                                 (counted, there))
+                flood = self.hand_of(7, decklist, counted - spells)
+                for count in [*range(8)] * 5:
+                    seven = self.hand_of(count, decklist, counted)
+                    orders = [[*(Counter(decklist) - Counter(hand)).elements(), *hand] for hand in (flood, seven)]
+                    with pinned(orders[0], orders[0], orders[1]):
+                        game = simulation.commander_mulligan(decklist, METADATA, lands)
+                        library, hand = exporter.commander_mulligan_goldfish(decklist, context)
+                    self.assertEqual(
+                        [(len(left), bottom in own) for left, bottom, own in (
+                            (game.hand, game.library[0], counted), (hand, library[0], there))],
+                        [(6, count >= 5), (6, sum(name in there for name in seven) >= 5)], seven)
 
     def test_each_listed_cause_is_there(self):
         """One game a cause, played from the hand, the draws and the library:

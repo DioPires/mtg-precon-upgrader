@@ -776,15 +776,15 @@ class CommanderTests(unittest.TestCase):
                 self.assertEqual(played(hand, draws)[1]["commander_castable_turn"], first)
 
     def test_smaug_takes_no_mana(self):
-        # Five Swamps and a Mountain, down on T2: payable from T5. 6 mana from
+        # Five Swamps and a Mountain, drawn on T1, down on T2: payable from T5. 6 mana from
         # T6 on, all of it left at T6's last point, its one point (cast, he
         # would leave a second, of one {B}: no figure of the record shows it).
-        hand = ["Swamp"] * 5 + ["Mountain"]
-        figures, stats = played(hand, last=8)
+        hand, draws = ["Swamp"] * 5, ["Mountain"]
+        figures, stats = played(hand, draws, last=8)
         self.assertEqual(([mana for mana, _, _ in figures], stats["commander_castable_turn"],
                           [stats["commander_by_turn"][turn] for turn in range(1, 9)]),
                          ([1, 2, 3, 4, 5, 6, 6, 6], [5], [0, 0, 0, 0, 1, 1, 1, 1]))
-        self.assertEqual(points(kept(hand, last=6)), [(5, 1, 0, 0)])
+        self.assertEqual(points(kept(hand, draws, last=6)), [(5, 1, 0, 0)])
 
 
 class MulliganTests(unittest.TestCase):

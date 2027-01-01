@@ -1011,8 +1011,9 @@ class MulliganTests(unittest.TestCase):
 
     def bottomed(self, seven, library=(), **facts):
         """The card a third hand puts on the bottom, the first two all Blanks:
-        a Blank, of mana value 0, where each source in it is castable; else
-        the dearest that is not."""
+        of five lands or more the lowest of them; of fewer a Blank, of mana
+        value 0, where each source in it is castable, else the dearest that
+        is not."""
         game = self.kept([[], [], seven], library, **facts)
         self.assertEqual((game.mulligan_attempt, len(game.hand)), (2, 6))
         (bottom,) = (Counter([*seven, *["Blank"] * (7 - len(seven))]) - Counter(game.hand)).elements()
@@ -1157,6 +1158,30 @@ class MulliganTests(unittest.TestCase):
                 (["Wood", "Wood", "Wood", "Giant", "Kami"], [], "Kami")):
             with self.subTest(seven=seven, library=library):
                 self.assertEqual(self.bottomed(seven, library), bottom)
+
+    def test_a_paid_mulligan_bottoms_a_land_first_from_five_lands_on(self):
+        # The owner's rule of 2027-01-01. By the land order, on an empty
+        # battlefield: the Bog, tapped; the Waste, {C}; the Plain and the Wood,
+        # a colour each, the later name ranked higher. Of four lands a spell
+        # goes, the dearest that is no castable source; with none, the dearest
+        # source. Read off the library: a run's record shows five lands become
+        # four, and not which card went.
+        for seven, bottom in (
+                (["Wood", "Plain", "Wood", "Plain", "Wood", "Relay", "Map"], "Plain"),
+                (["Wood", "Wood", "Waste", "Plain", "Plain", "Colossus", "Blank"], "Waste"),
+                (["Wood", "Waste", "Bog", "Plain", "Wood", "Colossus", "Relay"], "Bog"),
+                # The Giant is a castable source of mana value 3.
+                (["Wood", "Plain", "Wood", "Waste", "Wood", "Elf", "Giant"], "Waste"),
+                (["Wood", "Wood", "Wood", "Wood", "Waste", "Plain", "Relay"], "Waste"),
+                (["Wood", "Waste", "Bog", "Plain", "Relay", "Colossus", "Map"], "Colossus"),
+                (["Wood", "Waste", "Bog", "Plain", "Relay", "Elf", "Giant"], "Relay"),
+                (["Wood", "Waste", "Bog", "Plain", "Elf", "Giant", "Stone"], "Giant"),
+                # The Ruins, a land its deck plays, are one of the five, and go
+                # after a real land. The Chasm, never played, is none.
+                (["Wood"] * 4 + ["Song // Ruins", "Relay", "Map"], "Wood"),
+                (["Wood"] * 4 + ["Chasm", "Relay", "Map"], "Relay")):
+            with self.subTest(seven=seven):
+                self.assertEqual(self.bottomed(seven), bottom)
 
     def test_a_deployed_card_that_makes_mana_is_a_source(self):
         # The Idol, cast for being an Artifact, costs {3}, {2} with the

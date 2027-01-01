@@ -57,8 +57,8 @@ these):
   the land drop, each after a real land that does as much that turn
   (``mana_engine_lib.LandPlace``), and count as castable spells too while they
   are in the hand. Neither is held back as a spell. A mulligan counts them as
-  mana sources and not among its five lands, and a paid one bottoms every real
-  land before them.
+  mana sources and not among its five lands. A paid one counts them among the
+  five from which it bottoms a land, and bottoms every real land before them.
 - Lotus Petal is used up on the turn it is drawn; held for a later turn it
   would be worth more. Reads low on later turns. A mulligan counts it as a mana
   source, though it pays once (owner decision 2026-12-29): reads high.

@@ -91,9 +91,9 @@ def dealt(seven, draws=(), bottom=()):
 def kept(seven, draws=(), bottom=(), last=1):
     """A game itself after turns 1 to ``last``: the cards out, those in the
     hand and the points of the turn are in no figure of the record. Every deal
-    is this one, so a hand that is mulliganed comes back as six cards, a card
-    that is no mana source (a blank, unless a dearer one is held) put on the
-    bottom. A shuffle after the deal fails the test."""
+    is this one, so a hand that is mulliganed comes back as six cards: one of
+    five lands or more without one of them, another without a card that is no
+    mana source (a blank, unless a dearer one is held). A shuffle after the deal fails the test."""
     order = dealt(seven, draws, bottom)
     lands = {card for card in order if "Land" in METADATA[card]["type_line"]}
     with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
@@ -475,7 +475,7 @@ class LotusFieldTests(unittest.TestCase):
         # third Plains and Nykthos (two, against the first Field's three): {W}
         # and {C} tapped first and the first Field's {W}{W}{W}, 5. Turn 7: two
         # Fields, 6.
-        self.assertEqual(mana(7, [FIELD, FIELD, P, P, NYKTHOS, P]), [1, 2, 3, 4, 4, 5, 6])
+        self.assertEqual(mana(7, [FIELD, FIELD, P, P, NYKTHOS], [P]), [1, 2, 3, 4, 4, 5, 6])
 
     def test_the_mana_of_the_lands_given_up_pays_that_turn_and_is_gone_the_next(self):
         # Turn 5: Lotus Field takes two of four Plains: {W}{W} and the two
@@ -536,7 +536,7 @@ class ForsakenMonumentTests(unittest.TestCase):
         # Turn 6 draws it: six lands, {C} each; five of them pay it and the
         # sixth, still untapped, is read as {C}. By the card it would make
         # {C}{C}: a floor. Turn 7: six times {C}{C}.
-        hand, draws = [FAIR, RUIN, WAR_ROOM, SANCTUM, GROUNDS, TOWER], [BLANK] * 5 + [MONUMENT]
+        hand, draws = [FAIR, RUIN, WAR_ROOM, SANCTUM, GROUNDS], [TOWER, *[BLANK] * 4, MONUMENT]
         self.assertEqual([points(kept(hand, draws, last=turn)) for turn in (6, 7)], [[(0, 6), (0, 1)], [(0, 12)]])
 
     def test_nykthos_is_one_tap(self):
@@ -735,14 +735,16 @@ class MulliganTests(unittest.TestCase):
                 self.assertEqual(dict(record([P] * lands)["mulligan_attempts"]), {taken: 1})
 
     def test_what_a_paid_mulligan_bottoms(self):
-        # The dearest card that is no source (the Map, Solemn and the Monument
-        # are none), the first drawn among equals (a seven is drawn from its
-        # last card). With none: of five lands or more the land drop's lowest
-        # on turn 1 (nothing is out: the Henge enters tapped); of fewer, the
-        # dearest rock.
-        for seven, bottom in (([P] * 5 + [MONUMENT, AURACITE], MONUMENT), ([P] * 5 + [MAP, SOLEMN], SOLEMN),
-                              ([P] * 5 + [SOLEMN, "Panharmonicon"], "Panharmonicon"),
-                              ([P] * 5 + ["Panharmonicon", SOLEMN], SOLEMN),
+        # Of five lands or more the land drop's lowest on turn 1 (nothing is
+        # out: the Henge enters tapped), whatever else the hand holds. Of
+        # fewer the dearest card that is no source (the Map, Solemn and the
+        # Monument are none), the first drawn among equals (a seven is drawn
+        # from its last card); with none, the dearest rock.
+        for seven, bottom in (([P] * 5 + [MONUMENT, AURACITE], P), ([P] * 4 + [HENGE, MAP, SOLEMN], HENGE),
+                              ([P] * 4 + [RING, MONUMENT, AURACITE], MONUMENT),
+                              ([P] * 4 + [RING, MAP, SOLEMN], SOLEMN),
+                              ([P] * 4 + [RING, SOLEMN, "Panharmonicon"], "Panharmonicon"),
+                              ([P] * 4 + [RING, "Panharmonicon", SOLEMN], SOLEMN),
                               ([P, DEN, HENGE, EMERIA, FIELD, NYKTHOS, SAGA], EMERIA),
                               ([P, DEN, HENGE, FIELD, NYKTHOS, SAGA, RUIN], FIELD),
                               ([P, P, P, HENGE, NYKTHOS, SAGA, RUIN], HENGE),

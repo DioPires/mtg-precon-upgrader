@@ -54,7 +54,8 @@ these):
   mulligan put on the bottom stays there, or is the land found. Which way that
   reads is unknown.
 - Witch Enchanter // Witch-Blessed Meadow and Bala Ged Recovery // Bala Ged
-  Sanctuary are mana sources for a mulligan, not among its five lands, and lands
+  Sanctuary are mana sources for a mulligan, not among its five lands, though a
+  paid one counts them among the five from which it bottoms a land; and lands
   for the land drop, each after a real land that does as much that turn; in the
   hand they are castable spells.
 - The land drop has one order (``mana_engine_lib.LandPlace``), whatever colour

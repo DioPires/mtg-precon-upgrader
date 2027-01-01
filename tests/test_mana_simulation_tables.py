@@ -1209,9 +1209,9 @@ ACCEPTED_DIFFERENCES = {
 EXTRA_BOARDS = {
     # A land whose 3 life is paid, as a late land: it enters untapped.
     ("tidal-legion", "Sink into Stupor // Soporific Springs"): [
-        {"probe": "after six Islands", "after": ["Island"] * 6}],
+        {"probe": "after five Islands", "after": ["Island"] * 5}],
     ("perpetual-bloom", "Witch Enchanter // Witch-Blessed Meadow"): [
-        {"probe": "after six Plains", "after": ["Plains"] * 6}],
+        {"probe": "after five Plains", "after": ["Plains"] * 5}],
     # G1/G3: the kept readings' boards.
     ("titan-convergence", "Ugin's Labyrinth"): [
         {"probe": "drop, nothing to imprint", "after": [], "coloured": True}],
@@ -1314,9 +1314,9 @@ KEPT_NOT_PROBED = {
 # (the probe's turns, then each colour MODULE_CHANNELS names for its deck, in
 # WUBRG order, then the tapped-land figure where the module keeps one).
 EXTRA_BOARD_READINGS = {
-    # Pays 3 life to enter untapped: 7 lands, 7 mana on both turns, 7 {U}.
-    ("tidal-legion", "Sink into Stupor // Soporific Springs", "after six Islands"): (7, 7, 7),
-    ("perpetual-bloom", "Witch Enchanter // Witch-Blessed Meadow", "after six Plains"): (7, 7, 7, 0, 0, 0, 0),
+    # Pays 3 life to enter untapped: five Islands and the card, 6 lands, 6 mana on both turns, 6 {U}.
+    ("tidal-legion", "Sink into Stupor // Soporific Springs", "after five Islands"): (6, 6, 6),
+    ("perpetual-bloom", "Witch Enchanter // Witch-Blessed Meadow", "after five Plains"): (6, 6, 6, 0, 0, 0, 0),
     # Nothing exiled: "{T}: Add {C}." It enters untapped.
     ("titan-convergence", "Ugin's Labyrinth", "drop, nothing to imprint"): (1, 1, 0),
     # No artifact: Workshop's own {C} and the Mine's {C} (no Power-Plant or

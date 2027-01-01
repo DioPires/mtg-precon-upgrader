@@ -830,11 +830,12 @@ class CabalCoffersTests(unittest.TestCase):
     less two, and never less than none."""
 
     def test_it_makes_black_for_each_swamp_out_less_two(self):
-        # Swamps on the first turns (the later name), the Coffers after them;
+        # Swamps on the first turns (the later name), the Coffers, drawn on
+        # turn 1, after them;
         # Ash Barrens, which makes {C}, before Coffers that make nothing.
         for swamps, want in ((1, (1, 1, 0)), (2, (2, 2, 0)), (3, (4, 4, 0)), (5, (8, 8, 0))):
             with self.subTest(swamps=swamps):
-                self.assertEqual(on(played(["Swamp"] * swamps + [COFFERS]), swamps + 1), [want])
+                self.assertEqual(on(played(["Swamp"] * swamps, [COFFERS]), swamps + 1), [want])
         self.assertEqual(on(played([COFFERS, ASH]), 1, 2), [(1, 0, 0), (1, 0, 0)])
 
     def test_a_mountain_is_no_swamp(self):

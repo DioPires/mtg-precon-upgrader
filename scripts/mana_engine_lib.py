@@ -2537,23 +2537,25 @@ class Simulation(ABC):
                          sum(game.cards.is_a(card, "Land") for card in lands), castable)
 
     def bottom_cards(self, game, count: int) -> list[str]:
-        """The cards a paid mulligan bottoms: the ones that are neither a land
-        nor a mana source as ``should_mulligan`` counts them, a rock that the
-        hand cannot cast among them, highest mana value first. Only when those
-        run out are the rest ranked, every land among the lands: a hand of
-        five or more gives up its lands next, in the order of ``land_rank``,
-        then its other sources, highest mana value first; any other hand those
-        before its lands."""
+        """The cards a paid mulligan bottoms, by the goldfish's rule
+        (goldfish_bottom_cards in scripts/export_simulation_results.py; owner
+        decision 2027-01-01). A hand of five lands or more gives up its lands
+        first, in the order of ``land_rank``: bottoming a spell would keep a
+        flood. Any other hand gives up its spells first: those that are no mana
+        source as ``should_mulligan`` counts them, a rock that the hand cannot
+        cast among them, highest mana value first, then the other sources,
+        highest mana value first; its lands go last."""
         land_set, castable = game.cards.land_set, self.castable_sources(game)
 
         def by_value(cards):
             return sorted(cards, key=game.cards.mana_value, reverse=True)
-        bottom = by_value(c for c in game.hand if c not in land_set and c not in castable)
-        if len(bottom) < count:
-            lands = sorted((c for c in game.hand if c in land_set), key=lambda c: self.land_rank(game, c))
-            others = by_value(c for c in game.hand if c in castable)
-            bottom += lands + others if len(lands) >= 5 else others + lands
-        return bottom[:count]
+        lands = [c for c in game.hand if c in land_set]
+        spells = by_value(c for c in game.hand if c not in land_set and c not in castable)
+        if len(lands) < 5 and len(spells) >= count:
+            return spells[:count]       # no land's place and no source's mana value is read
+        spells += by_value(c for c in game.hand if c in castable)
+        lands.sort(key=lambda c: self.land_rank(game, c))
+        return (lands + spells if len(lands) >= 5 else spells + lands)[:count]
 
     def commander_mulligan(self, decklist: list[str], metadata: dict, land_set: set[str]):
         """A game with its opening hand kept."""

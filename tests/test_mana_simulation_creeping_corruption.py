@@ -249,14 +249,14 @@ class LandDropTests(unittest.TestCase):
                 (["City of Brass", "Command Tower", "Exotic Orchard", POOL], [], [],
                  ["Exotic Orchard", POOL, "Command Tower", "City of Brass"]),
                 (["Exotic Orchard", "Exotic Orchard", POOL], [], [], ["Exotic Orchard", POOL, "Exotic Orchard"]),
-                # Fetch lands. T1 the Passage's basic is tapped, the others
+                # Fetch lands, the Heath drawn on T1. The Passage's basic is tapped, the others
                 # find two colours for life: the Heath, by name. T2 {U}{B}
                 # missing: the Catacombs and the Flats find the Shrine for
                 # {B}, two colours; the Strand and the Delta the free Island,
                 # one. T3 {U}: the Flats the Fountain. T4 nothing: the Delta
                 # the Island, before the Strand by name. T5 the Strand Breeding
                 # Pool, before the Passage's Forest.
-                ([PASSAGE, STRAND, FLATS, DELTA, CATACOMBS, HEATH], [],
+                ([PASSAGE, STRAND, FLATS, DELTA, CATACOMBS], [HEATH],
                  ["Temple Garden", "Forest", "Breeding Pool", "Godless Shrine", "Hallowed Fountain", "Island"],
                  ["Temple Garden", "Godless Shrine", "Hallowed Fountain", "Island", "Breeding Pool", "Forest"]),
                 # A pain land makes {C} too: the Coast, the River ({B} new)
@@ -851,7 +851,7 @@ class MulliganTests(unittest.TestCase):
 
     def test_a_hand_of_more_than_five_lands_goes_back(self):
         # The third hand gives up one of its lands.
-        for lands, taken, kept_lands in ((5, 0, 5), (6, 2, 6), (7, 2, 6)):
+        for lands, taken, kept_lands in ((5, 0, 5), (6, 2, 5), (7, 2, 6)):
             with self.subTest(lands=lands):
                 stats = played(["Swamp"] * lands)
                 self.assertEqual((mulligans(stats), dict(stats["hand_land_counts"])), (taken, {kept_lands: 1}))

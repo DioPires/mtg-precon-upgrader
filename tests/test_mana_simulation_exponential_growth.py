@@ -78,9 +78,9 @@ def dealt(seven, draws=(), bottom=()):
 def kept(seven, draws=(), bottom=(), last=1):
     """A game itself after turns 1 to ``last``: the cards out, those in the
     hand and the points of the turn are in no figure of the record. Every deal
-    is this one, so a hand that is mulliganed comes back as six cards, a card
-    that is no mana source (a blank, unless a dearer one is held) put on the
-    bottom."""
+    is this one, so a hand that is mulliganed comes back as six cards: one of
+    five lands or more without one of them, another without a card that is no
+    mana source (a blank, unless a dearer one is held)."""
     order = dealt(seven, draws, bottom)
     with patch.object(random, "shuffle", lambda cards: cards.__setitem__(slice(None), order)):
         game = sim.ENGINE.commander_mulligan(list(order), METADATA, {*order} & LANDS)
@@ -1279,11 +1279,12 @@ class MulliganTests(unittest.TestCase):
                 self.assertEqual(dict(record(["Forest"] * lands)["mulligan_attempts"]), {taken: 1})
 
     def test_what_a_paid_mulligan_bottoms(self):
-        # Off the kept game's library. The dearest card that is no source (Kami
-        # {2}{G} is none), the first drawn among equals (a seven is drawn from
-        # its last card). With none: of five lands or more the land drop's
+        # Off the kept game's library. Of five lands or more the land drop's
         # lowest on turn 1 (Forest before Island; the tapped Chamber before a
-        # land of {C}); of fewer, the dearest source that is no land.
+        # land of {C}), whatever else the hand holds. Of fewer the dearest card
+        # that is no source (Kami {2}{G} is none), the first drawn among equals
+        # (a seven is drawn from its last card); with none, the dearest source
+        # that is no land.
         four, five = ["Forest"] * 4, ["Forest"] * 5
         for seven, bottom in ((four + ["Sol Ring", "Llanowar Elves", "Kami of Whispered Hopes"],
                                "Kami of Whispered Hopes"),
@@ -1291,7 +1292,7 @@ class MulliganTests(unittest.TestCase):
                                "Kami of Whispered Hopes"),
                               (four + ["Llanowar Elves", "Kami of Whispered Hopes", "Kodama's Reach"],
                                "Kodama's Reach"),
-                              (five + ["Birds of Paradise", "Three Visits"], "Three Visits"),
+                              (five + ["Birds of Paradise", "Three Visits"], "Forest"),
                               (four + ["Sol Ring", "Arcane Signet", "Birds of Paradise"], "Arcane Signet"),
                               (four + ["Arcane Signet", "Simic Signet", "Sol Ring"], "Simic Signet"),
                               (four + ["Simic Signet", "Arcane Signet", "Sol Ring"], "Arcane Signet"),

@@ -435,12 +435,17 @@ class NeverPlayedTests(unittest.TestCase):
         self.assertEqual((dict(stats["mulligan_attempts"]), dict(stats["hand_land_counts"])), ({0: 1}, {5: 1}))
 
     def test_a_paid_mulligan_bottoms_one_before_a_land(self):
-        # Six lands and the Chasm: too many lands, twice. The third hand gives
-        # up the only card that is no mana source, the Chasm. (Counted as a
-        # land it goes after Bojuka Bog, tapped: the Bog would.)
-        game = kept(["Swamp", "Swamp", "Mountain", "Forest", "Forest", "Bojuka Bog", "Glacial Chasm"], last=0)
+        # Two hands of fillers go back. The third, four lands, Sol Ring, Birds
+        # of Paradise and the Chasm, gives up the one card that is no mana
+        # source, the Chasm. (Counted as a land it makes five, of which Bojuka
+        # Bog, tapped, would go.)
+        four = ["Swamp", "Mountain", "Forest", "Bojuka Bog", "Sol Ring", BIRDS]
+        cards = [COLOSSUS] * 14 + [*four, "Glacial Chasm"]
+        orders = iter([cards[7:] + cards[:7]] * 2 + [cards])
+        with patch.object(random, "shuffle", lambda order: order.__setitem__(slice(None), next(orders))):
+            game = sim.ENGINE.commander_mulligan(list(cards), METADATA, {*cards} & LANDS)
         self.assertEqual((game.mulligan_attempt, game.library[0], sorted(game.hand)),
-                         (2, "Glacial Chasm", ["Bojuka Bog", "Forest", "Forest", "Mountain", "Swamp", "Swamp"]))
+                         (2, "Glacial Chasm", sorted(four)))
 
     def test_the_composition_counts_them_among_the_lands(self):
         # What no game shows: the composition, which is published and which no

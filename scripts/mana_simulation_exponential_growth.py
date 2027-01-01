@@ -29,8 +29,8 @@ these):
   would enter then. A floor: the mulligan ranks the lands before the card it
   bottoms leaves the hand, so when that card is the only one the Snarl could
   reveal, the Snarl, ranked as untapped, enters tapped unless another such card
-  is in the hand when it enters. Examples, each beside the Snarl and five
-  lands of neither type that rank above the card: Turbulent Wilderness or
+  is in the hand when it enters. Examples, each beside the Snarl and three or
+  more lands of neither type that rank above the card: Turbulent Wilderness or
   Sodden Verdure; a Forest or an Island.
 - Fabled Passage is cracked as it is played, before the fourth land too, for a
   basic land, which enters tapped unless four or more lands are out once it is

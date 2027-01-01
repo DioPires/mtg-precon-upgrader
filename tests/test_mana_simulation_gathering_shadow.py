@@ -535,7 +535,7 @@ class CommanderTests(unittest.TestCase):
                             (("Swamp", black, "Mountain", "Mountain"), []),
                             ((blue, "Island", "Mountain", "Mountain"), []), ((blue, black, "Swamp", "Island"), [])):
             with self.subTest(lands=lands):
-                stats = drawn_game([*lands, "Rogue's Passage", "The Grey Havens"])
+                stats = drawn_game([*lands, "Rogue's Passage"], ["The Grey Havens"])
                 self.assertEqual((turns(stats, 5, 6, 7), stats["commander_castable_turn"]), ([5, 6, 6], want))
 
     def test_one_land_of_two_colours_pays_one_of_them(self):

@@ -2666,11 +2666,11 @@ class ManaSimMulliganBottomTests(unittest.TestCase):
 class ManaSimPaidMulliganCountTests(unittest.TestCase):
     """A hand kept after a paid mulligan always puts a card on the bottom
     (London mulligan; owner-approved 2026-11-24), also when every card in it
-    is a land or a mana source. Each module first bottoms its own candidates
-    (unchanged). When they run out, as the goldfish does: a hand of five or
-    more lands bottoms its lands first, the one the module's land drop ranks
-    lowest on an empty battlefield first, then its mana sources; any other
-    hand bottoms a mana source (highest mana value first) before a land.
+    is a land or a mana source. As in the goldfish (owner decision
+    2027-01-01) a hand of five or more lands bottoms its lands first, the one
+    the module's land drop ranks lowest on an empty battlefield first; any
+    other hand bottoms a spell that is no castable source, then a mana source
+    (highest mana value first), before a land.
 
     Each fixture deals three sevens through a scripted shuffle (one deal per
     GameState): two sevens of Probe Blanks, which hold no mana source and are

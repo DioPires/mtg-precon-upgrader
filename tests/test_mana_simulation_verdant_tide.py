@@ -774,17 +774,18 @@ class MulliganTests(unittest.TestCase):
 
     def test_what_a_paid_mulligan_bottoms(self):
         # Two sevens of blanks are mulliganed; the third is kept and bottoms
-        # one card, read off the kept game's library. The dearest card that is
+        # one card, read off the kept game's library: of five lands or more a
+        # land, whatever else the hand holds; of fewer the dearest card that is
         # no source (Craterhoof Behemoth {5}{G}{G}{G}), the first drawn among
-        # equals (a seven is drawn from its last card). With none, the dearest
-        # source that is no land of a hand of fewer than five lands; with five
-        # or more, a land.
+        # equals (a seven is drawn from its last card), and with none the
+        # dearest source that is no land.
         for seven, bottom in (([FOREST] * 3 + [LLANOWAR, SOL_RING, MARWYN, COSTLY], COSTLY),
                               ([FOREST] * 3 + [LLANOWAR, SOL_RING, MARWYN, CUB], MARWYN),
                               ([FOREST] * 3 + [LLANOWAR, ARCHDRUID, TRIBE, DRUID], DRUID),
                               ([FOREST] * 3 + [LLANOWAR, ARCHDRUID, DRUID, TRIBE], TRIBE),
                               ([FOREST] * 4 + [LLANOWAR, NECKLACE, LORE], LORE),
-                              ([FOREST] * 6 + [CUB], CUB),
+                              ([FOREST] * 6 + [CUB], FOREST), ([FOREST] * 5 + [CUB, COSTLY], FOREST),
+                              ([FOREST] * 4 + [CUB, SOL_RING, LLANOWAR], CUB),
                               ([FOREST] * 4 + [ARCHDRUID, PRIEST, LLANOWAR], ARCHDRUID),
                               ([FOREST] * 4 + [HALFLING, PRIEST, SOL_RING], PRIEST),
                               ([FOREST] * 4 + [NECKLACE, ARCHDRUID, MYSTIC], ARCHDRUID),
