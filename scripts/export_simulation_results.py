@@ -10720,6 +10720,29 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 events += life_gain_entry_events(permanents[-1], permanents, profiles, life_gain)
             life_gain_counters(permanents, profiles, life_gain, turn)
 
+    def cast_triggers(spell_profile: dict, used_sources: list[str]) -> None:
+        """What casting and paying for a spell triggers, before it resolves:
+        mana, life and the ping engine's counters, draws and damage.
+        ``used_sources``: the names of the permanents whose mana the payment
+        spent first this turn (life_gain_cast_events)."""
+        nonlocal cumulative_damage
+        # "Whenever you cast a spell, add ..." (Birgi): each such permanent
+        # already out adds its mana as the spell is cast (M2).
+        for permanent in permanents:
+            pool.add(tag_atoms(permanent.get("manaOnCast", ()), None, 0))  # a trigger taps nothing
+        # LIFE_GAIN_ENGINE: the gains made as the spell is cast and paid
+        # for come before it resolves.
+        if life_gain is not None:
+            gain_life(life_gain_cast_events(used_sources, permanents, life_gain))
+        # COMMANDER_PING_ENGINE rules B, C, E: the cast's triggers resolve
+        # before the spell; their damage counts toward cumulative damage
+        # (rule D: to each opponent once, to one target in full).
+        if ping_engine is not None:
+            ping_event = ping_on_cast(ping_engine, ping_state, spell_profile, permanents, profiles,
+                                      commander_name, commander_in_play, hand, library)
+            if ping_event is not None:
+                cumulative_damage += ping_event["eachOpponent"] + ping_event["singleTarget"]
+
     def add_commander_mana() -> bool:
         """COMMANDER_PING_ENGINE rule A: one commander or copy activation
         not yet used this turn adds its mana to the pool, floating (no
@@ -11077,22 +11100,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             record_spell_cost_cast(cost_reducers, profiles[chosen], permanents, reducer_state, tapped)
             if tapped[0]:
                 refresh()
-            # "Whenever you cast a spell, add ..." (Birgi): each such permanent
-            # already out adds its mana as the spell is cast (M2).
-            for permanent in permanents:
-                pool.add(tag_atoms(permanent.get("manaOnCast", ()), None, 0))  # a trigger taps nothing
-            # LIFE_GAIN_ENGINE: the gains made as the spell is cast and paid
-            # for come before it resolves.
-            if life_gain is not None:
-                gain_life(life_gain_cast_events(used_sources, permanents, life_gain))
-            # COMMANDER_PING_ENGINE rules B, C, E: the cast's triggers resolve
-            # before the spell; their damage counts toward cumulative damage
-            # (rule D: to each opponent once, to one target in full).
-            if ping_engine is not None:
-                ping_event = ping_on_cast(ping_engine, ping_state, chosen_profile, permanents, profiles,
-                                          commander_name, commander_in_play, hand, library)
-                if ping_event is not None:
-                    cumulative_damage += ping_event["eachOpponent"] + ping_event["singleTarget"]
+            cast_triggers(chosen_profile, used_sources)
 
             # Zhulodok-style cascade fires on cast, so eligibility is checked
             # before resolution; commander CZ casts are not "from hand".
