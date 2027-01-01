@@ -7665,7 +7665,8 @@ class LandsOnTheTurnTheyEnterTests(unittest.TestCase):
 class ManaLegalityReplayTests(unittest.TestCase):
     """An independent limit on the mana the goldfish spends (review rounds 4
     and 5, after review10r5/legal5.py): seeded games of every fleet deck, and
-    after every committed payment each mana it used is checked against what
+    after every committed payment (spend_mana's, and a tutor's at the end of
+    an opponent's turn, mana_left_over) each mana it used is checked against what
     the reviewed card table (tests/fixtures/goldfish_mana.json, with the
     cards' type lines, mana costs and oracle text from data/card-metadata.json;
     never the exporter's profiles) says that card can make on that board:
@@ -7704,7 +7705,10 @@ class ManaLegalityReplayTests(unittest.TestCase):
        that attacked does not then pay with it (vigilance excepted, read
        from the card's own text);
     K  whether a mana taps its source agrees with the table (a land's and
-       Urza's grant to an artifact do)."""
+       Urza's grant to an artifact do);
+    L  mana for one kind of spell pays for that kind alone;
+    M  a tutor cast on an opponent's turn is paid with the {T} mana of
+       permanents alone, none of it one-shot."""
 
     GAMES = 30
     # armory-protocol (Urza, Lord High Artificer beside artifact creatures,
@@ -8070,13 +8074,16 @@ class ManaLegalityReplayTests(unittest.TestCase):
             left = find(pool, cost, keep, strict, taps, spell)
             if left is not None:
                 left.paid_for = spell
+                if pool is st["left over"][0]:
+                    st["tutor paid"] = left
             return left
 
         after, tag, floated = exporter.GoldfishManaPool._after, exporter.tag_atoms, exporter.floated
         mulligan, tried_drop = exporter.commander_mulligan_goldfish, exporter.lands_make_with
         spend, combat, rearm = exporter.spend_mana, exporter.combat_phase_damage, exporter.rearm_once_sources
         metrics, put = exporter.metrics_from_board, exporter.put_land_onto_battlefield
-        imprint = exporter.imprint_from_hand
+        imprint, left_over, resolve = (exporter.imprint_from_hand, exporter.mana_left_over,
+                                       exporter.resolve_cast_effects)
         # What the game chose, read as it happens: the face each Pathway
         # entered as (the table's face whose colours its mana has; None when
         # none matches) and the card each imprint exiled (allowed_colours).
@@ -8086,7 +8093,7 @@ class ManaLegalityReplayTests(unittest.TestCase):
         # mana still to spend and the mana with no source on offer.
         self.observed = {"face": {}, "imprint": {}, "urza": 0, "for its kind": 0, "for another": 0, "new": set(),
                          "converted": set(), "turned, the cost tapping a permanent": 0,
-                         "paid on a board tried": 0}
+                         "paid on a board tried": 0, "paid on an opponent's turn": 0}
 
         def recording_imprint(record, *args, **kwargs):
             card = imprint(record, *args, **kwargs)
@@ -8171,17 +8178,46 @@ class ManaLegalityReplayTests(unittest.TestCase):
                 return False
             return not (tapped_before[id(p)] and (p.get("kind") == "land" or entry.get("taps")))
 
+        def recording_left_over(turn, pool, tapped, *args):
+            out = left_over(turn, pool, tapped, *args)
+            st["left over"] = (out, tapped)
+            return out
+
+        def checked_resolve(name, profile, turn, pool, library, hand, permanents, *args):
+            """A tutor paid for at the end of an opponent's turn
+            (mana_left_over) taps nothing and never reaches spend_mana: its
+            payment is checked as the tutor resolves, as one more of the turn
+            that left the mana, on what lay untapped as that turn ended."""
+            paid = st["tutor paid"]
+            if paid is not None and paid.paid_for == name and paid.turn < turn:
+                left, tapped = st["left over"]
+                st["tutor paid"] = None
+                self.observed["paid on an opponent's turn"] += 1
+                check_payment(left, paid, profile["manaCost"], None, list(permanents), set(left.tapped),
+                              {id(p): id(p) in tapped for p in permanents})
+                for atom in paid.used_atoms:
+                    if atom.once or atom.source is None or not self.table_taps(atom):
+                        violations["M a tutor paid with other than a permanent's own {T} mana"].append(
+                            (turn, name, atom.source and atom.source["name"]))
+            return resolve(name, profile, turn, pool, library, hand, permanents, *args)
+
         def checked_spend(pool, cost, permanents, battlefield_lands, profiles_, keep=(), strict=True,
                           taps=None, paid=None):
             if st["tried"]:
                 self.observed["paid on a board tried"] += 1
                 return spend(pool, cost, permanents, battlefield_lands, profiles_, keep, strict, taps, paid)
-            turn = pool.turn
             tapped_before = {id(p): bool(p.get("tapped")) for p in permanents}
             used_before, board = set(pool.tapped), list(permanents)
             left = spend(pool, cost, permanents, battlefield_lands, profiles_, keep, strict, taps, paid)
-            if left is None:
-                return left
+            if left is not None:
+                check_payment(pool, left, cost, taps, board, used_before, tapped_before)
+            return left
+
+        def check_payment(pool, left, cost, taps, board, used_before, tapped_before):
+            """One payment of ``cost`` from ``pool``, which leaves ``left``:
+            ``board``, the sources used before it this turn and, by id,
+            whether each permanent was tapped then."""
+            turn = pool.turn
             used = getattr(left, "used_atoms", [])
             self.observed["floating"] = [set(atom) for atom in pool.sources if atom.source is None]
             self.observed["usable"] = {id(p) for p in board if usable(p, turn, used_before, tapped_before)}
@@ -8288,7 +8324,6 @@ class ManaLegalityReplayTests(unittest.TestCase):
                         violations[f"A {kind} mana over the card's cap"].append(
                             (turn, st["names"][key], n, st["cap"][key][index_]))
                         st[kind][key] = -999
-            return left
 
         def checked_combat(attackers, modifiers, board, phase_index):
             turn = st["turn"]
@@ -8320,6 +8355,7 @@ class ManaLegalityReplayTests(unittest.TestCase):
                                commander_mulligan_goldfish=tried(mulligan), lands_make_with=tried(tried_drop),
                                spend_mana=checked_spend,
                                combat_phase_damage=checked_combat, rearm_once_sources=counting_rearm,
+                               mana_left_over=recording_left_over, resolve_cast_effects=checked_resolve,
                                metrics_from_board=turn_end, put_land_onto_battlefield=recording_put,
                                imprint_from_hand=recording_imprint):
             for _ in range(games or self.GAMES):
@@ -8327,11 +8363,13 @@ class ManaLegalityReplayTests(unittest.TestCase):
                           once=Counter(), cap={}, names={}, attacked={}, tapped_for_mana={}, ability={},
                           arming=Counter(), entered={}, alive=[], turned=Counter())
                 st["tapped for"] = defaultdict(Counter)
+                st.update({"left over": (None, set()), "tutor paid": None})
                 self.observed["converted"].clear()
                 exporter.simulate_goldfish_game(decklist, context, 6)
         return violations, st["spent"]
 
     def test_no_seeded_game_spends_mana_the_table_does_not_give(self):
+        tutors_paid = 0
         for deck_id in exporter.DECKS:
             with self.subTest(deck=deck_id):
                 violations, spent = self.run_deck(deck_id)
@@ -8340,6 +8378,8 @@ class ManaLegalityReplayTests(unittest.TestCase):
                 self.assertEqual(self.observed["for its kind"] + self.observed["for another"] > 0,
                                  deck_id in self.ONE_KIND_DECKS)
                 self.assertEqual({kind: found[:3] for kind, found in violations.items()}, {})
+                tutors_paid += self.observed["paid on an opponent's turn"]
+        self.assertGreater(tutors_paid, 0)
 
     def test_a_pinned_urza_deck_spends_only_the_mana_the_table_gives(self):
         # URZA_DECK over 100 seeded games, the games review round 5 gave
@@ -8448,7 +8488,9 @@ class ManaOnOfferInvariantTests(unittest.TestCase):
     and payment search, the combo and assembly gates, the end of the turn's
     untaps and land fetches) its unspent mana must be the mana already
     floating (no source, or a source this turn has used) plus board_mana for
-    the battlefield as it stands."""
+    the battlefield as it stands. The mana left over for a tutor cast on an
+    opponent's turn (mana_left_over) is that less what was tapped as our turn
+    ended and what no {T} ability of its own makes."""
 
     DECKS = ("titan-convergence", "the-white-forge", "verdant-tide",
              # Chrome Mox; the hatch engine with High Market.
@@ -8482,6 +8524,7 @@ class ManaOnOfferInvariantTests(unittest.TestCase):
         profiles = context["profiles"]
         board = {"permanents": None}
         checks = []
+        left_over = {}  # the pools of mana_left_over by id: (the pool, what was tapped as our turn ended)
         put_land = exporter.put_land_onto_battlefield
         mulligan = exporter.commander_mulligan_goldfish
 
@@ -8507,6 +8550,10 @@ class ManaOnOfferInvariantTests(unittest.TestCase):
                                               lasting_only=pool.lasting_only, conversions=pool.conversions)
             fresh = [a for a in exporter.refresh_pool(again, permanents, profiles, pool.turn).sources
                      if exporter.atom_source_id(a) is not None and exporter.atom_source_id(a) not in pool.tapped]
+            if id(pool) in left_over:
+                was_tapped = left_over[id(pool)][1]
+                fresh = [a for a in fresh if exporter.atom_source_id(a) not in was_tapped
+                         and "{T}" in metadata[a.source["name"]]["oracle_text"]]
             checks.append(where)
             self.assertEqual(self.canon(unspent), self.canon(fresh), f"{deck_id} T{pool.turn} {where}")
 
@@ -8542,7 +8589,15 @@ class ManaOnOfferInvariantTests(unittest.TestCase):
             checks.append("refresh_pool")
             return out
 
-        hooks = [checked("find_payment", 0, False), checked("spend_mana", 0, False),
+        mana_left_over = exporter.mana_left_over
+
+        def left(turn, pool, tapped, *args, **kwargs):
+            out = mana_left_over(turn, pool, tapped, *args, **kwargs)
+            left_over[id(out)] = (out, tapped)
+            checks.append("mana_left_over")
+            return out
+
+        hooks = [("mana_left_over", left), checked("find_payment", 0, False), checked("spend_mana", 0, False),
                  checked("combo_ready_this_turn", "pool", False),
                  checked("combo_assembled_this_turn", "pool", False),
                  checked("rearm_once_sources", 1, False), checked("activate_land_fetches", 1, False),
@@ -8556,8 +8611,11 @@ class ManaOnOfferInvariantTests(unittest.TestCase):
             for _ in range(self.GAMES):
                 board["permanents"] = None
                 exporter.simulate_goldfish_game(decklist, context, 6)
-        self.assertLessEqual({"find_payment", "spend_mana", "resolve_cast_effects", "rearm_once_sources",
-                              "activate_land_fetches", "refresh_pool"}, set(checks), deck_id)
+        reached = {"find_payment", "spend_mana", "resolve_cast_effects", "rearm_once_sources",
+                   "activate_land_fetches", "refresh_pool"}
+        if context["topTutors"]:
+            reached.add("mana_left_over")
+        self.assertLessEqual(reached, set(checks), deck_id)
         return len(checks)
 
     def test_the_pool_is_what_the_board_gives_at_every_payment(self):
@@ -18604,7 +18662,9 @@ class SubstituteFleetTests(unittest.TestCase):
     column; for the lines the combo-line corrections changed, owner decision
     27, 2026-11-25, by hand from each entry's tags and the approved line
     blocks; the pairs a to-graveyard tutor feeds, slice B, 2026-12-22, by hand
-    from the plan's pairing table)."""
+    from the plan's pairing table; the cards an instant puts on top of the
+    library for the next draw, its "top" route, 2027-01-01, by hand from its
+    tags, the lines and the cards' types)."""
 
     ROOT = Path(__file__).resolve().parent.parent
     FIXTURE = json.loads((Path(__file__).resolve().parent / "fixtures" / "gate_substitutes.json").read_text())
@@ -18743,11 +18803,13 @@ class SubstituteFleetTests(unittest.TestCase):
                     for options in line["fetches"]:
                         for option in options:
                             got[option["card"]]["assembly"][line["name"]].add(option["member"])
-                as_read = {card: {kind: {key: sorted(value) for key, value in by.items()}
-                                  for kind, by in uses.items() if by}
-                           for card, uses in got.items()}
-                stated = {card: {kind: {key: sorted(value) for key, value in by.items()}
-                                 for kind, by in uses.items()}
+                for tutor, cards in context["topTutors"].items():
+                    got[tutor]["top"] = cards
+                def in_order(by):
+                    return {key: sorted(value) for key, value in by.items()} if isinstance(by, dict) else sorted(by)
+
+                as_read = {card: {kind: in_order(by) for kind, by in uses.items() if by} for card, uses in got.items()}
+                stated = {card: {kind: in_order(by) for kind, by in uses.items()}
                           for card, uses in expected.items() if uses}
                 self.assertEqual(as_read, stated)
                 # The checklist lists every tutor and recursion entry whose
@@ -18777,16 +18839,15 @@ class SubstituteFleetTests(unittest.TestCase):
     def test_a_paid_mulligan_keeps_only_the_substitutes_the_checks_use(self):
         # Decision 6, in the-white-forge (gandalf-party-guest's case until
         # that deck left the fleet): a kept seven of four lands, one line
-        # piece (Heliod, Sun-Crowned), Enlightened Tutor (puts the card on top
-        # of the library: no credit; it supplies nothing in the accepted
-        # checklist) and Hangarback Walker (no line piece), one card to
-        # bottom. Neither Tutor nor Walker is kept; the dearer goes:
-        # Enlightened Tutor ({W}) before Hangarback Walker ({X}{X}, mana
-        # value 0).
+        # piece (Heliod, Sun-Crowned), Enlightened Tutor and Hangarback Walker
+        # (no line piece), one card to bottom. The Tutor can find pieces of
+        # the deck's lines and is cast on an opponent's turn for them, so it
+        # is kept (owner-approved 2027-01-01; it went before, dearer than the
+        # Walker, when it supplied nothing): the Walker goes.
         _, context = self.deck_context("the-white-forge")
         hand = ["Plains", "Ancient Den", "Minas Tirith", "War Room", "Heliod, Sun-Crowned",
                 "Enlightened Tutor", "Hangarback Walker"]
-        self.assertEqual(exporter.goldfish_bottom_cards(hand, 1, [], context), ["Enlightened Tutor"])
+        self.assertEqual(exporter.goldfish_bottom_cards(hand, 1, [], context), ["Hangarback Walker"])
 
 
 class ControlDeckGoldfishEqualityTests(unittest.TestCase):
@@ -19903,8 +19964,9 @@ class HeldForComboTests(unittest.TestCase):
                   "into the graveyard, not the one a pilot would discard (chain-ignition's Anthropological Mission, the "
                   "only one today). ")
         bottomed = ("A reserved tutor or recursion card with no reachable route to a piece (below: Reanimate where "
-                    "nothing puts a piece into the graveyard, a tutor to the top of the library) and whose place in "
-                    "that order no other rule sets (a piece of a line, such as Goblin Recruiter in "
+                    "nothing puts a piece into the graveyard, a tutor to the top of the library that can find no "
+                    "card a line needs) and whose place in that order no other rule sets (a piece of a line, such as "
+                    "Goblin Recruiter in "
                     "zada-hedron-grinder, is kept; Bala Ged Recovery is ranked as a land; a card held back as "
                     "interaction goes first) is ranked among the spells not kept by its mana value, though the "
                     "goldfish never casts it, so a card it could cast may go to the bottom instead (reads low). ")
@@ -22070,8 +22132,9 @@ class PingEngineMethodologyTests(unittest.TestCase):
         # Mission's says what its text does: a card on each noncreature spell,
         # none kept from the first two triggers ("Then discard a card unless
         # this enchantment has three or more quest counters on it."). Not
-        # modeled, by name: triggers on an opponent's turn and the split second
-        # of Samut, Tyrant of Naktamun, a 2/1 for {1}{U}.
+        # modeled, by name: triggers on an opponent's turn, but for those of
+        # Mystical Tutor's cast, and the split second of Samut, Tyrant of
+        # Naktamun, a 2/1 for {1}{U}.
         root = Path(__file__).resolve().parent.parent
         deck = json.loads((root / "data" / "commanders" / "chain-ignition" / "deck.json").read_text())
         decklist = [card["name"] for card in deck["decklist"] for _ in range(card.get("quantity", 1))]
@@ -22083,16 +22146,19 @@ class PingEngineMethodologyTests(unittest.TestCase):
         self.assertEqual(
             ("every opponent dead" in text, "average damage per opponent from pings and burn" in text,
              [name for name in floor if "Creature" in FLEET_METADATA[name]["type_line"].split(" // ")[0]],
-             "Crackle with Power" in floor, "Dramatic Reversal" in floor,
-             " Crackle with Power, a combo-line piece kept in the hand, is cast only as a finisher." in text),
-            (False, True, [], False, True, True))
+             "Crackle with Power" in floor, "Dramatic Reversal" in floor, "Mystical Tutor" in floor,
+             " Crackle with Power, a combo-line piece kept in the hand, is cast only as a finisher." in text,
+             "and Mystical Tutor cast at the end of an opponent's turn (above), triggers it once" in text,
+             "the reserved tutor and recursion cards, but for Mystical Tutor, and the line pieces" in text),
+            (False, True, [], False, True, False, True, True, True))
         not_modeled = text.split(" Not modeled: ")[1]
         self.assertEqual(
             [" Niv-Mizzet, Parun draws one card per instant or sorcery cast, with the doublers. Anthropological "
              "Mission draws one card per noncreature spell cast, with the doublers; its first 2 triggers in a game "
              "keep no card (the card drawn is counted as the one discarded; which card a pilot would discard is not "
              "modeled), and Niv-Mizzet, Parun's damage still counts them." in text,
-             "the deck's own noncreature spells cast on an opponent's turn (the goldfish casts none), which would "
+             "the deck's own noncreature spells cast on an opponent's turn (the goldfish casts none but Mystical "
+             "Tutor, whose triggers it plays), which would "
              "trigger Vivi Ornitier and Anthropological Mission, and the deck's other cast triggers each by its own "
              "text; a draw from an empty library, which would lose the game: a trigger that finds no card draws none "
              "(Anthropological Mission's and Niv-Mizzet, Parun's draws are not optional); the order of one cast's "

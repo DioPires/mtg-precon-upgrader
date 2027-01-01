@@ -21,6 +21,7 @@ import traceback
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Set
 from datetime import date
+from functools import partial
 from pathlib import Path
 from types import ModuleType
 from typing import NamedTuple, Protocol, runtime_checkable
@@ -158,6 +159,9 @@ MANA_SIM_SEED = 0xDEC1115
 GOLDFISH_GAMES = 10_000
 GOLDFISH_MEANINGFUL_PRESSURE_FLOOR = 6
 GOLDFISH_LETHAL_DAMAGE_PROXY = 40
+# The last of the three opponents (opponentCastsPerTurn), counted from 0: the
+# turn just before ours.
+LAST_OPPONENT = 2
 # Fixed chunking + base seed make the Monte Carlo reproducible regardless of CPU
 # count: the goldfish numbers (and the tutor-aware combo-assembly curves derived
 # from them) stop wiggling on every regen. (DEC-363)
@@ -1381,7 +1385,8 @@ TOKEN_MAKER_ENGINE = {
 #   opponentCreatureEnters — "Whenever a creature an opponent controls enters,
 #       you gain 1 life."
 #   castGain — "Whenever you cast a spell, you gain 1 life for each spell
-#       you've cast this turn."
+#       you've cast this turn.": also the tutor cast on an opponent's turn
+#       (top_tutor_choice), a gain of that turn
 #   manaGain — a mana ability that gains life: "{T}: Add {G}{G}. You gain 2
 #       life."
 #   manaOpponentCreature — "Whenever you tap this land for mana, target
@@ -1424,7 +1429,7 @@ TOKEN_MAKER_ENGINE = {
 #       as the deck's notes assume; no ruling settles it.
 # Opponents' turns, by the fleet's convention (AMASS_ARMY_ENGINE's
 # opponentCastsPerTurn, DEC-477's four-player model): each opponent casts one
-# spell per turn cycle. They are credited at the start of each of your turns,
+# spell per turn cycle. Those spells are credited at the start of each of your turns,
 # before your upkeep, one spell on each opponent's turn since your last turn.
 #   opponentCastsPerTurn — opponent spells per turn cycle (3)
 #   opponentCastCounters — "Whenever an opponent casts a spell, put a +1/+1
@@ -1831,8 +1836,9 @@ COMMANDER_PING_ENGINE: dict[str, dict] = {
             "Wizard's Staff would double it, and is not optional (the engine draws 3 a commander trigger, "
             "undoubled, and stops at the library floor)",
             "spells cast from exile, the graveyard or a copy (Underworld Breach, Isochron Scepter, Brain "
-            "Freeze's storm copies): only the cast loop's casts from the hand trigger",
-            "the deck's own noncreature spells cast on an opponent's turn (the goldfish casts none), which would "
+            "Freeze's storm copies): only casts from the hand trigger",
+            "the deck's own noncreature spells cast on an opponent's turn (the goldfish casts none but Mystical "
+            "Tutor, whose triggers it plays), which would "
             "trigger Vivi Ornitier and Anthropological Mission, and the deck's other cast triggers each by its own "
             "text",
             "a draw from an empty library, which would lose the game: a trigger that finds no card draws none "
@@ -6264,17 +6270,19 @@ def extract_combo_lines(deck_data: dict, profiles: dict) -> list[dict]:
 # what can supply it (slice B of the combo-check plan, owner-approved
 # 2026-12-22: Zone, card_zone, PIECE_SUPPLY below): a tutor finds it in the
 # library, a recursion card returns it from the graveyard. In a deck with a combo or
-# KEY_COMBOS line the goldfish never casts a tutor or recursion card held for
-# the checks from the hand (held_for_combo_checks, reservedPieces; a cascade
-# can free-cast a permanent one); one that none of its rules holds, a
-# permanent with no reachable route to a piece, is cast like any other card
-# (slice A of the plan). The combo checks read substitutes only from the hand, so a use
+# KEY_COMBOS line the goldfish casts no tutor or recursion card held for the
+# checks from the hand on our turn (held_for_combo_checks, reservedPieces; a
+# cascade can free-cast a permanent one), and on an opponent's only an instant
+# that puts what it finds on top of the library (top_tutor_finds); one that
+# none of its rules holds, a permanent with no reachable route to a piece, is
+# cast like any other card (slice A of the plan). The combo checks read substitutes only from the hand, so a use
 # that needs the card on the battlefield before this turn supplies nothing,
 # even when the card was cast or a cascade put it there on an earlier turn.
 
 # The modes that supply a piece this turn; every other mode supplies nothing
-# (to_top: decision 1a; to_graveyard: by itself nothing, it feeds a recursion
-# card in the same hand, feeders_for; self, on_death, none: no credit).
+# (to_top: decision 1a, an instant is cast for the next draw instead,
+# top_tutor_finds; to_graveyard: by itself nothing, it feeds a recursion card
+# in the same hand, feeders_for; self, on_death, none: no credit).
 TUTOR_CREDIT_MODES = frozenset({"to_hand", "split_hand_graveyard", "to_battlefield"})
 RECURSION_CREDIT_MODES = frozenset({"to_battlefield", "to_hand", "cast_from_graveyard"})
 
@@ -6715,7 +6723,8 @@ def route_cards(combo_lines: list[dict], assembly_lines: list[dict], profiles: d
     Power, and the Monk is played as its land). Nor does a piece the goldfish
     sacrifices to fetch a land (activate_land_fetches: Sakura-Tribe Elder; no
     line of a deck names such a card today). No route: a land, a tutor that
-    puts what it finds on top of the library, a ``later`` use, a no-credit
+    puts what it finds on top of the library (the goldfish casts it at the
+    end of an opponent's turn, top_tutor_finds), a ``later`` use, a no-credit
     mode, a piece's permission to cast its own line's cards from the graveyard
     (GRAVEYARD_CAST_PIECES: that card is a piece already), a card that matches
     no piece, a feeder no recursion card pairs with, and a recursion card in a deck with table lines only."""
@@ -6729,6 +6738,47 @@ def route_cards(combo_lines: list[dict], assembly_lines: list[dict], profiles: d
                     routes.add(option["card"])
                 routes.update(feeder["card"] for feeder in option["feeders"])
     return frozenset(routes)
+
+
+# The tutors that put the card they find on top of the library (owner-approved
+# 2027-01-01). They supply nothing on the turn they are cast (PIECE_SUPPLY is
+# not asked about them); the goldfish casts one at the end of the last
+# opponent's turn, when the card it finds completes a line, and the next draw
+# takes that card (top_tutor_choice says which).
+
+# The permanents that would take that draw away: while one is on the
+# battlefield no such tutor is cast. Necropotence: "Skip your draw step."
+# Theater of Horrors: "At the beginning of your upkeep, exile the top card of
+# your library." The goldfish models neither ability.
+DRAW_STOPPERS = frozenset({"Necropotence", "Theater of Horrors"})
+
+
+def top_tutor_finds(combo_lines: list[dict], assembly_lines: list[dict], tutor_meta: dict, profiles: dict,
+                    commander_name: str) -> dict[str, frozenset]:
+    """The deck's tutors cast at the end of the last opponent's turn
+    (``topTutors``), each with the cards of the deck's lines it can find: an
+    instant whose tags put the card on top of the library (``to_top``). Every
+    piece a combo line names counts, and every member of an assembly slot the
+    commander does not fill; never the commander. One that can find none is
+    left out."""
+    wanted = ({piece for line in combo_lines for piece in line["pieces"]}
+              | {member for line in assembly_lines for slot in line["slots"] if not slot["isCommander"]
+                 for member in slot["members"]}) - {commander_name}
+    finds = {tutor: frozenset(card for card in wanted if substitute_allows(use, profiles[card]))
+             for tutor, use in tutor_meta.items()
+             if use["mode"] == "to_top" and "Instant" in profiles[tutor]["libraryTypeWords"]}
+    return {tutor: cards for tutor, cards in finds.items() if cards}
+
+
+def check_top_tutor_engines(deck_id: str, top_tutors: dict[str, frozenset]) -> None:
+    """Refuse a deck that pairs such a tutor with an engine that a cast on an
+    opponent's turn would trigger and that only the main phase plays
+    (cast_triggers, in simulate_goldfish_game, plays the others)."""
+    for table, decks in (("COMMANDER_CASCADE", COMMANDER_CASCADE), ("COMMANDER_COPY_ENGINE", COMMANDER_COPY_ENGINE),
+                         ("COMMANDER_TOKEN_ENGINE", COMMANDER_TOKEN_ENGINE), ("AMASS_ARMY_ENGINE", AMASS_ARMY_ENGINE)):
+        if top_tutors and deck_id in decks:
+            raise ValueError(f"{deck_id}: {', '.join(sorted(top_tutors))} is cast at the end of an opponent's turn, "
+                             f"where the goldfish does not play what a cast triggers under {table}")
 
 
 def held_for_combo_checks(name: str, profile: dict, hand_only: frozenset, substitutes: frozenset,
@@ -6869,11 +6919,14 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
     # combo-line and assembly-line member; the tutor and recursion cards with
     # a reachable route to a piece of one of the deck's lines (decision 6; the routes
     # the hold above reads); and the deploy engine's Equipment, never cast and
-    # deployed free from the hand (deploy_engine_choice). A deck with no gate and no deploy engine keeps
+    # deployed free from the hand (deploy_engine_choice); and the tutors cast at the end of an
+    # opponent's turn (topTutors; owner-approved 2027-01-01). A deck with no gate and no deploy engine keeps
     # none here. Unlike imprintKeep, which an imprint never exiles in any deck,
     # it holds no tutor or recursion card the checks cannot use.
     deploy_engine = COMMANDER_DEPLOY_ENGINE.get(deck_id)
-    mulligan_keep = line_members | routes
+    top_tutors = top_tutor_finds(combo_lines, assembly_lines, tutor_meta, profiles, commander_name)
+    check_top_tutor_engines(deck_id, top_tutors)
+    mulligan_keep = line_members | routes | top_tutors.keys()
     if deploy_engine is not None:
         mulligan_keep |= frozenset(deploy_engine["equipmentPower"]) | deploy_engine["doubleStrikeNames"]
     # LAND_SACRIFICE_ENGINE rules 3 and 6: its held cards and station bodies
@@ -7026,6 +7079,7 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         "castSubstitutes": tuple(sorted(name for name in substitutes - reserved_pieces
                                         if not profiles[name]["isLand"])),
         "handOnlyPieces": hand_only_pieces,
+        "topTutors": top_tutors,
         "heldAlternatives": held_alternatives,
         "lineMembers": line_members,
         "cascade": COMMANDER_CASCADE.get(deck_id),
@@ -7277,8 +7331,9 @@ def goldfish_bottom_cards(hand: list[str], count: int, library: list[str], conte
     without casting them as filler: every combo-line and assembly-line
     member; the tutor and recursion cards with a reachable route to some
     piece of one of the deck's lines (decision 6, 2026-11-24, narrowed
-    2026-12-22; route_cards, the routes the hold reads); a land-sacrifice
-    engine's kill cards and tutors; and
+    2026-12-22; route_cards, the routes the hold reads); the tutors cast at
+    the end of an opponent's turn (topTutors; owner-approved 2027-01-01); a
+    land-sacrifice engine's kill cards and tutors; and
     the deploy engine's configured Equipment, deployed free from the hand. A card the
     goldfish never casts, such as a spell held back as interaction whose
     secondary role is recursion, is not a card it never uses. A deck with no gate and no
@@ -8624,6 +8679,85 @@ def assembly_tutor_cost(hand: list[str], permanents: list[dict], library: list[s
                              lambda taken: all(keys - taken - spent for keys in filled))
 
     return payable_assignments([], options, leaf_ok)
+
+
+def costs_in_reach(turn: int, hand: list[str], permanents: list[dict], library: list[str], exiled: set[str],
+                   context: dict, combo_lines: list[dict]) -> list[dict]:
+    """combo_line_costs of the ``combo_lines`` whose every piece is in reach,
+    whatever turn the line then works: a piece that waits a turn counts
+    (``readyPieces``, ``startPiece``), and so does a commander still in the
+    command zone, whose cost is added to the lines that name it."""
+    commander_name, profiles = context["commanderName"], context["profiles"]
+    lines = [dict(line, readyPieces=[], startPiece=None) for line in combo_lines]
+    waiting = ([] if any(permanent["name"] == commander_name for permanent in permanents)
+               else [line for line in lines if commander_name in line["pieces"]])
+    costs = combo_line_costs(turn, hand, permanents, library, exiled,
+                             [line for line in lines if line not in waiting], profiles, commander_name)
+    if waiting:
+        cost = profiles[commander_name]["manaCost"]
+        costs += combo_line_costs(
+            turn, hand, permanents + [{"name": commander_name, "kind": "spell", "enteredTurn": 0}], library, exiled,
+            [dict(line, extraCost=combine_mana_costs([cost] + ([line["extraCost"]] if line["extraCost"] else [])))
+             for line in waiting], profiles, commander_name)
+    return costs
+
+
+def top_tutor_choice(finds: frozenset, turn: int, hand: list[str], permanents: list[dict], library: list[str],
+                     exiled: set[str], context: dict, combo_ready: bool, assembled: bool,
+                     tutor: str | None = None) -> str | None:
+    """The card a tutor that can find ``finds`` puts on top of the library at
+    the end of the last opponent's turn, or None when it is not worth a cast
+    (owner-approved 2027-01-01). It changes nothing: the game as it stands is
+    read only. ``turn`` is the turn whose draw takes the card;
+    ``combo_ready`` and ``assembled``: whether a combo line was ready, and an
+    assembly line assembled, on an earlier turn. ``tutor``: its name before
+    its cast, while ``hand`` still holds it: what is complete already is read
+    with it there, and what the card completes with it spent, a graveyard
+    card (GRAVEYARD_CAST_PIECES); a line that the spent tutor completes with
+    no card drawn is not the card's. None after its cast.
+
+    The card must complete a line: with it in the hand, every piece is on
+    the battlefield, in the hand or supplied by another card of the hand
+    (costs_in_reach, assembly_tutor_cost), whether or not the next turn's mana
+    pays for it. None once a combo line is complete already or was ready
+    before, and while a DRAW_STOPPERS permanent is out. A combo line comes
+    before an assembly line, and an assembly line is completed only while none
+    is complete and none was assembled before. Between combo lines, the card
+    that leaves the least mana to pay; between assembly lines, a combo line's
+    piece first, then the least mana, the card's own cost counted. A tie goes
+    by name."""
+    found = sorted(finds.intersection(library))
+    if not found or combo_ready or any(permanent["name"] in DRAW_STOPPERS for permanent in permanents):
+        return None
+    combo_lines = context["comboLines"]
+    if costs_in_reach(turn, hand, permanents, library, exiled, context, combo_lines):
+        return None
+
+    def least(costs: list[dict]) -> int:
+        return min(cost["total"] for cost in costs)
+
+    spent = list(hand)
+    if tutor is not None:
+        spent.remove(tutor)
+        combo_lines = [line for line in combo_lines
+                       if not costs_in_reach(turn, spent, permanents, library, exiled, context, [line])]
+    drawn = [(card, spent + [card], [other for other in library if other != card]) for card in found]
+    combo = [(least(costs), card) for card, cards, rest in drawn
+             if (costs := costs_in_reach(turn, cards, permanents, rest, exiled, context, combo_lines))]
+    if combo:
+        return min(combo)[1]
+    profiles = context["profiles"]
+
+    def fills(line: dict, cards: list[str], rest: list[str]) -> list[dict]:
+        return assembly_tutor_cost(cards, permanents, rest, line, profiles, context["commanderName"])
+
+    lines = context["assemblyLines"]
+    if assembled or any(fills(line, hand, library) for line in lines):
+        return None
+    combo_pieces = {piece for line in context["comboLines"] for piece in line["pieces"]}
+    assembly = [(card not in combo_pieces, least(costs) + profiles[card]["manaCost"]["total"], card)
+                for line in lines for card, cards, rest in drawn if (costs := fills(line, cards, rest))]
+    return min(assembly)[2] if assembly else None
 
 
 def metrics_from_board(turn: int, permanents: list[dict], profiles: dict, commander_name: str,
@@ -10123,6 +10257,25 @@ def activate_land_fetches(turn: int, pool: "GoldfishManaPool", library: list[str
     return pool
 
 
+def mana_left_over(turn: int, left: "GoldfishManaPool", tapped: set[int], permanents: list[dict],
+                   profiles: dict) -> "GoldfishManaPool":
+    """The mana our turn ``turn`` left for the end of the last opponent's
+    turn, read from the board again and not carried over: of the permanents
+    that were untapped and unused as our turn ended (``tapped``: the ids of
+    those that were not untapped; ``left``: the pool the turn left, which
+    knows what it used), what each makes by tapping itself. No land entered
+    "this turn" any more, one that entered tapped and a creature that entered
+    this turn still make nothing, and no one-shot mana counts. Leaves the
+    permanents tapped as they were then."""
+    for permanent in permanents:
+        permanent["landedTurn"] = None  # board_condition's "entered this turn" is over
+        permanent["tapped"] = bool(permanent.get("tapped")) or id(permanent) in tapped
+    pool = GoldfishManaPool(turn=turn, tapped=left.tapped, tapping=left.tapping, records=left.records,
+                            lasting_only=True, post_combat=True)
+    refresh_pool(pool, permanents, profiles, turn)
+    return pool.without(lambda atom: atom.taps)
+
+
 def simulate_goldfish_game(decklist: list[str], context: dict,
                            meaningful_threshold: int) -> dict:
     """Simulate one solitaire game with heuristic sequencing."""
@@ -10720,20 +10873,22 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 events += life_gain_entry_events(permanents[-1], permanents, profiles, life_gain)
             life_gain_counters(permanents, profiles, life_gain, turn)
 
-    def cast_triggers(spell_profile: dict, used_sources: list[str]) -> None:
+    def cast_triggers(spell_profile: dict, used_sources: list[str], opponent: int | None = None) -> None:
         """What casting and paying for a spell triggers, before it resolves:
         mana, life and the ping engine's counters, draws and damage.
         ``used_sources``: the names of the permanents whose mana the payment
-        spent first this turn (life_gain_cast_events)."""
+        spent first this turn (life_gain_cast_events). ``opponent``: cast on
+        that opponent's turn before this one (gain_life), where the mana is
+        lost."""
         nonlocal cumulative_damage
         # "Whenever you cast a spell, add ..." (Birgi): each such permanent
         # already out adds its mana as the spell is cast (M2).
-        for permanent in permanents:
+        for permanent in permanents if opponent is None else ():
             pool.add(tag_atoms(permanent.get("manaOnCast", ()), None, 0))  # a trigger taps nothing
         # LIFE_GAIN_ENGINE: the gains made as the spell is cast and paid
         # for come before it resolves.
         if life_gain is not None:
-            gain_life(life_gain_cast_events(used_sources, permanents, life_gain))
+            gain_life(life_gain_cast_events(used_sources, permanents, life_gain), opponent)
         # COMMANDER_PING_ENGINE rules B, C, E: the cast's triggers resolve
         # before the spell; their damage counts toward cumulative damage
         # (rule D: to each opponent once, to one target in full).
@@ -10742,6 +10897,32 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                                       commander_name, commander_in_play, hand, library)
             if ping_event is not None:
                 cumulative_damage += ping_event["eachOpponent"] + ping_event["singleTarget"]
+
+    def cast_top_tutors(mana: "GoldfishManaPool") -> None:
+        """The end of the last opponent's turn: cast the first held tutor that
+        puts a card on top of the library (``topTutors``) where ``mana``
+        (mana_left_over) pays for it and the card completes a line
+        (top_tutor_choice); one tutor a turn, whatever comes of it. The
+        cast's triggers come first, so the tutor chooses again as it
+        resolves; when nothing completes a line any more it is spent and the
+        library stays as it is. The library's order is kept otherwise (no
+        shuffle). What paid is not tapped: our untap step follows."""
+        for tutor in [name for name in ordered_unique(hand) if name in top_tutors]:
+            paid = find_payment(mana, profiles[tutor]["manaCost"], spell=tutor)
+            choice = partial(top_tutor_choice, top_tutors[tutor], turn, hand, permanents, library, exiled, context,
+                             combo_ready_ever, any(earliest is not None for earliest in assembly_turn))
+            if paid is None or choice(tutor=tutor) is None:
+                continue
+            hand.remove(tutor)
+            cast_triggers(profiles[tutor], [permanent["name"] for permanent in permanents
+                                            if id(permanent) in paid.tapped - mana.tapped], LAST_OPPONENT)
+            resolve_cast_effects(tutor, profiles[tutor], turn, GoldfishManaPool(turn=turn), library, hand,
+                                 permanents, battlefield_lands, profiles, commander_colors)
+            card = choice()
+            if card is not None:
+                library.remove(card)
+                library.append(card)
+            return
 
     def add_commander_mana() -> bool:
         """COMMANDER_PING_ENGINE rule A: one commander or copy activation
@@ -10789,6 +10970,8 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         return x, paid, tapped
 
     by_turn = {}
+    top_tutors = context["topTutors"]
+    left_mana: "GoldfishManaPool | None" = None  # what our last turn left of its pool
 
     for turn in range(1, NUM_TURNS + 1):
         copy_gate_uses = 0
@@ -10797,6 +10980,10 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         reducer_state["convokeTokens"] = 0
         if ping_state is not None:
             ping_state["activated"] = set()  # once each turn (rule A)
+        # Our untap comes before the opponents' turns below, whose rules read
+        # every permanent untapped; what was tapped as our turn ended is
+        # recorded for the mana of a tutor cast there (mana_left_over).
+        tapped_then = {id(permanent) for permanent in permanents if permanent.get("tapped")} if top_tutors else set()
         untap_step(permanents)
         # TOKEN_MAKER_ENGINE commander draw: the tokens untapped at the last
         # opponent's end step are every Food except any that entered tapped on
@@ -10842,6 +11029,12 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
                 for record in casters:
                     record["combat"] += 1
                 gain_life(len(casters), opponent)
+        # The end of the last opponent's turn, after all of the above and
+        # before our untap step, which then untaps what was tapped.
+        if left_mana is not None and any(name in top_tutors for name in hand):
+            mana = mana_left_over(turn - 1, left_mana, tapped_then, permanents, profiles)
+            untap_step(permanents)
+            cast_top_tutors(mana)
 
         # DEC-533 — opponent-cast amass floor (3 opponent spells per turn
         # cycle) plus the Call of the Ring upkeep tempt. A tempt converts to
@@ -11695,8 +11888,9 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         # (spend_mana). The board, and availableMana (a land a fetch puts
         # onto the battlefield untapped adds its mana), are read after these.
         lasting_left = rearm_once_sources(permanents, pool.lasting(), battlefield_lands, profiles)
-        available_mana = activate_land_fetches(turn, lasting_left, library, hand, permanents, battlefield_lands,
-                                               profiles, commander_colors).added
+        left_mana = activate_land_fetches(turn, lasting_left, library, hand, permanents, battlefield_lands,
+                                          profiles, commander_colors)
+        available_mana = left_mana.added
         # LAND_SACRIFICE_ENGINE rule 3: a warp body is exiled at the end step.
         if land_engine is not None:
             land_engine_leave("end", permanents, battlefield_lands)
@@ -12816,7 +13010,10 @@ def ping_engine_methodology(config: dict, context: dict, decklist: list[str]) ->
         "pay for, so the spells cast before it that turn have grown it, and the mana floats until "
         "spent (this replaces the printed-power reading the mana model above gives it). Triggers: "
         "each noncreature spell the cast loop casts while the commander is on the "
-        "battlefield, those cast after it on its cast turn included, triggers it once"
+        "battlefield, those cast after it on its cast turn included, "
+        + (f"and {names(context['topTutors'])} cast at the end of an opponent's turn (above), "
+           if context["topTutors"] else "")
+        + "triggers it once"
         + "".join(f", plus {part}" for part in doublers)
         + f"; each trigger puts a +1/+1 counter on it and deals {ping} damage to each opponent.")
     for name, value in sorted(config["damageAdders"].items()):
@@ -12895,12 +13092,13 @@ def ping_engine_methodology(config: dict, context: dict, decklist: list[str]) ->
     never = sorted({name for name in decklist
                     if not profiles[name]["isLand"]
                     and "Creature" not in type_words(profiles[name]["typeLine"].split(" // ")[0])
-                    and goldfish_never_casts(name, profiles[name], context)
+                    and goldfish_never_casts(name, profiles[name], context) and name not in context["topTutors"]
                     and not ping_finisher_tried(name, profiles[name], context)})
     if never:
         text += (" Floor: the noncreature cards the goldfish never casts from the hand (held back as "
-                 "interaction, and in a deck with a combo line the reserved tutor and recursion cards and the "
-                 "line pieces kept in the hand; cards played as lands are left out) trigger nothing: "
+                 "interaction, and in a deck with a combo line the reserved tutor and recursion cards"
+                 + (f", but for {names(context['topTutors'])}," if context["topTutors"] else "")
+                 + " and the line pieces kept in the hand; cards played as lands are left out) trigger nothing: "
                  + ", ".join(never) + ".")
     excluded = "; ".join(f"{', '.join(cards)} ({reason})" for reason, cards in config["excluded"])
     if excluded:
@@ -12927,6 +13125,38 @@ def cast_substitutes_text(names: tuple, profiles: dict) -> str:
                "one of his loyalty abilities can be activated each turn (reads high)"
                if "Ugin, Eye of the Storms" in profiles else "")
             + ". ")
+
+
+def top_tutors_text(top_tutors: dict[str, frozenset]) -> str:
+    """The method text's sentences on the deck's tutors that the goldfish
+    casts at the end of the last opponent's turn (``topTutors``,
+    top_tutor_choice); "" in a deck with none."""
+    if not top_tutors:
+        return ""
+    return ("Cast at the end of the last opponent's turn, for the next draw (owner-approved 2027-01-01): "
+            + "; ".join(f"{tutor}, which can find {', '.join(sorted(cards))}"
+                        for tutor, cards in sorted(top_tutors.items()))
+            + ". It is cast when the card it finds completes a line: with that card in the hand, every piece is on "
+            "the battlefield, in the hand or supplied by another card of the hand, a piece that must wait a turn and "
+            "a commander not cast yet counted, whether or not the next turn's mana pays for the line. A combo line "
+            "comes before a table line. Between combo lines it takes the card that leaves the least mana to pay; "
+            "between table lines a combo line's piece first, then the least mana, the card's own cost counted; a tie "
+            "goes by name. It is not cast once a combo line is complete or was ready on an earlier turn, nor for a "
+            "table line once one is complete or was assembled, nor while Necropotence or Theater of Horrors is on "
+            "the battlefield (the draw would not take the card). One tutor is cast a turn. "
+            "Only mana our turn left pays: of the permanents "
+            "left untapped and unused, what each makes by tapping itself, with no one-shot mana and no mana for "
+            "another kind of spell. The cast's triggers are those of a cast from the hand, but for mana, which is "
+            "lost; then the tutor, a card in the graveyard from its cast on, chooses again, and when nothing "
+            "completes a line any more, or one is complete by then, it is spent and the library stays as it is. "
+            "Reads low: that tutor spent for nothing, where a pilot would take a good card; no mana held back for "
+            "it on our own turn; no cast in our upkeep, none for a land or for a card that completes no line, none "
+            "for a cheaper combo line once one is complete, and none only to put the tutor into the graveyard, where "
+            "a pilot might want it for Underworld Breach's escape; no mana of Utopia Sprawl or of what Seedborn Muse "
+            "or Drumbellower would untap on that turn; and where The Great Henge or Forbidden Orchard pays through "
+            "Wooded Bastion, neither the Henge's life nor the life off the Orchard's Spirit. Reads high: no opponent "
+            "makes us shuffle, discard or mill, the mana is never kept for a counterspell instead, and the library "
+            "is not shuffled, so cards known to be at its bottom stay there. ")
 
 
 def no_credit_exception_text(deck_data: dict) -> str:
@@ -13180,7 +13410,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "listed haste Equipment, and discard, mill and death, beyond what the goldfish itself does, "
             "as ways to fill the graveyard. Agadeem's Awakening, Pinnacle Monk and Bala Ged Recovery are "
             "played as lands; while in the hand they supply as spells. "
-            "Supplying nothing: a card that puts the found card on top of the library, a card that puts "
+            "Supplying nothing: a card that puts the found card on top of the library (an instant is cast for the "
+            "next draw instead, on an opponent's turn, where a line needs a card it can find), a card that puts "
             "it into the graveyard with no recursion card in the hand to return it, an ability that "
             "cannot act the turn the card is cast (tutor_timing / "
             "recursion_timing 'later'), a land in hand, a card that returns only itself or acts only "
@@ -13221,7 +13452,8 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "held card or a source among them too, castable or not, then lands; from five or "
             "more, a land first. "
             "A reserved tutor or recursion card with no reachable route to a piece (below: Reanimate "
-            "where nothing puts a piece into the graveyard, a tutor to the top of the library) and whose "
+            "where nothing puts a piece into the graveyard, a tutor to the top of the library that can find no card "
+            "a line needs) and whose "
             "place in that order no other rule sets (a piece of a line, such as Goblin Recruiter in "
             "zada-hedron-grinder, is kept; Bala Ged Recovery is ranked as a land; a card held back as "
             "interaction goes first) is ranked among the spells not kept by its mana value, though the "
@@ -13282,10 +13514,12 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "by the mulligan, " + ("deployed free " if deploy else "") + "or cast from a cascade. "
             "A reserved tutor or recursion card is "
             + ("neither cast from the hand nor deployed free" if deploy else "not cast from the hand")
-            + " (it is left in the hand), but one "
+            + " on our turn (it is left in the hand), but one "
             "played as a land (a land, or a modal card with "
             "a land back) is played and counted as a land, and a cascade can free-cast any other "
-            "that is a permanent. A commander with {X} named in a combo line's pieces is "
+            "that is a permanent. "
+            + top_tutors_text(context["topTutors"])
+            + "A commander with {X} named in a combo line's pieces is "
             "cast from the command zone at X = 0; one named only in a KEY_COMBOS slot waits for a "
             "positive X under the X rule (no commander in the fleet has {X}). "
             "The spells a paid mulligan keeps, bottoming them last of "
@@ -13293,12 +13527,15 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "pieces (not a card named only in a list of a combo line's pieces "
             "or in a slot flagged noPriority), the tutor and recursion cards with a reachable route "
             "(above) to one of the deck's line pieces from the hand"
+            + (", the tutor cast at the end of an opponent's turn (above)" if context["topTutors"] else "")
             + (", and a deploy engine's configured Equipment" if deploy else "")
             + ((", and the land-sacrifice engine's kill cards" + (" and tutors" if land_engine["tutors"] else "")
                 + " (below)") if land_engine is not None else "")
             + ". Other limitations: "
             "lines that do not win with the pieces they list still count, no opponent interaction, "
-            "no multi-turn assembly tracking, no stack-trigger ordering."
+            "no multi-turn assembly tracking"
+            + (" but for the tutor cast for the next draw (above)" if context["topTutors"] else "")
+            + ", no stack-trigger ordering."
         ) + goldfish_mana_methodology(context, decklist, deck_id) + goldfish_land_drops_methodology(context, deck_id)
         + goldfish_mulligan_methodology(context, deck_id),
     }
@@ -13736,7 +13973,10 @@ def compute_goldfish_section(decklist: list[str], deck_data: dict, metadata: dic
             "start of each of your turns, one on each opponent's turn since your last; for each, "
             + names("opponentCastCounters") + ", on the battlefield since before your turn, gets a +1/+1 "
             "counter and makes one gain event on that opponent's turn, so with " + lotus_maker
-            + " out each of those turns can make one Lotus. Not credited: "
+            + " out each of those turns can make one Lotus."
+            + (f" {', '.join(sorted(context['topTutors']))}, cast at the end of the last opponent's turn (above), "
+               "makes the gains of any other cast, on that turn." if context["topTutors"] else "")
+            + " Not credited: "
             + "; ".join(f"{', '.join(ability for _, ability, _ in entries)} ({reason})"
                         for reason, entries in life_gain["notCredited"]) + "."
         )
@@ -13876,7 +14116,8 @@ def combo_assembly_from_goldfish(assembly_lines: list[dict],
             "as an instant or sorcery tutor, only if another drawn member of its slot is left; a "
             "member that is a permanent tutor stays when cast and pays its cast. The commander slot "
             "is auto-filled from the command zone. Recursion cards fill no slot, and neither do "
-            "tutors that put the card on top of the library or into the graveyard, abilities that "
+            "tutors that put the card on top of the library (on the turn they are cast) or into the graveyard, "
+            "abilities that "
             "cannot act the turn the card is cast, lands in hand and no-credit cards."
         ),
     }

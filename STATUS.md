@@ -9,7 +9,6 @@ Last updated: 2027-01-01.
 ## In progress
 
 - A port of three decks' simulations (anvil-chorus, zada-hedron-grinder, broodfire-hatchery) to the Blood language, for a shorter run time: since 2026-12-28, on the branch `worktree-blood-engine` (`experiments/blood-engine/` there), not merged. The owner asked on 2026-12-27 for shorter simulation runs, after the mana-engine migration, which is done.
-- Upkeep tutors in the combo check ("slice C": Vampiric, Mystical, Enlightened and Worldly Tutor, which the goldfish holds in the hand all game and credits with nothing): picked by the owner on 2027-01-01; scoping and a plan for the owner first, nothing built. Estimated gain on the 2026-12-23 scoping: 1 to 5 points of `comboLethal` at turn 8 in six decks; no typical win turn moves.
 
 ## Waiting on the owner
 
@@ -37,6 +36,7 @@ Small repairs, simulators and tests:
 
 - A deck with no `SPELL_COST_REDUCERS` entry stops the export only after its mana simulation has run; an earlier stop saves that run.
 - `tests/fixtures/gate_substitutes.json`: its `_about` opens with "the 15 decks with a combo check"; the file holds 13 blocks.
+- titan-convergence: Conduit of Ruin's tags say that it finds any colourless creature; the card finds only mana value 7 or more, which no tag field can state. No figure reads it today: the card is a creature that puts what it finds on top of the library, cast for its body.
 - `ManaEngine.rock_defs` is read only by tests, and `KEPT_NOT_PROBED` (`tests/test_mana_simulation_tables.py`) by no code.
 - `GOLDFISH_LAND_DROPS` in the exporter is a table with one deck, titan-convergence.
 - The exporter takes a median turn from percentages already rounded to one decimal, so 49.95% and 49.94% give different turns; `win_turn` in `metrics.json` reads the same rounded figures.
@@ -70,7 +70,7 @@ Not to be started or proposed unprompted.
 
 Simulator items. Items 1 to 6 were parked after the ranking of 2026-12-21; items 7 to 13 keep its order.
 
-1. Upkeep tutors in the combo check: started on 2027-01-01, see "In progress".
+1. What the goldfish's tutors cast on an opponent's turn (built on 2027-01-01) leave out, each reading low: a cast in our upkeep when no mana was left over, a search for a land or for a card that completes no line (a tutor whose search comes to nothing after its cast triggers is spent for nothing, and none is cast only to be a graveyard card for Underworld Breach), a search for a cheaper combo line once one is complete, mana held back for the tutor on our own turn, and the extra mana of Seedborn Muse and Drumbellower (stampede-acres) and of Utopia Sprawl (perpetual-bloom).
 2. A payment that looks at the rest of the hand. Parked 2027-01-01. The goldfish pays by a fixed order and can leave another castable spell unpaid (reads low; each deck's count is in `PAYMENT_ORDER_GAMES`). First step: a trial.
 3. titan-convergence: the goldfish plays Eye of Ugin when its discount casts a spell that turn. Parked 2026-12-31. At 583 of 5,015 land drops that passed over it, it would have cast one more spell. First step: a trial of the net effect.
 4. The goldfish's payment follows the mana engine's for The Mycosynth Gardens, Opal Palace, Hall of Oracles (each {C} alone today) and Manaweft Sliver. Parked 2026-12-31.
@@ -88,6 +88,7 @@ Simulator findings with no rank:
 
 - In the health score's deployment curve a threat with {X} is priced at X = 0; a creature with {X} and a mana value under 3 is no threat to the goldfish (the second approved as out of scope, 2026-12-22).
 - Neither simulation discards down to seven cards at the end of a turn.
+- A tutor cast on an opponent's turn reads high where an opponent would make us shuffle, discard or mill before the draw, where the mana would be kept for a counterspell, and where cards known to be at the bottom of the library would have been shuffled in (the last at most 0.15 points of `comboLethal` at turn 8).
 - The combat convention reads Witherbloom as 9 where her power is 5; a god below its devotion still attacks; zada-hedron-grinder's two spree cards are cast below their least cost; draw is credited only from "draw N cards" text (Expressive Iteration reads 0).
 - broodfire-hatchery: creatures hatched through Seedborn Muse count in the same turn's combat (not re-checked).
 - gathering-shadow: the draw of a Ring temptation discards the whole hand, combo pieces included (not re-checked for the pieces).
