@@ -1,11 +1,15 @@
 """shares.py OUTDIR TREE_FOLDER [FUNCTION=TITLE ...] (TREE_FOLDER: stage 1's scripts, for tree.py): every sample under
 the outermost of the port's functions named in WHERE that it is inside (share of a run's samples, median over the runs,
-least to most), then under the function it stood in. Further functions are named on the command line."""
+least to most), then under the function it stood in. Further functions are named on the command line. The search is
+named by its two ways in and by a try (Pool.match_pips), which stands alone where the call before it was its caller's
+last. A further function of the search has to be named here by hand: nothing says so here; groups.py of step 5 stops
+at a function of Pool that it does not know."""
 import collections, gzip, pathlib, statistics, sys, tempfile
 sys.path.insert(0, sys.argv[2])
 from tree import load
+SEARCH = "the search for a payment (Pool.allocate, is_payable, match_pips)"
 WHERE = [("Pool.refresh", "the board read for mana (Pool.refresh)"),
-         ("Pool.allocate", "the search for a payment (Pool.allocate)"),
+         ("Pool.allocate", SEARCH), ("Pool.is_payable", SEARCH), ("Pool.match_pips", SEARCH),
          ("tap_ways", "convoke's ways (tap_ways)"), ("cast_cost", "reductions (cast_cost)"),
          ("cast_order", "the order of the casts (cast_order)"),
          ("Zones.of", "the zones as sets, for the lines (Zones.of)"),
@@ -30,7 +34,7 @@ ASKERS = [("Game.pays_one", "whether a line is payable (Game.pays_one)"),
           ("Pool.keeps", "whether the lines are kept (Pool.keeps)"),
           ("Pool.pay", "the payment itself (Pool.pay)"), ("loses_hold", "who stays home (loses_hold)")]
 def asked_by(frames):
-    if where(frames) != "the search for a payment (Pool.allocate)": return "no search"
+    if where(frames) != SEARCH: return "no search"
     names = [f[0] for f in frames]
     for part, title in ASKERS:
         if any(name.endswith(part) for name in names): return title

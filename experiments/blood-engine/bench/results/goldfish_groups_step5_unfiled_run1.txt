@@ -1,0 +1,96 @@
+Command, zsh, from the repository root: python3 -B -c 'import sys; f="experiments/blood-engine/bench/results/goldfish_step5_scripts/groups.py"; t=open(f).read(); assert t.count("is_payable|allocate|")==1; sys.argv=[f,"experiments/blood-engine/bench/results/goldfish_profile_step5_payable-1_anvil-chorus_run1"]; exec(compile(t.replace("is_payable|allocate|","allocate|"),f,"exec"),{"__file__":f})'
+Settings: groups.py with one name taken out of its pattern, Pool.is_payable's: it has to stop
+Fri Jan  1 08:43:46 UTC 2027
+ 8:43  up 14 days, 23:44, 12 users, load averages: 7.38 8.98 10.82
+in no group: Pool.is_payable
+== plain: 8 runs, 14477 samples
+GROUPS, by the innermost function of the port
+   24.2% (23.7 to 26.2)  lines and assembly
+   18.5% (16.6 to 21.1)  casts
+   18.4% (15.0 to 19.0)  the board read for mana
+    7.9% (7.2 to 10.5)  the answer written
+    6.3% (5.5 to 7.2)  the search for a payment
+    5.5% (4.6 to 6.5)  lands: played, searched, scored
+    5.0% (4.1 to 6.3)  the rest of a game
+    4.4% (3.3 to 4.9)  combat
+    3.4% (2.6 to 3.9)  NOT PLACED: Pool.is_payable
+    2.9% (2.4 to 3.3)  set-up: shuffle, hands, a chunk's state
+    2.3% (1.4 to 2.7)  payments round the search
+    1.0% (0.8 to 1.7)  holds
+    0.1% (0.0 to 0.1)  hatches
+    0.1% (0.0 to 0.4)  outside: start, stdin, stdout, exit
+ACROSS THE GROUPS
+    2.7% (2.0 to 4.4)  memory
+    0.6% (0.4 to 1.4)  sorting
+SORTING, by the group it is in
+    0.6% (0.4 to 1.4)  casts
+MEMORY, by the group it is in
+    0.9% (0.6 to 2.5)  casts
+    0.6% (0.3 to 1.0)  the rest of a game
+    0.6% (0.3 to 0.8)  combat
+    0.4% (0.3 to 0.6)  payments round the search
+    0.1% (0.0 to 0.4)  outside: start, stdin, stdout, exit
+    0.0% (0.0 to 0.1)  set-up: shuffle, hands, a chunk's state
+FUNCTIONS OF THE PORT, with the library's under them; what of it is the library's
+   21.2% (20.4 to 22.3), 0.0%  assembly_costs
+   17.6% (14.8 to 18.6), 0.0%  Pool.refresh
+    7.3% (6.4 to 9.6), 0.3%  Records.write_histograms
+    7.3% (6.6 to 8.3), 0.0%  reduction
+    5.0% (4.5 to 5.5), 0.0%  Game.gather_candidates
+    4.6% (3.7 to 5.1), 0.0%  Pool.match_pips
+    3.4% (2.8 to 3.9), 0.6%  Game.attack
+    3.4% (2.6 to 3.9), 0.0%  Pool.is_payable
+    2.9% (2.2 to 3.3), 1.5%  Game.cast_one
+    2.3% (1.7 to 2.8), 0.7%  Dealer.shuffled
+    2.2% (1.4 to 2.6), 0.2%  Game.play_land
+    2.0% (1.6 to 3.1), 0.0%  Game.end_turn
+    1.6% (1.3 to 2.1), 0.0%  Game.price_assembly
+    1.5% (1.4 to 2.1), 0.0%  Game.best_land
+    1.5% (1.2 to 1.8), 0.4%  tap_ways
+== lto: 8 runs, 13959 samples
+GROUPS, by the innermost function of the port
+   24.2% (21.9 to 25.4)  lines and assembly
+   18.9% (16.4 to 19.7)  the board read for mana
+   18.7% (18.2 to 20.6)  casts
+    7.9% (6.4 to 10.7)  the answer written
+    6.6% (5.5 to 6.9)  the search for a payment
+    5.3% (5.1 to 6.3)  lands: played, searched, scored
+    4.8% (4.3 to 6.5)  the rest of a game
+    4.5% (4.2 to 5.2)  combat
+    3.5% (2.5 to 3.7)  NOT PLACED: Pool.is_payable
+    3.0% (2.4 to 3.6)  set-up: shuffle, hands, a chunk's state
+    1.3% (1.0 to 1.6)  holds
+    1.3% (0.9 to 1.9)  payments round the search
+    0.1% (0.0 to 0.4)  outside: start, stdin, stdout, exit
+    0.1% (0.0 to 0.2)  hatches
+ACROSS THE GROUPS
+    1.3% (0.9 to 2.2)  memory
+    0.7% (0.6 to 0.9)  sorting
+SORTING, by the group it is in
+    0.7% (0.6 to 0.9)  casts
+MEMORY, by the group it is in
+    0.6% (0.4 to 0.9)  combat
+    0.5% (0.2 to 0.7)  casts
+    0.3% (0.1 to 0.6)  the rest of a game
+    0.1% (0.0 to 0.2)  outside: start, stdin, stdout, exit
+    0.1% (0.0 to 0.2)  the answer written
+    0.0% (0.0 to 0.1)  the search for a payment
+FUNCTIONS OF THE PORT, with the library's under them; what of it is the library's
+   22.0% (19.3 to 23.1), 0.0%  assembly_costs
+   18.4% (15.5 to 19.1), 0.0%  Pool.refresh
+    7.5% (6.8 to 8.4), 1.2%  Game.cast_one
+    7.3% (6.1 to 10.1), 0.2%  Records.write_histograms
+    7.2% (6.6 to 8.3), 0.0%  cast_cost
+    4.6% (3.4 to 4.9), 0.0%  Pool.match_pips
+    4.2% (3.2 to 4.8), 0.6%  Game.attack
+    3.5% (2.5 to 3.7), 0.0%  Pool.is_payable
+    2.4% (1.6 to 2.8), 0.2%  Game.play_land
+    2.2% (1.9 to 2.6), 0.0%  Dealer.shuffled
+    2.1% (2.0 to 2.9), 0.4%  Game.play
+    1.8% (1.3 to 2.3), 0.0%  Game.play_turn
+    1.7% (1.3 to 2.3), 0.0%  Zones.of
+    1.7% (1.4 to 2.3), 0.3%  tap_ways
+    1.4% (1.1 to 1.7), 0.0%  Game.best_land
+Exit code: 1
+Fri Jan  1 08:43:46 UTC 2027
+ 8:43  up 14 days, 23:44, 12 users, load averages: 7.38 8.98 10.82

@@ -181,7 +181,7 @@ def test_each_question_and_each_kind_of_deal(plays):
 
 
 # Who looks on for the preferred payment once the first try has paid, of the labels that leave out tries.
-LOOKS_ON = {"tries-1": ("can_cast", "pay")}
+LOOKS_ON = {"tries-1": ("can_cast", "pay"), "payable-1": ("pay",)}
 
 
 @pytest.mark.parametrize("plays", [each for each in PLAYS if each.label in goldfish_run.FEWER_TRIES],

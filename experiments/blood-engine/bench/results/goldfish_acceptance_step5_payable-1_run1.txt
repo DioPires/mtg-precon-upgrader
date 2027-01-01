@@ -1,0 +1,104 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=10000 uv run --with pytest python -m pytest -q --durations=3 -p no:cacheprovider experiments/blood-engine/tests/test_goldfish_blood.py experiments/blood-engine/tests/test_goldfish_figures_blood.py experiments/blood-engine/tests/test_goldfish_same_answers.py experiments/blood-engine/tests/test_goldfish_replayed.py -k 'payable-1 and not the_one_listed'
+Settings: 10,000 games, 40 random decks a draw; payable-1 alone; untimed
+Fri Jan  1 04:43:47 UTC 2027
+ 4:43  up 14 days, 19:44, 12 users, load averages: 27.04 38.27 40.11
+........................................................................ [  5%]
+........................................................................ [ 11%]
+........................................................................ [ 16%]
+........................................................................ [ 22%]
+........................................................................ [ 28%]
+........................................................................ [ 33%]
+........................................................................ [ 39%]
+........................................................................ [ 45%]
+........................................................................ [ 50%]
+........................................................................ [ 56%]
+........................................................................ [ 62%]
+........................................................................ [ 67%]
+........................................................................ [ 73%]
+........................................................................ [ 78%]
+........................................................................ [ 84%]
+........................................................................ [ 90%]
+.....................................................................FF. [ 95%]
+....................................................                     [100%]
+=================================== FAILURES ===================================
+_ test_each_trace_each_deal_and_an_answer_that_is_named[tries-1-payable-1-anvil-chorus] _
+
+before = 'tries-1', now = 'payable-1', deck_id = 'anvil-chorus'
+
+    @pytest.mark.parametrize("before, now, deck_id", PAIRS)
+    def test_each_trace_each_deal_and_an_answer_that_is_named(before, now, deck_id):
+        """Of four chunks of 40 games. The binaries from before the searches were counted answer a trace with fewer counts,
+        so theirs are compared with the trace off alone; one that leaves out tries of a search makes fewer, and answers
+        the same beside their count."""
+        deck = goldfish_reference.load(deck_id)
+        tables = tables_of(deck.decklist, deck.context, deck.threshold)
+        seeded = [Seeded(seed=seed, games=40) for seed in range(11, 15)]
+        orders = [goldfish_reference.play(deck, chunk)[1] for chunk in seeded]
+        dealt = [Dealt(games=[Start(hand=order[-1][:-8:-1], library=order[-1][:-7]) for order in chunk.games])
+                 for chunk in orders]           # each game's last shuffle, nothing put on the bottom
+        deals = {"seeded": seeded, "orders": orders, "dealt": dealt}
+        for trace in ["off"] if before in goldfish_run.WITHOUT_SEARCHES else ["off", "digest", "full"]:
+            for kind, chunks in deals.items():
+                request = request_of(tables, chunks, trace=trace)
+                expected, found = answer(before, request), answer(now, request)
+                fewer = trace != "off" and now in goldfish_run.FEWER_TRIES
+                same = found == expected if not fewer else without_tries(found) == without_tries(expected)
+                assert same, f"{kind}, trace {trace}: {now} answers otherwise than {before}"
+                if fewer:           # or as many: a deck whose creatures make no mana has none to leave out after tries-1
+                    assert all(map(int.__le__, tries(found), tries(expected)))
+>               if now in goldfish_run.WITH_FIGURES:
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AssertionError: assert (True and 4822 < 4822)
+E                +  where True = all(<map object at 0x123ed6620>)
+E                +    where <map object at 0x123ed6620> = map(<slot wrapper '__le__' of 'int' objects>, [29, 29, 43, 22, 37, 21, ...], [29, 29, 43, 22, 37, 21, ...])
+E                +      where <slot wrapper '__le__' of 'int' objects> = int.__le__
+E                +  and   4822 = sum([29, 29, 43, 22, 37, 21, ...])
+E                +  and   4822 = sum([29, 29, 43, 22, 37, 21, ...])
+
+experiments/blood-engine/tests/test_goldfish_same_answers.py:119: AssertionError
+_ test_each_trace_each_deal_and_an_answer_that_is_named[tries-1-payable-1-zada-hedron-grinder] _
+
+before = 'tries-1', now = 'payable-1', deck_id = 'zada-hedron-grinder'
+
+    @pytest.mark.parametrize("before, now, deck_id", PAIRS)
+    def test_each_trace_each_deal_and_an_answer_that_is_named(before, now, deck_id):
+        """Of four chunks of 40 games. The binaries from before the searches were counted answer a trace with fewer counts,
+        so theirs are compared with the trace off alone; one that leaves out tries of a search makes fewer, and answers
+        the same beside their count."""
+        deck = goldfish_reference.load(deck_id)
+        tables = tables_of(deck.decklist, deck.context, deck.threshold)
+        seeded = [Seeded(seed=seed, games=40) for seed in range(11, 15)]
+        orders = [goldfish_reference.play(deck, chunk)[1] for chunk in seeded]
+        dealt = [Dealt(games=[Start(hand=order[-1][:-8:-1], library=order[-1][:-7]) for order in chunk.games])
+                 for chunk in orders]           # each game's last shuffle, nothing put on the bottom
+        deals = {"seeded": seeded, "orders": orders, "dealt": dealt}
+        for trace in ["off"] if before in goldfish_run.WITHOUT_SEARCHES else ["off", "digest", "full"]:
+            for kind, chunks in deals.items():
+                request = request_of(tables, chunks, trace=trace)
+                expected, found = answer(before, request), answer(now, request)
+                fewer = trace != "off" and now in goldfish_run.FEWER_TRIES
+                same = found == expected if not fewer else without_tries(found) == without_tries(expected)
+                assert same, f"{kind}, trace {trace}: {now} answers otherwise than {before}"
+                if fewer:           # or as many: a deck whose creatures make no mana has none to leave out after tries-1
+                    assert all(map(int.__le__, tries(found), tries(expected)))
+>               if now in goldfish_run.WITH_FIGURES:
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E               AssertionError: assert (True and 6614 < 6614)
+E                +  where True = all(<map object at 0x11d5f0400>)
+E                +    where <map object at 0x11d5f0400> = map(<slot wrapper '__le__' of 'int' objects>, [38, 28, 26, 20, 51, 33, ...], [38, 28, 26, 20, 51, 33, ...])
+E                +      where <slot wrapper '__le__' of 'int' objects> = int.__le__
+E                +  and   6614 = sum([38, 28, 26, 20, 51, 33, ...])
+E                +  and   6614 = sum([38, 28, 26, 20, 51, 33, ...])
+
+experiments/blood-engine/tests/test_goldfish_same_answers.py:119: AssertionError
+============================= slowest 3 durations ==============================
+156.07s call     experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[payable-1-broodfire-hatchery]
+149.82s call     experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[payable-1-zada-hedron-grinder]
+136.57s call     experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[MonteCarloAssemblyTests.test_tutors_strictly_increase_assembly-3000-payable-1]
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_goldfish_same_answers.py::test_each_trace_each_deal_and_an_answer_that_is_named[tries-1-payable-1-anvil-chorus]
+FAILED experiments/blood-engine/tests/test_goldfish_same_answers.py::test_each_trace_each_deal_and_an_answer_that_is_named[tries-1-payable-1-zada-hedron-grinder]
+2 failed, 1274 passed, 8022 deselected in 1280.39s (0:21:20)
+Exit code: 1
+Fri Jan  1 05:05:15 UTC 2027
+ 5:05  up 14 days, 20:05, 12 users, load averages: 22.58 22.91 30.21

@@ -1,0 +1,124 @@
+Command, zsh, from the repository root: uv run python experiments/blood-engine/bench/results/goldfish_step5_scripts/trials.py $SOURCE
+Settings: repeated after the fact: the forms were first built and counted on 2027-01-01, 01:55 to 02:13 UTC, and that output was not kept; SOURCE is strict-1's goldfish/; 100,000 games, one core; a screen of counts, other programs beside it
+Fri Jan  1 08:46:45 UTC 2027
+ 8:46  up 14 days, 23:47, 12 users, load averages: 11.28 9.63 10.69
+strict-1: the label
+  sha1 79c42bb54ba01e2c7da013b39ced3630c8838379, the label's
+  anvil-chorus: 24.49 instructions, 7.05 cycles; records the same
+  zada-hedron-grinder: 49.12 instructions, 13.91 cycles; records the same
+  broodfire-hatchery: 62.58 instructions, 23.11 cycles; records the same
+insert-generic-1: one generic function for the three lists, always put into its caller, the key read by a block that is called twice
+  [contract] rejected block_expand: remove @inline to pass a multi-site stack closure, or factor the call into one place (put_in_order) at pool.blood:531:21 (expr 14)
+     --> pool.blood:531:21
+      |
+  531 |     while at > 0 && key(list[at - 1]) > key(new) {
+  error: 1 definition(s) refused
+insert-generic-2: the same, the two keys read in a function of their own
+  [check] rejected convention_mismatch: takes argument 2 by `move`, but this argument is `view`; the callee keeps this argument: write `move` on it, or `.clone()` it (goldfish.put_in_order) at pool.blood:529:15 (expr 3)
+     --> pool.blood:529:15
+      |
+  529 |     list.push(new)
+    hint: pass `move <arg>` to transfer ownership, or `<arg>.clone()` to keep using it (if `<arg>` is a read parameter, change it to `move` or `.clone()` it)
+  error: 1 definition(s) refused
+insert-generic-3: the same, the new key handed over, the type asked to be discardable and copied
+  [load] rejected type_argument: `fn` type parameters already require `Discard` by default; write `<T>` (pool.blood) at pool.blood:530:25
+     --> pool.blood:530:25
+      |
+  530 | priv fn put_in_order<T: Discard + Copy>(mut list: Vec<T>, new: T, least: u64, key: T -> u64) {
+insert-generic-4: the same, the type asked to be copied alone
+  [check] rejected convention_mismatch: takes argument 2 by `move`, but this argument is `view`; the callee keeps this argument: write `move` on it, or `.clone()` it (goldfish.put_in_order) at pool.blood:532:15 (expr 6)
+     --> pool.blood:532:15
+      |
+  532 |     list.push(new)
+    hint: pass `move <arg>` to transfer ownership, or `<arg>.clone()` to keep using it (if `<arg>` is a read parameter, change it to `move` or `.clone()` it)
+  error: 1 definition(s) refused
+insert-generic-5: the same, the element moved in by Vec.insert
+  [check] rejected unhandled_failure: `std.Vec.insert` raises `std.NotFound`, which is not handled here — write `try ...`, or handle them with `catch` (goldfish.put_in_order) at pool.blood:533:5 (expr 27)
+     --> pool.blood:533:5
+      |
+  533 |     list.insert(at, new)
+    hint: propagate it with `expr?` (and name it in the signature's `fails { ... }` row), or handle it here: `try { expr? } catch { std.NotFound { .. } => ... }` (or `expr ?? fallback` for a default). Inside a `test "..." { ... }` block no `fails` row is needed: a `?` there fails the test with that error
+  error: 1 definition(s) refused
+insert-a: the mana and the pips, each by a loop of its own; the creatures still sorted
+  sha1 0e6395e3dc34328bf6db4355a1f62e1728558fd9, the first trial's
+  anvil-chorus: 23.97 instructions, 8.59 cycles; records the same
+  zada-hedron-grinder: 47.39 instructions, 16.15 cycles; records the same
+  broodfire-hatchery: 52.96 instructions, 19.93 cycles; records the same
+insert-1: the label: the creatures too, one function for the three lists, of one type
+  sha1 35bd7227353acad881d2294aac0f87f7047708e3, the label's
+  anvil-chorus: 23.52 instructions, 8.60 cycles; records the same
+  zada-hedron-grinder: 46.63 instructions, 15.97 cycles; records the same
+  broodfire-hatchery: 51.92 instructions, 19.29 cycles; records the same
+insert-b: insert-1, and the choices of one creature not sorted
+  sha1 b8eb34a122ecf27f4680f03d28ff7bbd96f02ce1, the first trial's
+  anvil-chorus: 23.48 instructions, 8.19 cycles; records the same
+  zada-hedron-grinder: 46.69 instructions, 16.17 cycles; records the same
+  broodfire-hatchery: 51.93 instructions, 18.97 cycles; records the same
+passes-a: insert-a, and the order of the pool's mana made once a question
+  sha1 d2e816a8d2af4a706d8c5e347431d038201e3db1, the first trial's
+  anvil-chorus: 23.36 instructions, 8.16 cycles; records the same
+  zada-hedron-grinder: 46.30 instructions, 13.24 cycles; records the same
+  broodfire-hatchery: 50.47 instructions, 16.00 cycles; records the same
+passes-b: passes-a, with the mark of the path that tried a mana, and generic given out in two passes that end
+  sha1 1f0b513a64e3ce40af494aee75841ba934a21705, the first trial's
+  anvil-chorus: 22.45 instructions, 6.96 cycles; records the same
+  zada-hedron-grinder: 45.35 instructions, 13.57 cycles; records the same
+  broodfire-hatchery: 48.70 instructions, 16.21 cycles; records the same
+passes-c: passes-b, and the kinds of pips that the cost has listed once a question
+  sha1 b4cbd6d702dc7319573e75988e260c95f7f49193, the first trial's
+  anvil-chorus: 22.38 instructions, 6.95 cycles; records the same
+  zada-hedron-grinder: 45.19 instructions, 13.72 cycles; records the same
+  broodfire-hatchery: 48.19 instructions, 16.30 cycles; records the same
+passes-1: the label: what passes-b adds, on insert-1
+  sha1 f5eb5ba4e679fef2e5d36b62a2401e56bd050493, the label's
+  anvil-chorus: 22.11 instructions, 6.93 cycles; records the same
+  zada-hedron-grinder: 44.81 instructions, 14.15 cycles; records the same
+  broodfire-hatchery: 48.06 instructions, 19.34 cycles; records the same
+tries-a: insert-a without the one choice where there is no creature and the second try of the choice that pays
+  sha1 4f4675d553528e3abdeffd9878a4a691284effcd, the first trial's
+  anvil-chorus: 18.17 instructions, 7.61 cycles; records the same
+  zada-hedron-grinder: 39.60 instructions, 14.95 cycles; records the same
+  broodfire-hatchery: 42.92 instructions, 17.11 cycles; records the same
+tries-b: the same two left out of passes-c
+  sha1 fe24726ef866215d92dff715032477894b69ac91, the first trial's
+  anvil-chorus: 17.99 instructions, 7.39 cycles; records the same
+  zada-hedron-grinder: 39.32 instructions, 14.21 cycles; records the same
+  broodfire-hatchery: 41.23 instructions, 17.23 cycles; records the same
+tries-c: the same two left out of passes-1
+  sha1 2e6ffd1b9b1ac17276ceb89e5999243c3adb9521, the first trial's
+  anvil-chorus: 17.79 instructions, 7.26 cycles; records the same
+  zada-hedron-grinder: 39.09 instructions, 14.23 cycles; records the same
+  broodfire-hatchery: 41.15 instructions, 17.40 cycles; records the same
+tries-d: tries-c, and the other choices of as much combat left out: tries-1 but for its comments
+  sha1 f7c14387ef5a339ca0feaeffc423e0173a2974b4, the first trial's
+  anvil-chorus: 17.83 instructions, 6.97 cycles; records the same
+  zada-hedron-grinder: 39.10 instructions, 13.98 cycles; records the same
+  broodfire-hatchery: 40.67 instructions, 13.95 cycles; records the same
+tries-1: the label
+  sha1 e798da8d0a45dd9ebbf1bbff04e757c28e0b9d1c, the label's
+  anvil-chorus: 17.67 instructions, 5.65 cycles; records the same
+  zada-hedron-grinder: 38.80 instructions, 11.84 cycles; records the same
+  broodfire-hatchery: 40.84 instructions, 14.99 cycles; records the same
+payable-a: passes-b and tries-a's two, and where only whether a cost is payable is asked, the first try alone
+  sha1 25b541ea89d0700ec6b2379dcc31738f6c9d520a, the first trial's
+  anvil-chorus: 17.88 instructions, 5.90 cycles; records the same
+  zada-hedron-grinder: 39.22 instructions, 12.56 cycles; records the same
+  broodfire-hatchery: 39.53 instructions, 14.17 cycles; records the same
+payable-b: the same on tries-c, and generic given out once, for the payment that is taken
+  sha1 17ce92ed9816918e6402d344a455b4e5482decc9, the first trial's
+  anvil-chorus: 17.19 instructions, 5.93 cycles; records the same
+  zada-hedron-grinder: 38.25 instructions, 12.32 cycles; records the same
+  broodfire-hatchery: 37.81 instructions, 13.55 cycles; records the same
+payable-c: the same on tries-d: payable-1 but for its comments
+  sha1 dcc9647507ddebc075f9d19014b4c5ca2dc3eab2, the first trial's
+  anvil-chorus: 17.12 instructions, 5.63 cycles; records the same
+  zada-hedron-grinder: 38.16 instructions, 12.09 cycles; records the same
+  broodfire-hatchery: 37.70 instructions, 13.23 cycles; records the same
+payable-1: the label
+  sha1 ee9535ea83bc6379a93f12ac36675e0c20af2f6b, the label's
+  anvil-chorus: 17.14 instructions, 5.78 cycles; records the same
+  zada-hedron-grinder: 38.18 instructions, 11.95 cycles; records the same
+  broodfire-hatchery: 37.82 instructions, 13.74 cycles; records the same
+Exit code: 0
+Fri Jan  1 08:57:28 UTC 2027
+ 8:57  up 14 days, 23:58, 12 users, load averages: 8.57 14.65 13.72

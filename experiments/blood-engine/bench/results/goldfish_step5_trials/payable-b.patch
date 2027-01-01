@@ -1,0 +1,318 @@
+--- a/pool.blood
++++ b/pool.blood
+@@ -170,18 +170,19 @@
+ pub struct Search {
+     /// By mana of the pool: whether the payment found takes it.
+     priv used: Vec<bool>
+-    /// The same of the best of several.
+-    priv best: Vec<bool>
+     /// By mana of the pool: the pip it pays, plus one, and 0 for none.
+     priv pays: Vec<u64>
+-    /// By mana of the pool: whether the pip under way has tried it.
+-    priv seen: Vec<bool>
+-    /// The mana that a try may use, cheapest first.
++    /// By mana of the pool: the last pip that tried it, plus one, and 0 for none.
++    priv seen: Vec<u64>
++    /// The pool's mana, cheapest first: made once for all the tries of a question.
++    priv ordered: Vec<Ranked>
++    /// What of it a try may use, in the same order.
+     priv usable: Vec<Ranked>
+-    /// The pips to pay, the scarcest first.
+-    priv pips: Vec<u64>
+-    /// The creatures that could attack, by what their mana costs.
+-    priv creatures: Vec<Creature>
++    /// The pips to pay, the scarcest first: `key` is how many mana make it, `place` the pip.
++    priv pips: Vec<Ranked>
++    /// The creatures that could attack, by what their mana costs: its rank, and the place of
++    /// the first of it.
++    priv creatures: Vec<Ranked>
+     /// Those that a try may use.
+     priv chosen: Vec<goldfish.ids.PermanentId>
+     /// The sources that pay a pip.
+@@ -197,17 +198,12 @@
+     priv choices: Vec<Choice>
+ }
+
+-/// A mana as it is ordered: `key` is its rank, then how many colours it may be.
++/// What a list of the search holds, the least `key` first. Of a mana it is its rank, then
++/// how many colours it may be.
+ @derive(Copy)
+ priv struct Ranked {
+     key: u64
+     place: u64
+-}
+-
+-@derive(Copy)
+-priv struct Creature {
+-    source: goldfish.ids.PermanentId
+-    rank: u64
+ }
+
+ @derive(Copy)
+@@ -221,9 +217,9 @@
+ pub fn Search.new() -> Search {
+     Search {
+         used: [],
+-        best: [],
+         pays: [],
+         seen: [],
++        ordered: [],
+         usable: [],
+         pips: [],
+         creatures: [],
+@@ -239,7 +235,7 @@
+
+ /// Whether the pool can pay `cost`.
+ pub fn Pool.can_cast(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
+-    let found = pool.allocate(mut search, mut trace, cost)
++    let found = pool.is_payable(mut search, mut trace, cost)
+     trace.can(pool, cost, found)
+     found
+ }
+@@ -290,7 +286,7 @@
+ /// Whether the pool can pay one of `costs` with `beside`.
+ priv fn Pool.pays_any(pool: Pool, mut search: Search, mut trace: Trace, costs: [Cost], beside: Cost) -> bool {
+     for cost in costs {
+-        if pool.allocate(mut search, mut trace, beside.plus(cost)) { return true }
++        if pool.is_payable(mut search, mut trace, beside.plus(cost)) { return true }
+     }
+     false
+ }
+@@ -363,29 +359,43 @@
+
+ /// The least rank of a creature that could attack: Python's 3.
+ priv const ATTACKER: u64 = 6
++
++/// Whether the pool can pay `cost`: the first try of the search, with the mana of every
++/// creature, which says so by itself. Python goes on to the preferred payment here too
++/// (`_allocate`). What the try has found stays in `search` for `Pool.allocate`.
++priv fn Pool.is_payable(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
++    trace.searches.payments += 1
++    search.creatures.clear()
++    if pool.mana.len() < cost.total { return false }
++    search.ordered.clear()
++    search.chosen.clear()
++    if cost.total == 0 { return true }
++    for place in 0..pool.mana.len() {
++        let mana = pool.mana[place]
++        let rank = pool.rank(mana)
++        put_in_order(mut search.ordered, Ranked { key: rank << 3 | mana.colours.len(), place })
++        if rank >= ATTACKER && mana.source is .Some(source) && !search.chosen.contains(source) {
++            put_in_order(mut search.creatures, Ranked { key: rank, place })
++            search.chosen.push(source)
++        }
++    }
++    pool.match_pips(mut search, mut trace, cost)
++}
+
+ /// The preferred payment of `cost` in `search.used`, or false where there is none: with
+ /// the fewest creatures that could attack, then the least of their combat, then the
+ /// lowest ranks, the narrowest colours first (`_allocate`).
+ priv fn Pool.allocate(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
+-    trace.searches.payments += 1
+-    if pool.mana.len() < cost.total { return false }
++    if !pool.is_payable(mut search, mut trace, cost) { return false }
+     if cost.total == 0 {
+         search.used.clear()
+         for _ in pool.mana { search.used.push(false) }
+         return true
+     }
+-    search.creatures.clear()
+-    search.chosen.clear()
+-    for mana in pool.mana {
+-        let rank = pool.rank(mana)
+-        if rank >= ATTACKER && mana.source is .Some(source) && !search.chosen.contains(source) {
+-            search.creatures.push(Creature { source, rank })
+-            search.chosen.push(source)
+-        }
++    if search.creatures.is_empty() {        // one choice, and it is the try just made
++        pool.take(mut search, cost)
++        return true
+     }
+-    if !pool.match_pips(mut search, mut trace, cost) { return false }
+-    search.creatures.sort_by { a, b => a.rank.cmp(b.rank) }
+     for size in 0..=search.creatures.len() {
+         search.choose(size)
+         let least: Option<u64> = .None
+@@ -395,22 +405,17 @@
+             search.chosen.clear()
+             for at in choice.from..choice.from + size {
+                 let creature = search.creatures[search.places[at]]
+-                search.chosen.push(creature.source)
++                if pool.mana[creature.place].source is .Some(source) { search.chosen.push(source) }
+             }
+-            if !pool.match_pips(mut search, mut trace, cost) { continue }
+             // Python looks for the fewest one-shot sources next. There are none, so its
+-            // first try is the one just made, made again.
+-            let again = pool.match_pips(mut search, mut trace, cost)
+-            assert again
++            // first try is this one, made again: here it is made once.
++            if !pool.match_pips(mut search, mut trace, cost) { continue }
+             if least is .None {
+                 least = .Some(choice.combat)
+-                std.mem.swap(mut search.used, mut search.best)
++                pool.take(mut search, cost)
+             }
+         }
+-        if least is .Some(_) {
+-            std.mem.swap(mut search.used, mut search.best)
+-            return true
+-        }
++        if least is .Some(_) { return true }
+     }
+     assert false        // the last choice is all the creatures, which paid above
+ }
+@@ -430,7 +435,7 @@
+         let combat: u64 = 0
+         for at in from..from + size {
+             let creature = search.creatures[search.places[at]]
+-            combat += creature.rank
++            combat += creature.key
+         }
+         search.choices.push(Choice { combat, from })
+         // The last place that can still move on: those after it follow it closely.
+@@ -449,26 +454,29 @@
+     search.choices.sort_by { a, b => a.combat.cmp(b.combat) }
+ }
+
+-/// The cheapest payment in `search.used` from the mana of the lands and the like and of
+-/// `search.chosen`, or false (`_match`): each pip is paid by an augmenting path, the
+-/// scarcest first, then generic by what is left of the sources in use and the cheapest.
++/// Whether the mana of the lands and the like and of `search.chosen` pays `cost`, and each
++/// pip's mana in `search.pays` (`_match`): by an augmenting path, the scarcest pip first.
+ priv fn Pool.match_pips(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
+     trace.matched += 1
+     search.usable.clear()
+     let makers: [u64; 7] = [0; 7]
+-    for place in 0..pool.mana.len() {
+-        let mana = pool.mana[place]
+-        let rank = pool.rank(mana)
+-        if rank >= ATTACKER && mana.source is .Some(source) && !search.chosen.contains(source) { continue }
+-        search.usable.push(Ranked { key: rank << 3 | mana.colours.len(), place })
++    for each in search.ordered {
++        let mana = pool.mana[each.place]
++        if each.key >= ATTACKER << 3 && mana.source is .Some(source) && !search.chosen.contains(source) { continue }
++        search.usable.push(each)
+         for pip in 0..PIPS {
+             if mana.colours.pays(pip) { makers[pip] += 1 }
+         }
+     }
+     if search.usable.len() < cost.total { return false }
+-    search.usable.sort_by { a, b => a.key.cmp(b.key) }      // stable: then by place
+     search.line_up_pips(cost, makers)
+-    if !pool.pay_each_pip(mut search) { return false }
++    pool.pay_each_pip(mut search)
++}
++
++/// Makes the payment of the try just made, in `search.used`: what pays its pips, then
++/// generic by what is left of the sources in use and the cheapest.
++@inline(always)
++priv fn Pool.take(pool: Pool, mut search: Search, cost: Cost) {
+     search.used.clear()
+     search.paying.clear()
+     for place in 0..pool.mana.len() {
+@@ -477,17 +485,22 @@
+         if pays { search.paying.push(pool.mana[place].source) }
+     }
+     let generic = cost.generic
+-    for in_use in [true, false] {
+-        for index in 0..search.usable.len() {
+-            let place = search.usable[index].place
+-            if generic > 0 && search.pays[place] == 0 && is_paying(search.paying, pool.mana[place].source) == in_use {
+-                search.used[place] = true
+-                generic -= 1
+-            }
++    for each in search.usable {
++        if generic == 0 { break }
++        if search.pays[each.place] == 0 && is_paying(search.paying, pool.mana[each.place].source) {
++            search.used[each.place] = true
++            generic -= 1
+         }
+     }
++    // Where generic is left to pay, every mana of the sources in use is taken.
++    for each in search.usable {
++        if generic == 0 { break }
++        if !search.used[each.place] {
++            search.used[each.place] = true
++            generic -= 1
++        }
++    }
+     assert generic == 0         // the usable mana is as much as the cost
+-    true
+ }
+
+ /// Whether the source is one of those. In the caller and written out: `Vec.contains` was a
+@@ -505,41 +518,61 @@
+ @inline(always)
+ priv fn Pool.pay_each_pip(pool: Pool, mut search: Search) -> bool {
+     search.pays.clear()
+-    for _ in pool.mana { search.pays.push(0) }
++    search.seen.clear()
++    for _ in pool.mana {
++        search.pays.push(0)
++        search.seen.push(0)
++    }
+     for pip in 0..search.pips.len() {
+-        search.seen.clear()
+-        for _ in pool.mana { search.seen.push(false) }
+-        if !augment(pool.mana, search.usable, search.pips, mut search.pays, mut search.seen, pip) { return false }
++        if !augment(pool.mana, search.usable, search.pips, mut search.pays, mut search.seen, pip + 1, pip) {
++            return false
++        }
+     }
+     true
+ }
+
+ /// The pips of `cost`, those that the fewest of the usable mana make first; among equals
+ /// in the order of a cost's. No more than the pool's mana, which is as much as the cost.
++@inline(always)
+ priv fn Search.line_up_pips(mut search: Search, cost: Cost, makers: [u64; 7]) {
+     search.pips.clear()
+     for pip in 0..PIPS {
+-        for _ in 0..cost.pips[pip] { search.pips.push(pip) }
++        for _ in 0..cost.pips[pip] { put_in_order(mut search.pips, Ranked { key: makers[pip], place: pip }) }
+     }
+-    search.pips.sort_by { a, b => makers[a].cmp(makers[b]) }
+ }
+
++/// Puts `new` into a list in order of `key`, behind its equals: what a stable sort makes of
++/// them all in the order they come. From the back, because the lists are short and what
++/// comes is nearly in order.
++@inline(always)
++priv fn put_in_order(mut list: Vec<Ranked>, new: Ranked) {
++    let at = list.len()
++    list.push(new)
++    while at > 0 && list[at - 1].key > new.key {
++        list[at] = list[at - 1]
++        at -= 1
++    }
++    list[at] = new
++}
++
+ /// Finds a mana for `pip`, moving pips already paid to other mana where it must: a call
+-/// inside a call for each, so never deeper than the cost has pips.
++/// inside a call for each, so never deeper than the cost has pips. `path` is the pip that
++/// the calls began with, plus one: a mana is tried once for it.
+ priv fn augment(
+     mana: Vec<Mana>,
+     usable: Vec<Ranked>,
+-    pips: Vec<u64>,
++    pips: Vec<Ranked>,
+     mut pays: Vec<u64>,
+-    mut seen: Vec<bool>,
++    mut seen: Vec<u64>,
++    path: u64,
+     pip: u64,
+ ) -> bool {
+     for each in usable {
+         let place = each.place
+-        if seen[place] || !mana[place].colours.pays(pips[pip]) { continue }
+-        seen[place] = true
++        if seen[place] == path || !mana[place].colours.pays(pips[pip].place) { continue }
++        seen[place] = path
+         let paid = pays[place]
+-        if paid == 0 || augment(mana, usable, pips, mut pays, mut seen, paid - 1) {
++        if paid == 0 || augment(mana, usable, pips, mut pays, mut seen, path, paid - 1) {
+             pays[place] = pip + 1
+             return true
+         }

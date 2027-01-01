@@ -1,0 +1,12 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_label.py payable-1 'no edit' 'a choice that pays keeps the payment of the first try'
+Settings: 320 games, 2 random decks a draw; untimed; the control again, after the test that failed it in run 1 was corrected, and an edit that run 1 lacks
+Fri Jan  1 05:02:21 UTC 2027
+ 5:02  up 14 days, 20:03, 12 users, load averages: 19.10 23.56 31.99
+no edit: SURVIVES
+      619 passed, 4145 deselected in 138.05s (0:02:18)
+a choice that pays keeps the payment of the first try: fails at an assertion
+      1 failed, 17 passed, 4145 deselected in 22.16s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[payable-1-broodfire-hatchery]: AssertionError: chunk 4 assert "dict{'lands'...1,9:2,10:2}]}" == "dict{'lands'...1,9:2,10:2}]}" Skipping 2869 identical leading characters in diff, use -v to show Skipping 216 identical trailing characters in diff, u
+Exit code: 0
+Fri Jan  1 05:05:11 UTC 2027
+ 5:05  up 14 days, 20:05, 12 users, load averages: 22.58 22.91 30.21

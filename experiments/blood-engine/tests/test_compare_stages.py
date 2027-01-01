@@ -8,9 +8,9 @@ sample, are ``compare.py``'s (tests/test_bench.py).
 import json
 import os
 import re
-import resource
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -146,21 +146,37 @@ def test_a_slower_binary_is_a_loss_and_the_faster_one_a_gain(monkeypatch, tmp_pa
         assert f"\n  verdict: {expected}; CPU time agrees\n" in capsys.readouterr().out
 
 
+# compare_stages.py's command line with the label "large" more, whose binary is the first argument; then the largest of
+# its children, as the kernel has it.
+WITH_LARGE = f"""import resource, sys
+from pathlib import Path
+sys.path[:0] = {[str(Path(run.__file__).parent), str(Path(compare_stages.__file__).parent)]}
+import compare_stages, run
+large = Path(sys.argv.pop(1))
+run.STAGES["large"] = run.Stage("0" * 8, large.parent, (), large, run.sha1(large.read_bytes()))
+compare_stages.main()
+print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
+"""
+
+
 def test_the_peak_and_the_times_are_the_binary_s(monkeypatch, tmp_path):
     # A process that holds 256 MiB, sleeps a second and has the engine play peaks
     # at that and what a bare Python takes, some 10 MiB: were it told in KiB, at
-    # a thousandth. The second is wall time and no CPU time.
-    listed(monkeypatch, tmp_path / "large", "large", f"""exec {sys.executable} -c '
+    # a thousandth. The second is wall time and no CPU time. In a Python of its own,
+    # whose children are this run's alone: no other test's can be the largest.
+    large, out = tmp_path / "large", tmp_path / "stages.json"
+    listed(monkeypatch, large, "large", f"""exec {sys.executable} -c '
 import subprocess, sys, time
 held = b"1" * (256 * 2**20)
 time.sleep(1)
 sys.exit(subprocess.run([sys.argv[1]]).returncode)' "$ENGINE" """)
-    report, code = compared(monkeypatch, tmp_path, "stage1", "large")
-    assert code is None
-    found = [each for each in report["decks"][0]["samples"] if each["side"] == "now"]
+    done = subprocess.run([sys.executable, "-c", WITH_LARGE, large, "--before", "stage1", "--now", "large", "--decks",
+                           "anvil-chorus", "--games", "32", "--pairs", "1", "--json", out],
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    found = [each for each in json.loads(out.read_text())["decks"][0]["samples"] if each["side"] == "now"]
     assert len(found) == 2 and all(256 * MIB < each["peak_bytes"] < 300 * MIB for each in found)
-    # The largest of this process's children so far, in the kernel's bytes.
-    assert max(each["peak_bytes"] for each in found) == resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    assert max(each["peak_bytes"] for each in found) == int(done.stdout.splitlines()[-1])
     assert all(each["cpu_s"] < 1 < each["wall_s"] for each in found)
 
 

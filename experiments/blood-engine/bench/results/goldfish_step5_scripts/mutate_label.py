@@ -95,6 +95,33 @@ EDITS = {
             ("pool", "search.choices.sort_by {", "search.choices.sort_unstable_by {"),),
         "creatures in the pool's order": (("pool", "put_in_order(mut search.creatures, ", "search.creatures.push("),),
     },
+    "payable-1": {
+        "no edit": (),
+        "the try with every creature is the payment": (("pool", "if search.creatures.is_empty() {", "if true {"),),
+        "the try with no creature is made again": (("pool", "if search.creatures.is_empty() {", "if false {"),),
+        "whether a cost is payable asks for the payment": (
+            ("pool", "let found = pool.is_payable(mut search, mut trace, cost)\n    trace.can(",
+             "let found = pool.allocate(mut search, mut trace, cost)\n    trace.can("),),
+        "whether a hold is payable asks for the payment": (
+            ("pool", "if pool.is_payable(mut search, mut trace, beside.plus(cost)) {",
+             "if pool.allocate(mut search, mut trace, beside.plus(cost)) {"),),
+        "a creature's mana does not count as payable": (
+            ("pool", "            search.chosen.push(source)\n        }\n    }\n"
+             "    pool.match_pips(", "        }\n    }\n    pool.match_pips("),),
+        "a cost of nothing takes what was paid last": (
+            ("pool", "        search.used.clear()\n        for _ in pool.mana { search.used.push(false) }\n", ""),),
+        "the payment is made of no generic": (
+            ("pool", "        if search.pays[each.place] == 0 && is_paying(", "        if false && is_paying("),
+            ("pool", "if !search.used[each.place] {\n", "if !search.used[each.place] && { generic -= 1\n false } {\n")),
+        "a choice that pays keeps the payment of the first try": (
+            ("pool", "    for size in 0..=search.creatures.len() {",
+             "    pool.take(mut search, cost)\n    for size in 0..=search.creatures.len() {"),
+            ("pool", "                pool.take(mut search, cost)\n                return true",
+             "                return true")),
+        "a try that pays keeps the payment before it": (
+            ("pool", "                pool.take(mut search, cost)\n                return true",
+             "                return true"),),
+    },
 }
 RUNNER = """
 import sys

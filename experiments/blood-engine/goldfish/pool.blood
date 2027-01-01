@@ -3,7 +3,8 @@
 ///
 /// The search is Python's: its tries in the same order, each counted (`Trace.matched`),
 /// and the first among equals wins where it does there. It ends with the first payment
-/// found; Python tries on, where nothing that it finds is taken (`Pool.allocate`). Of its
+/// found, or with the first try where only whether a cost is payable is asked; Python tries
+/// on, where nothing that it finds is taken (`Pool.allocate`, `Pool.is_payable`). Of its
 /// pool this port has no one-shot mana and no mana made as one colour of several: the
 /// adapter refuses the cards that make them.
 ///
@@ -236,7 +237,7 @@ pub fn Search.new() -> Search {
 
 /// Whether the pool can pay `cost`.
 pub fn Pool.can_cast(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
-    let found = pool.allocate(mut search, mut trace, cost)
+    let found = pool.is_payable(mut search, mut trace, cost)
     trace.can(pool, cost, found)
     found
 }
@@ -287,7 +288,7 @@ priv fn Pool.keeps(pool: Pool, mut search: Search, mut trace: Trace, holds: Hold
 /// Whether the pool can pay one of `costs` with `beside`.
 priv fn Pool.pays_any(pool: Pool, mut search: Search, mut trace: Trace, costs: [Cost], beside: Cost) -> bool {
     for cost in costs {
-        if pool.allocate(mut search, mut trace, beside.plus(cost)) { return true }
+        if pool.is_payable(mut search, mut trace, beside.plus(cost)) { return true }
     }
     false
 }
@@ -361,17 +362,13 @@ pub fn Pool.rank(pool: Pool, mana: Mana) -> u64 {
 /// The least rank of a creature that could attack: Python's 3.
 priv const ATTACKER: u64 = 6
 
-/// The preferred payment of `cost` in `search.used`, or false where there is none: with
-/// the fewest creatures that could attack, then the least of their combat, then the
-/// lowest ranks, the narrowest colours first (`_allocate`).
-priv fn Pool.allocate(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
+/// Whether the pool can pay `cost`: the first try of the search, with every creature's
+/// mana, says so by itself. Python looks for the preferred payment here too (`_allocate`).
+/// What it lists of the pool, and that try, stay in `search` for `Pool.allocate`.
+priv fn Pool.is_payable(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
     trace.searches.payments += 1
     if pool.mana.len() < cost.total { return false }
-    if cost.total == 0 {
-        search.used.clear()
-        for _ in pool.mana { search.used.push(false) }
-        return true
-    }
+    if cost.total == 0 { return true }
     search.ordered.clear()
     search.creatures.clear()
     search.chosen.clear()
@@ -384,8 +381,23 @@ priv fn Pool.allocate(pool: Pool, mut search: Search, mut trace: Trace, cost: Co
             search.chosen.push(source)
         }
     }
-    if !pool.match_pips(mut search, mut trace, cost) { return false }
-    if search.creatures.is_empty() { return true }      // one choice, and it is the try just made
+    pool.match_pips(mut search, mut trace, cost)
+}
+
+/// The preferred payment of `cost` in `search.used`, or false where there is none: with
+/// the fewest creatures that could attack, then the least of their combat, then the
+/// lowest ranks, the narrowest colours first (`_allocate`).
+priv fn Pool.allocate(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
+    if !pool.is_payable(mut search, mut trace, cost) { return false }
+    if cost.total == 0 {
+        search.used.clear()
+        for _ in pool.mana { search.used.push(false) }
+        return true
+    }
+    if search.creatures.is_empty() {        // one choice, and it is the try just made
+        pool.take(mut search, cost)
+        return true
+    }
     for size in 0..=search.creatures.len() {
         search.choose(size)
         for choice in search.choices {
@@ -397,7 +409,10 @@ priv fn Pool.allocate(pool: Pool, mut search: Search, mut trace: Trace, cost: Co
             // The first that pays is the answer. Python tries it again, for the fewest
             // one-shot sources, and then the others of as much combat, for fewer yet: there
             // are none of those sources, so nothing it finds then can be better.
-            if pool.match_pips(mut search, mut trace, cost) { return true }
+            if pool.match_pips(mut search, mut trace, cost) {
+                pool.take(mut search, cost)
+                return true
+            }
         }
     }
     assert false        // the last choice is all the creatures, which paid above
@@ -437,9 +452,8 @@ priv fn Search.choose(mut search: Search, size: u64) {
     search.choices.sort_by { a, b => a.combat.cmp(b.combat) }
 }
 
-/// The cheapest payment in `search.used` from the mana of the lands and the like and of
-/// `search.chosen`, or false (`_match`): each pip is paid by an augmenting path, the
-/// scarcest first, then generic by what is left of the sources in use and the cheapest.
+/// Whether the mana of the lands and the like and of `search.chosen` pays `cost`, with the
+/// mana of each pip in `search.pays` (`_match`): by augmenting paths, the scarcest first.
 priv fn Pool.match_pips(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
     trace.matched += 1
     search.usable.clear()
@@ -454,7 +468,13 @@ priv fn Pool.match_pips(pool: Pool, mut search: Search, mut trace: Trace, cost: 
     }
     if search.usable.len() < cost.total { return false }
     search.line_up_pips(cost, makers)
-    if !pool.pay_each_pip(mut search) { return false }
+    pool.pay_each_pip(mut search)
+}
+
+/// Makes the payment of the try just made, in `search.used`: what pays its pips, then
+/// generic by what is left of the sources in use and the cheapest.
+@inline(always)
+priv fn Pool.take(pool: Pool, mut search: Search, cost: Cost) {
     search.used.clear()
     search.paying.clear()
     for place in 0..pool.mana.len() {
@@ -479,7 +499,6 @@ priv fn Pool.match_pips(pool: Pool, mut search: Search, mut trace: Trace, cost: 
         }
     }
     assert generic == 0         // the usable mana is as much as the cost
-    true
 }
 
 /// Whether the source is one of those. In the caller and written out: `Vec.contains` was a

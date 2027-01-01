@@ -204,20 +204,17 @@ def test_a_label_that_leaves_out_tries_is_said_to(tmp_path):
     assert "count of work is Python's, but for the tries of a search, in no game more than Python's\n" in done.stdout
 
 
-@pytest.mark.parametrize("more", [1, None], ids=["one more than Python's", "none"])
-def test_a_count_of_tries_that_cannot_be_is_told(more):
-    """Of a label that leaves out tries of a search: its count is taken for Python's from one try to all of them."""
-    label = goldfish_run.FEWER_TRIES[-1]
+@pytest.mark.parametrize("pythons, tries, told", [
+    (5, 5, None), (5, 1, None), (0, 0, None), (5, 6, 1), (5, 0, 1), (0, 1, 1),
+], ids=["as many", "one", "none as Python", "one more than Python's", "none", "one where Python makes none"])
+def test_a_count_of_tries_that_cannot_be_is_told(pythons, tries, told):
+    """Of a label that leaves out tries of a search: its count is taken for Python's from one try to all of them, and
+    no try where Python makes none. ``told`` is the game that differs."""
     games, _ = goldfish_reference.play(goldfish_reference.load("anvil-chorus"), Seeded(seed=5, games=2), "digest")
-    made = games[1].work.match
-
-    def first_that_differs(tries: int) -> int | None:
-        work = dataclasses.replace(games[1].work, match=tries)
-        found = [games[0], dataclasses.replace(games[1], work=work)]
-        binary = goldfish_run.STAGES[label].binary
-        return goldfish_parity.first_difference(goldfish_run.as_counted_by(binary, games, found), found)
-    assert made > 1 and [first_that_differs(tries) for tries in (1, made)] == [None, None]
-    assert first_that_differs(made + more if more else 0) == 1
+    python, found = ([games[0], dataclasses.replace(games[1], work=dataclasses.replace(games[1].work, match=count))]
+                     for count in (pythons, tries))
+    binary = goldfish_run.STAGES[goldfish_run.FEWER_TRIES[-1]].binary
+    assert goldfish_parity.first_difference(goldfish_run.as_counted_by(binary, python, found), found) == told
 
 
 # goldfish_parity.py with a label more, whose binary is another program, and 32 games for the export's.
@@ -313,10 +310,11 @@ def test_another_exporter_is_held_to_the_pinned_ones_further_games(tmp_path):
     done = script("goldfish_parity.py", "--chunks", 2, "--games", 20, "--first-seed", 5, "--json", pinned)
     assert (done.returncode, done.stderr) == (0, "")
     same = checkout(tmp_path / "same", COMMENTED)
-    done = parity_of(same, "--same-as", pinned, "--json", told)
+    # No label plays beside it, whichever is named: nothing is said of a search's tries.
+    done = parity_of(same, "--label", goldfish_run.FEWER_TRIES[-1], "--same-as", pinned, "--json", told)
     assert (done.returncode, done.stderr) == (0, "")
-    assert "this Python, anvil-chorus: 40 games off the seeds 5 to 6: every record and library is the pinned" in (
-        done.stdout)
+    assert ("this Python, anvil-chorus: 40 games off the seeds 5 to 6: every record and library is the pinned "
+            "Python's\n") in done.stdout
     ours, theirs = (json.loads(path.read_text()) for path in (pinned, told))
     assert (theirs["records"], theirs["same_as"]) == (ours["records"], ours["exporter_sha1"])
     assert theirs["exporter_sha1"] != ours["exporter_sha1"] and theirs["sha1"] is None      # no binary
