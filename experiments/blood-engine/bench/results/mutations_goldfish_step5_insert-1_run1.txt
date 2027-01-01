@@ -1,0 +1,42 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_label.py insert-1
+Settings: 320 games, 2 random decks a draw; untimed
+Fri Jan  1 03:00:08 UTC 2027
+ 3:00  up 14 days, 18 hrs, 12 users, load averages: 10.67 9.46 15.08
+no edit: SURVIVES
+      616 passed, 2291 deselected in 190.94s (0:03:10)
+what comes stands before its equals: fails at an assertion
+      1 failed, 2291 deselected in 2.77s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[insert-1-anvil-chorus]: AssertionError: chunk 0 assert {'combat': [{..., ...]}, ...]} == {} Left contains 2 more items: {'combat': [{'counts': [60], 'values': [0]}, {'counts': [51, 9], 'values': [0, 1]}, {'counts': [25, 9, 14, 5, 7], 'value
+what comes stands last: fails at an assertion
+      1 failed, 8 passed, 2291 deselected in 6.95s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[insert-1-zada-hedron-grinder]: AssertionError: chunk 0 assert {'pressure': ..., ...]}, ...]} == {} Left contains 3 more items: {'combat': [{'counts': [60], 'values': [0]}, {'counts': [58, 2], 'values': [0, 1]}, {'counts': [29, 4, 18, 9], 'values':
+the greatest first: fails at an assertion
+      1 failed, 1 passed, 2291 deselected in 3.07s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[insert-1-anvil-chorus]: AssertionError: chunk 9 assert "dict{'lands'...0,9:0,10:0}]}" == "dict{'lands'...0,9:0,10:0}]}" Skipping 2749 identical leading characters in diff, use -v to show Skipping 479 identical trailing characters in diff, u
+mana by rank alone: fails at an assertion
+      1 failed, 8 passed, 2291 deselected in 4.52s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[insert-1-zada-hedron-grinder]: AssertionError: chunk 0 assert {'pressure': ..., ...]}, ...]} == {} Left contains 3 more items: {'combat': [{'counts': [60], 'values': [0]}, {'counts': [58, 2], 'values': [0, 1]}, {'counts': [29, 4, 18, 9], 'values':
+mana by its colours alone: fails at an assertion
+      1 failed, 9 passed, 2291 deselected in 6.05s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[insert-1-zada-hedron-grinder]: AssertionError: chunk 10 assert "dict{'lands'...1,9:1,10:1}]}" == "dict{'lands'...1,9:1,10:1}]}" Skipping 1692 identical leading characters in diff, use -v to show - ,7,8,9,9,13],8:[3,4,5,6,6,6,6,6,7,7,7,7,7,7,7,8,8,
+mana in the pool's order: fails at an assertion
+      1 failed, 8 passed, 2291 deselected in 4.64s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[insert-1-zada-hedron-grinder]: AssertionError: chunk 0 assert {'pressure': ..., ...]}, ...]} == {} Left contains 3 more items: {'combat': [{'counts': [60], 'values': [0]}, {'counts': [58, 2], 'values': [0, 1]}, {'counts': [29, 4, 18, 9], 'values':
+pips in a cost's order: fails at an assertion
+      1 failed, 24 passed, 2291 deselected in 14.46s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_deck_drawn_at_random[insert-1-anvil-chorus-at_random-0]: AssertionError: chunk 0 assert "dict{'lands'...9:10,10:10}]}" == "dict{'lands'...9:10,10:10}]}" Skipping 1340 identical leading characters in diff, use -v to show Skipping 490 identical trailing characters in diff, u
+the commonest pip first: fails at an assertion
+      1 failed, 24 passed, 2291 deselected in 13.22s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_deck_drawn_at_random[insert-1-anvil-chorus-at_random-0]: AssertionError: chunk 0 assert "dict{'lands'...9:10,10:10}]}" == "dict{'lands'...9:10,10:10}]}" Skipping 1340 identical leading characters in diff, use -v to show Skipping 490 identical trailing characters in diff, u
+creatures in the pool's order: fails at an assertion
+      1 failed, 381 passed, 2291 deselected in 136.58s (0:02:16)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_of_two_payments_with_as_much_combat_the_one_with_the_least_attacker[insert-1]: AssertionError: assert ['can 1:m::: ...:: 9 no', ...] == ['can 1:m::: ...:: 9 no', ...] At index 26 diff: 'pay 2:m:W0o4t,U0o4t,R1o4t,U2o5t,R2o5t,W3o3t:: 0WUR - 2:m:U2o5t,R2o5t,W3o3t:0,1:0,1' != 'pay 2:m:W0o4t,U0o4t,R
+choices in the order they are made: fails at an assertion
+      1 failed, 350 passed, 2291 deselected in 138.82s (0:02:18)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[insert-1-zada-hedron-grinder-at_random-0]: AssertionError: assert [[Game(shuffl...ed=0))), ...]] == [[Game(shuffl...ed=0))), ...]] At index 0 diff: [Game(shuffles=1, turns=[[5, 5, 0, 3, 1, 0, 0, 1, 0, 0, 0, 0], [22, 10, 3, 23, 11, 2, 2, 1, 1, 1, 0, 0], [24, 1
+choices of as much combat in any order: fails at an assertion
+      1 failed, 365 passed, 2291 deselected in 147.94s (0:02:27)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[insert-1-broodfire-hatchery-with_lines-52]: AssertionError: question 976 of the first game assert 'pay 3:m:RG12...2,33,36,37,38' == 'pay 3:m:RG12...2,33,36,37,38' Skipping 275 identical leading characters in diff, use -v to show - m:RG12o5t,RC19o6t,UBG21o6t,WR
+Exit code: 0
+Fri Jan  1 03:11:59 UTC 2027
+ 3:11  up 14 days, 18:12, 12 users, load averages: 29.45 27.92 23.57

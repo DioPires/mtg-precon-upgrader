@@ -1,0 +1,46 @@
+Command, zsh, from the repository root: uv run python experiments/blood-engine/bench/goldfish_pairs.py --before strict-1 --now insert-1 --answer figures --pairs 40 --json experiments/blood-engine/bench/results/goldfish_pairs_step5_strict-1_insert-1_run1.json
+Settings: 40 pairs a deck, 100,000 games a sample, one thread, own shuffles, answers of figures; the first sample at a load under 25
+Fri Jan  1 03:25:45 UTC 2027
+ 3:25  up 14 days, 18:26, 12 users, load averages: 24.94 25.44 22.93
+started: 2027-01-01T03:25:45+00:00
+python: 3.13.13 (main, May 10 2026, 19:20:37) [Clang 22.1.3 ]
+blood: blood 0.0.26 (#26b18274, store vintage #33f2e756)
+platform: macOS-27.3-arm64-arm-64bit-Mach-O
+cpu: Apple M5 Pro
+cpu_count: 18
+cores: {'Super': 6, 'Performance': 12}
+before: strict-1
+now: insert-1
+binaries: {'strict-1': {'commit': 'PENDING', 'flags': ('--lto', 'thin'), 'sha1': '79c42bb54ba01e2c7da013b39ced3630c8838379'}, 'insert-1': {'commit': 'PENDING', 'flags': ('--lto', 'thin'), 'sha1': '35bd7227353acad881d2294aac0f87f7047708e3'}}
+games: 100000
+pairs: 40
+threads: 1
+
+anvil-chorus: load 18 to 36; the answers are the same bytes
+  cycles: before median 7.941e+09, now 7.771e+09; change 0.9800 (0.9747 to 0.9865); control 0.9958 (0.9867 to 1.0067): gain
+  cpu_s: before median 1.885, now 1.84; change 0.9810 (0.9746 to 0.9835); control 0.9992 (0.9882 to 1.0080): gain
+  wall_s: before median 2.559, now 2.549; change 0.9977 (0.9329 to 1.0222); control 0.9847 (0.9221 to 1.0369)
+  peak_bytes: before median 1.738e+07, now 1.742e+07; change 1.0103 (0.9747 to 1.0499); control 1.0350 (0.9605 to 1.0823)
+  instructions: before median 2.448e+10, now 2.338e+10; change 0.9552 (0.9548 to 0.9555); control 1.0002 (0.9998 to 1.0006)
+  verdict: gain; CPU time agrees
+
+zada-hedron-grinder: load 9 to 36; the answers are the same bytes
+  cycles: before median 1.502e+10, now 1.46e+10; change 0.9643 (0.9612 to 0.9747); control 0.9985 (0.9876 to 1.0091): gain
+  cpu_s: before median 3.581, now 3.451; change 0.9651 (0.9596 to 0.9720); control 0.9986 (0.9885 to 1.0127): gain
+  wall_s: before median 3.995, now 3.791; change 0.9663 (0.9437 to 0.9995); control 1.0226 (0.9766 to 1.0415)
+  peak_bytes: before median 1.759e+07, now 1.697e+07; change 0.9927 (0.9592 to 1.0305); control 1.0153 (0.9559 to 1.0722)
+  instructions: before median 4.912e+10, now 4.643e+10; change 0.9452 (0.9450 to 0.9456); control 1.0001 (0.9997 to 1.0004)
+  verdict: gain; CPU time agrees
+
+broodfire-hatchery: load 9 to 35; the answers are the same bytes
+  cycles: before median 2.089e+10, now 1.758e+10; change 0.8493 (0.8469 to 0.8534); control 0.9970 (0.9927 to 1.0037): gain
+  cpu_s: before median 4.943, now 4.174; change 0.8509 (0.8481 to 0.8549); control 0.9978 (0.9917 to 1.0016): gain
+  wall_s: before median 5.321, now 4.539; change 0.8430 (0.8291 to 0.8496); control 0.9980 (0.9774 to 1.0315)
+  peak_bytes: before median 1.912e+07, now 1.943e+07; change 1.0081 (0.9800 to 1.0511); control 1.0000 (0.9688 to 1.0321)
+  instructions: before median 6.219e+10, now 5.162e+10; change 0.8299 (0.8297 to 0.8301); control 1.0000 (0.9997 to 1.0003)
+  verdict: gain; CPU time agrees
+
+Written: experiments/blood-engine/bench/results/goldfish_pairs_step5_strict-1_insert-1_run1.json
+Exit code: 0
+Fri Jan  1 03:59:41 UTC 2027
+ 3:59  up 14 days, 19 hrs, 12 users, load averages: 27.84 22.14 20.45

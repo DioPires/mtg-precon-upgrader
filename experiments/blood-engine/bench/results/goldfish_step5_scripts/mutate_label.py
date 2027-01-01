@@ -40,6 +40,22 @@ EDITS = {
         "a figure is given under another's name": (
             ("figures", '"pressure", |turn| turn.pressure', '"pressure", |turn| turn.available_mana'),),
     },
+    "insert-1": {
+        "no edit": (),
+        "what comes stands before its equals": (("pool", "list[at - 1].key > new.key", "list[at - 1].key >= new.key"),),
+        "what comes stands last": (("pool", "while at > 0 && list[at - 1].key > new.key {", "while false {"),),
+        "the greatest first": (("pool", "list[at - 1].key > new.key", "list[at - 1].key < new.key"),),
+        "mana by rank alone": (("pool", MANA + "rank << 3 | mana.colours.len(), place", MANA + "rank << 3, place"),),
+        "mana by its colours alone": (
+            ("pool", MANA + "rank << 3 | mana.colours.len(), place", MANA + "mana.colours.len(), place"),),
+        "mana in the pool's order": (("pool", "put_in_order(mut search.usable, ", "search.usable.push("),),
+        "pips in a cost's order": (("pool", "key: makers[pip], place: pip", "key: 0, place: pip"),),
+        "the commonest pip first": (("pool", "key: makers[pip], place: pip", "key: 999 - makers[pip], place: pip"),),
+        "creatures in the pool's order": (("pool", "put_in_order(mut search.creatures, ", "search.creatures.push("),),
+        "choices in the order they are made": (("pool", CHOICES, ""),),
+        "choices of as much combat in any order": (
+            ("pool", "search.choices.sort_by {", "search.choices.sort_unstable_by {"),),
+    },
 }
 RUNNER = """
 import sys

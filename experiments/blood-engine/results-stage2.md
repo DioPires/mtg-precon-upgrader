@@ -3427,3 +3427,42 @@ Peak memory moves here by up to 7.7% between two runs of one binary, with interv
 (The third row is the function's share less what of it is the library's, which is nearly all sorting: 19.1% - 2.2%, 15.2% - 4.2% and 33.5% - 16.8%.)
 
 So the sorts come first, as planned, with 1.03x, 1.05x and 1.22x at most; then what a try does again that an earlier one of the same question has done; then the tries themselves, which Python makes and the port with it although their answer is known. **The change that leaves out counted tries comes last, so that the others do not stand on it should it not be wanted.** Which of several forms of a change was made a label was chosen by counts of instructions of trial builds, the least of three runs each; those outputs were not kept, and no figure given here is one of them.
+
+#### `insert-1`: the lists of a search put in order as they are filled
+
+**Stated before it is measured.** The label's source is `strict-1`'s but for `pool.blood`. Three lists of a search were filled and then sorted by the library's stable sort: the mana that a try may use, the pips to pay, the creatures that could attack. Now each element is put in its place as it comes (`put_in_order`): from the back, past those whose key is greater, so it stands behind its equals. That is what a stable sort of the same elements in the same order gives, so no try sees another list: no answer, no question of the trace and no counted search can change. The choices of several creatures, whose number has no small bound, keep the library's sort: inserting takes the square of a list's length at worst, and the three lists are as long as a turn's mana, a cost's pips and the board's mana creatures. The three now hold one type (`Ranked`), so that one function serves them, and `Creature` is gone; a creature is known by the place of its first mana.
+
+The binary is `35bd7227...`, `--lto thin`, the same from three builds (`goldfish_builds_step5_insert-1_run1.txt`).
+
+| Held | Result | Raw |
+|---|---|---|
+| Parity, questions and the counters, and the figures, the export's 10,000 games and 100,000 further ones, a deck | equal in every game of the three decks, all 48 counters | `goldfish_parity_step5_insert-1_{deck}_run1.json`, `.txt` |
+| The same answers as `strict-1`, 100,000 games a deck off the binary's own shuffles, records and figures | the same bytes, 6 of 6 | `goldfish_same_answers_step5_insert-1_run1.txt` |
+| The tests of the binary, 10,000 games and 40 random decks a draw | 1,273 passed | `goldfish_acceptance_step5_insert-1_run1.txt` |
+| 11 edits of the lines whose order or reach decides, each by itself | each fails at an assertion | `mutations_goldfish_step5_insert-1_run1.txt` |
+
+**Against `strict-1`**, 2027-01-01, 03:25 to 03:59 UTC, the first sample at a load of 24.9: 40 pairs of each kind a deck, answers of figures, as settled before. `goldfish_pairs_step5_strict-1_insert-1_run1.json`, `.txt`. The one run made.
+
+|  | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Load before a sample | 18 to 36 | 9 to 36 | 9 to 35 |
+| **Cycles** | **-2.00%** (-2.53 to -1.35) | **-3.57%** (-3.88 to -2.53) | **-15.07%** (-15.31 to -14.66) |
+| control | -0.42% (-1.33 to +0.67) | -0.15% (-1.24 to +0.91) | -0.30% (-0.73 to +0.37) |
+| **Verdict, by cycles; by CPU time** | **gain**; gain | **gain**; gain | **gain**; gain |
+| Instructions | -4.48% (-4.52 to -4.45) | -5.48% (-5.50 to -5.44) | -17.01% (-17.03 to -16.99) |
+| control | +0.02% (-0.02 to +0.06) | +0.01% (-0.03 to +0.04) | 0.00% (-0.03 to +0.03) |
+| CPU time | -1.90% (-2.54 to -1.65) | -3.49% (-4.04 to -2.80) | -14.91% (-15.19 to -14.51) |
+| control | -0.08% (-1.18 to +0.80) | -0.14% (-1.15 to +1.27) | -0.22% (-0.83 to +0.16) |
+| Wall time | -0.23% (-6.71 to +2.22) | -3.37% (-5.63 to -0.05) | -15.70% (-17.09 to -15.04) |
+| control | -1.53% (-7.79 to +3.69) | +2.26% (-2.34 to +4.15) | -0.20% (-2.26 to +3.15) |
+| Peak memory | +1.03% (-2.53 to +4.99) | -0.73% (-4.08 to +3.05) | +0.81% (-2.00 to +5.11) |
+| control | +3.50% (-3.95 to +8.23) | +1.53% (-4.41 to +7.22) | 0.00% (-3.12 to +3.21) |
+| Medians, before and now: cycles, billion | 7.94 and 7.77 | 15.02 and 14.60 | 20.89 and 17.58 |
+| instructions, billion | 24.48 and 23.38 | 49.12 and 46.43 | 62.19 and 51.62 |
+| CPU time, s; peak, MiB | 1.89 and 1.84; 16.6 and 16.6 | 3.58 and 3.45; 16.8 and 16.2 | 4.94 and 4.17; 18.2 and 18.5 |
+| Allocations a game, after a chunk's first; their kB | 9.61 and 9.61; 2.9 and 2.9 | 13.98 and 13.98; 3.3 and 3.3 | 78.49 and 78.49; 10.5 and 10.5 |
+
+- **Kept: fewer cycles on each deck, each interval wholly below the control's, by cycles and by CPU time alike**: 2.0%, 3.6% and 15.1%, that is 1.02x, 1.04x and 1.18x. The profile's share of the sorts had allowed 1.03x, 1.05x and 1.22x at most.
+- Instructions fall by more than cycles on each deck. Why was not looked into.
+- Nothing is allocated otherwise within a game.
+- Other programs ran beside it: samples began at loads of up to 36. What that did is in the intervals of both kinds of pairs.
