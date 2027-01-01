@@ -12086,9 +12086,8 @@ MANA_READINGS = {
 # played each deck's published games and, after each payment for a spell from
 # a pool with such mana, looked for a spell of the hand that what was left did
 # not pay for, that another payment of the same cost would have left payable,
-# and that was not cast later that turn. Counter and output, in the owner's
-# private notes: ~/.claude/plans/mtg-mana-engine-fleet-2026-12-27/wave7-rest/
-# evidence/g8-payment-order-2027-01-01/.
+# and that was not cast later that turn. The counter and its output are in
+# the owner's private notes.
 PAYMENT_ORDER_GAMES = {
     "chain-ignition": 139,
     "creeping-corruption": 289,
