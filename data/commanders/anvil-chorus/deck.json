@@ -75,10 +75,15 @@
       "type": "other",
       "name": "Role retag round, approved 2026-12-23",
       "detail": "Role tags corrected in the fleet's role retag round, each line approved by the owner on 2026-12-23. No card entered or left the list, so this is not a swap round. Dáin, Lord of the Iron Hills, protection/utility -> utility: once you have an enduring story, a tax on creatures that attack you; the taxonomy lists tax effects under utility. The One Ring, card-draw -> card-draw/protection: when it enters, if you cast it, you gain protection from everything until your next turn (ruling: protection covers protecting your permanents or yourself). The rulings are written in docs/role-taxonomy.md. After the change the simulation was re-exported with the same seed and the metrics recomputed."
+    },
+    {
+      "type": "scryfall",
+      "name": "Card-text pass, approved 2027-01-01",
+      "detail": "8 statements in the strategy overview, the win conditions and the synergies corrected against each card's oracle text and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round. Kíli the Resourceful left the Panharmonicon entry's cards: no ruling was found on whether an ability that triggers only once each turn triggers an additional time; the text assumes it does not."
     }
   ],
   "guideContent": {
-    "strategyOverview": "Fíli the Pathfinder pays you twice for every nontoken Dwarf that enters: a 2/2 red Dwarf token, and progress toward storied — control 3+ artifacts, legendaries, or Sagas once and Fíli's +1/+1 anthem stays on for the rest of the game (14 legendaries plus the rock suite switch it on around turn 3-4). The deck stacks three multipliers on that trigger: 16 Dwarves whose ETBs do real work, a flicker suite that re-buys those ETBs, and token doublers (Mondrak, Anointed Procession) with trigger doublers (Panharmonicon, Roaming Throne naming Dwarf). Maskwood Nexus turns every nontoken creature into a Fíli trigger. Changelings count as Dwarves natively. The primary win is go-wide combat through Moonshaker Cavalry, Mirror Entity, Cathars' Crusade, and An Unexpected Party. The ceiling line is Felidar Guardian + Restoration Angel: infinite ETBs that Cathars' Crusade converts into an arbitrarily large board (the loop pieces are not Dwarves, so Fíli adds no tokens to the loop itself). Manabase is a 38-land plan: 36 real lands plus 3 pay-life modal MDFCs, 39 land-playable cards in total.",
+    "strategyOverview": "Fíli the Pathfinder pays you a 2/2 red Dwarf token for every nontoken Dwarf you control that enters, Fíli included, and each legendary one is also progress toward storied — control 3+ artifacts, legendaries, or Sagas once and Fíli's +1/+1 anthem is on whenever Fíli is, for the rest of the game (14 legendaries plus the rock suite switch it on around turn 3-4). The deck stacks three multipliers on that trigger: 16 Dwarves (changelings aside), ten of them with an ETB that does real work, a flicker suite that re-buys those ETBs, and token doublers (Mondrak, Anointed Procession) with trigger doublers (Panharmonicon, Roaming Throne naming Dwarf). Maskwood Nexus turns every nontoken creature into a Fíli trigger. Changelings count as Dwarves natively. The primary win is go-wide combat through Moonshaker Cavalry, Mirror Entity, Cathars' Crusade, and An Unexpected Party. The ceiling line is Felidar Guardian + Restoration Angel: infinite ETBs that Cathars' Crusade converts into an arbitrarily large board (the loop pieces are not Dwarves, so Fíli adds no tokens to the loop itself). Manabase is 36 real lands plus 3 pay-life modal MDFCs, 39 land-playable cards in total.",
     "deckCategories": [
       {
         "name": "Dwarven Fuel",
@@ -206,7 +211,7 @@
         "Restoration Angel",
         "Cathars' Crusade"
       ],
-      "description": "Felidar Guardian blinks any permanent; Restoration Angel blinks any non-Angel creature. Each points at the other for infinite enter-the-battlefield triggers. The loop needs a converter: Cathars' Crusade makes the whole board arbitrarily large, then any attack wins. The pieces are not Dwarves, so Fíli adds no tokens to the loop itself. Anti-synergy note: while Maskwood Nexus is out, every creature is an Angel and Restoration Angel has no legal target — blink Nexus away first. The simulator does not count this as a combo win: the loop (Commander Spellbook 1090-2781) deals no damage by itself, and its kill is an attack by other creatures, which the combo check cannot test.",
+      "description": "Felidar Guardian blinks another permanent you control; Restoration Angel blinks a non-Angel creature you control. Each points at the other for infinite enter-the-battlefield triggers. The loop needs a converter: Cathars' Crusade makes the whole board arbitrarily large, then any attack wins. The pieces are not Dwarves, so Fíli adds no tokens to the loop itself. Anti-synergy note: while Maskwood Nexus is out, every creature you control is an Angel and Restoration Angel has no legal target — a blink brings Nexus straight back, so airbend it with Appa or return it to your hand with Aviary Mechanic or Stockpiling Celebrant first. The simulator does not count this as a combo win: the loop (Commander Spellbook 1090-2781) deals no damage by itself, and its kill is an attack by other creatures, which the combo check cannot test.",
       "sources": [
         {
           "type": "commanderspellbook",
@@ -255,7 +260,7 @@
         "Fíli the Pathfinder",
         "Roaming Throne"
       ],
-      "description": "Throne names Dwarf and doubles Fíli's token trigger: every nontoken Dwarf entering now makes two 2/2s before token multipliers, and Throne is a legendary artifact creature for storied.",
+      "description": "Throne names Dwarf and doubles Fíli's token trigger: every nontoken Dwarf entering now makes two 2/2s before token multipliers, and Throne is an artifact creature, so it counts for storied.",
       "sources": [
         {
           "type": "edhrec",
@@ -289,10 +294,9 @@
       "cards": [
         "Panharmonicon",
         "Priest of Ancient Lore",
-        "Kíli the Resourceful",
         "Ori, Plate Stacker"
       ],
-      "description": "Panharmonicon doubles every creature and artifact ETB trigger the deck is built around — draw, removal, and Fíli's own token trigger all fire twice.",
+      "description": "Panharmonicon doubles the creature and artifact ETB triggers the deck is built around — draw, removal, and Fíli's own token trigger all fire twice — except those that trigger only once each turn (Kíli, Tocasia's Welcome, Caretaker's Talent).",
       "sources": [
         {
           "type": "edhrec",
@@ -399,7 +403,7 @@
         "Airbender Ascension",
         "Fíli the Pathfinder"
       ],
-      "description": "Appa flashes in for {2}{W}{W} and airbends any number of your other nonland permanents, which is a fifth piece of wipe insurance alongside Eerie Interlude, Clever Concealment, Flawless Maneuver, and a kicked The Eagles Are Coming!. Two limits are real: airbended tokens cease to exist, so the 2/2 army is not saved — only nontoken permanents come back; and counters on airbended cards are gone, which matters with Cathars' Crusade counters on the board. Each exiled card then costs {2} to recast, and every one of those recasts is a spell cast from exile, so Appa makes a 1/1 Ally token for each while nontoken Dwarves also re-trigger Fíli.",
+      "description": "Appa flashes in for {2}{W}{W} and airbends any number of your other nonland permanents, which is a fifth piece of wipe insurance alongside Eerie Interlude, Clever Concealment, Flawless Maneuver, and a kicked The Eagles Are Coming!. Two limits are real: airbended tokens cease to exist, so the 2/2 army is not saved — only nontoken permanents come back; and counters on airbended cards are gone, which matters with Cathars' Crusade counters on the board. Each exiled card then costs {2} to recast, and every one of those recasts is a spell cast from exile, so Appa makes a 1/1 Ally token for each while he is on the battlefield (he can't airbend himself, so not after a wipe that kills him), and nontoken Dwarves also re-trigger Fíli while Fíli is out.",
       "sources": [
         {
           "type": "ai-inferred",

@@ -50,10 +50,15 @@
       "type": "other",
       "name": "Role retag round, approved 2026-12-23",
       "detail": "Role tags corrected in the fleet's role retag round, each line approved by the owner on 2026-12-23. No card entered or left the list, so this is not a swap round. Witch-king of Angmar, protection -> threat: a 5/3 flyer whose only protection is for himself (ruling: a card that protects only itself is not protection). Gothmog, Morgul Lieutenant, utility -> payoff: deathtouch for your creature tokens is a team bonus the main win condition names. Treason of Isengard, engine/recursion -> recursion/payoff: a one-shot spell is not an engine: it puts up to one instant or sorcery card from the graveyard on top of the library and amasses 2. The rulings are written in docs/role-taxonomy.md. After the change the simulation was re-exported with the same seed and the metrics recomputed."
+    },
+    {
+      "type": "scryfall",
+      "name": "Card-text pass, approved 2027-01-01",
+      "detail": "11 statements in the strategy overview, the win conditions and the synergies corrected against each card's oracle text and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round. An overloaded spell keeps its mana value (Wizards' ruling on Cyclonic Rift, 2024-01-12)."
     }
   ],
   "guideContent": {
-    "strategyOverview": "Sauron, the Dark Lord turns the whole table into fuel: every spell an opponent casts amasses Orcs 1, so one Army creature grows all game without you spending a card. When that Army connects, the Ring tempts you, and each temptation lets Sauron discard your hand and draw four cards. The deck leans into both halves. Amass multipliers (Mauhúr, The Great Goblin) turn every counter batch into extra bodies of damage, and a dense Ring-temptation package (Call of the Ring, Nazgûl, In the Darkness Bind Them, Soothing of Sméagol) keeps the draw-four engine firing every turn. Discarding your hand is a resource, not a cost: Reanimate, Gathering of Darkness, and Treason of Isengard buy the best cards back from the graveyard, and Windfall turns an empty post-tempt hand into a fresh seven. The deck wins through combat with one enormous evasive Army (trample, menace, deathtouch, unblockable), an Assault on Osgiliath double-strike burst, The Great Goblin converting counter batches into direct damage, or the One Ring to Rule Them All mill-and-drain. Most of the 99 cards carry a printing from the four Tolkien sets (Tales of Middle-earth, its Commander decks, The Hobbit, and The Hobbit Eternal).",
+    "strategyOverview": "Sauron, the Dark Lord turns the whole table into fuel: every spell an opponent casts amasses Orcs 1, so one Army creature grows all game without you spending a card. When that Army connects, the Ring tempts you, and each temptation lets Sauron discard your hand and draw four cards. The deck leans into both halves. Amass payoffs make every counter batch worth more (Mauhúr adds a +1/+1 counter to it, The Great Goblin deals 2 damage to an opponent), and a dense Ring-temptation package (Call of the Ring, Nazgûl, In the Darkness Bind Them, Soothing of Sméagol) keeps the draw-four engine firing every turn. Discarding your hand is a resource, not a cost: Reanimate, Gathering of Darkness, and Treason of Isengard buy the best cards back from the graveyard, and Windfall trades your hand for as many new cards as the fullest hand at the table held. The deck wins through combat with one enormous evasive Army (trample, menace, deathtouch, unblockable), an Assault on Osgiliath double-strike burst, The Great Goblin converting counter batches into direct damage, or the One Ring to Rule Them All mill-and-drain. Most of the 99 cards carry a printing from the four Tolkien sets (Tales of Middle-earth, its Commander decks, The Hobbit, and The Hobbit Eternal).",
     "deckCategories": [
       {
         "name": "Amass Engine",
@@ -225,7 +230,7 @@
         "Rogue's Passage",
         "The Black Gate"
       ],
-      "description": "Sauron amasses on every opponent spell (about 4-6 batches per turn cycle at a 4-player table), and Mauhúr adds a counter to each batch. The Army reaches 10+ power by the mid game. Trample (Great Goblin, Foul-Hearted / Orcish Siegemaster), menace (Warg Rider), deathtouch (Gothmog, so trample only needs to assign 1 per blocker), and unblockable (Corsairs of Umbar, Rogue's Passage, The Black Gate) push that one creature through for commander-damage-scale hits, and every connection tempts you into another draw-four.",
+      "description": "Sauron amasses on every opponent spell (about 4-6 batches per turn cycle at a 4-player table), and Mauhúr adds a counter to each batch. The Army reaches 10+ power by the mid game. Trample (Great Goblin, Foul-Hearted / Orcish Siegemaster), menace (Warg Rider), deathtouch (Gothmog, so trample only needs to assign 1 per blocker), and unblockable (Corsairs of Umbar, Rogue's Passage, or The Black Gate when you attack a player with the most life) push that one creature through for commander-damage-scale hits, and every connection tempts you into another draw-four.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -272,7 +277,7 @@
       "cards": [
         "One Ring to Rule Them All"
       ],
-      "description": "Chapter I mills every player equal to your Ring-bearer's power — the Army, so often 8-15 cards each. Chapter II wipes nonlegendary creatures (the Army dies, but it rebuilds from Sauron's trigger within a turn cycle). Chapter III drains each opponent for every creature card in their graveyard, which chapter I just stocked. Against creature decks this closes from 25+ life.",
+      "description": "Chapter I mills every player equal to your Ring-bearer's power — the Army, so often 8-15 cards each. Chapter II wipes nonlegendary creatures (your Army survives as long as it is your Ring-bearer, which the Ring makes legendary). Chapter III drains each opponent for every creature card in their graveyard, which chapter I just stocked. Against creature decks this closes only once an opponent has no more life than creature cards in their graveyard, so wear them down first.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -318,7 +323,7 @@
         "In the Darkness Bind Them",
         "Gandalf, Friend of the Shire"
       ],
-      "description": "Every 'the Ring tempts you' is a Sauron trigger: discard your hand, draw four. Call of the Ring makes it fire every upkeep, In the Darkness Bind Them fires on every chapter, and Nazgûl converts each temptation into Wraith counters on top. Gandalf, Friend of the Shire adds one more card to every temptation while a creature other than Gandalf is your chosen Ring-bearer.",
+      "description": "Every 'the Ring tempts you' is a Sauron trigger: discard your hand, draw four. Call of the Ring makes it fire on each of your upkeeps, In the Darkness Bind Them fires on every chapter, and Nazgûl converts each temptation into Wraith counters on top. Gandalf, Friend of the Shire adds one more card to every temptation while a creature other than Gandalf is your chosen Ring-bearer.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -340,7 +345,7 @@
         "Windfall",
         "Treason of Isengard"
       ],
-      "description": "Sauron's draw-four costs your hand, so big creatures and spells land in the graveyard for free. Reanimate and Gathering of Darkness buy creatures back, and Treason of Isengard re-buys instants and sorceries. Windfall refills an empty post-tempt hand to a fresh seven while it stocks the graveyard, and every card each opponent redraws on your turn triggers Orcish Bowmasters for damage plus amass.",
+      "description": "Sauron's draw-four costs your hand, so big creatures and spells land in the graveyard for free. Reanimate and Gathering of Darkness buy creatures back, and Treason of Isengard re-buys instants and sorceries. Windfall stocks the graveyard and trades your hand for as many new cards as the fullest hand at the table held, and every card each opponent redraws on your turn triggers Orcish Bowmasters for damage plus amass.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -377,7 +382,7 @@
         "Saruman's Trickery",
         "Summons of Saruman"
       ],
-      "description": "Saruman amasses Orcs X for every noncreature spell you cast, where X is its mana value — a Cyclonic Rift overload is amass 7. The amass counterspell and the X-spell keep the Army growing while you interact.",
+      "description": "Saruman amasses Orcs X for every noncreature spell you cast, where X is its mana value — a Cyclonic Rift is amass 2, overloaded or not. The amass counterspell and the X-spell keep the Army growing while you interact.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -394,7 +399,7 @@
         "The Black Gate",
         "Sauron, the Dark Lord"
       ],
-      "description": "Sauron's temptation trigger needs an Army to connect. Corsairs of Umbar, Rogue's Passage, and The Black Gate guarantee the hit, which guarantees the draw-four — and Corsairs amasses Orcs 3 on connection for good measure.",
+      "description": "Sauron's temptation trigger needs an Army to connect. Corsairs of Umbar and Rogue's Passage guarantee the hit, and The Black Gate does when you attack a player with the most life, which guarantees the draw-four if you discard your hand — and Corsairs amasses Orcs 3 for good measure when it connects itself.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -409,7 +414,7 @@
         "Witch-king of Angmar",
         "Nazgûl"
       ],
-      "description": "Witch-king forces attackers who damage you to be sacrificed and tempts you (another draw-four), while every temptation from any source puts +1/+1 counters on both Wraiths via Nazgûl. His discard-to-indestructible cost is nearly free in a deck that treats the graveyard as a resource.",
+      "description": "When creatures deal combat damage to you, Witch-king makes each opponent sacrifice a creature of their choice that dealt combat damage to you this turn and tempts you (another draw-four), while every temptation from any source puts +1/+1 counters on both Wraiths via Nazgûl. His discard-to-indestructible cost is nearly free in a deck that treats the graveyard as a resource.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -430,7 +435,7 @@
         "Orcish Bowmasters",
         "Sauron, the Dark Lord"
       ],
-      "description": "Opponents face a tax matrix: casting spells feeds Sauron's amass, paying or not paying feeds Rhystic Study, and drawing extra cards feeds Orcish Bowmasters, which pings and amasses again.",
+      "description": "Opponents face a tax matrix: casting spells feeds Sauron's amass, not paying {1} for each of them feeds Rhystic Study, and drawing extra cards feeds Orcish Bowmasters, which pings and amasses again.",
       "sources": [
         {
           "type": "edhrec",

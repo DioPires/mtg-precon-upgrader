@@ -12,7 +12,7 @@ Last updated: 2027-01-01.
 
 ## Waiting on the owner
 
-- Whether the guide-text pass on wrong combo descriptions (correcting deck texts that describe a combo wrongly) is still wanted. It is known from one older note only.
+- 2027-01-01 Whether to read the decks' `highlights` entries against the card texts, as the text pass of 2027-01-01 did for the strategy overviews, win conditions and synergies (207 statements corrected in 18 decks). Some highlights repeat errors corrected there (seen in creeping-corruption, eternal-agony, anvil-chorus, zada-hedron-grinder, whose Fable of the Mirror-Breaker highlight still describes the Snoop line removed from its win conditions, and witherbloom-the-balancer).
 - (optional, blocks nothing) 2026-12-30 Whether the export-time allowance given for hidden-legion (about 8% more CPU, over the 5% limit) covers other decks too.
 - (optional, blocks nothing) November 2026 Whether a deck page's header note beside PERFORMANCE, 4 to 6 short lines in a window 769 to 898 px wide, is too tall (not re-checked).
 
@@ -25,6 +25,7 @@ Larger:
 
 Small repairs, documents:
 
+- No ruling was found on whether an effect that makes an ability trigger an additional time (Panharmonicon, Dr. Beverly Crusher) applies to one that triggers only once each turn (Kíli the Resourceful in anvil-chorus, Kwia Vigorbloom in perpetual-bloom). Both decks' texts assume it does not; correct them if a ruling says otherwise.
 - `AGENTS.md`: four exporter line numbers (`:4140`, `:4336`, `:4417`, `:5421`) point at unrelated lines.
 - `AGENTS.md`: says Bloodletter of Aclazotz doubles each drain "while it is on the battlefield", without "on our turn".
 - `docs/archetype-recipes.md` line 3 still says "draft, pending board approval", though `AGENTS.md` uses the recipes.

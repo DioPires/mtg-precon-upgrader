@@ -152,10 +152,15 @@
       "type": "other",
       "name": "Role retag round, approved 2026-12-23",
       "detail": "Role tags corrected in the fleet's role retag round, each line approved by the owner on 2026-12-23. No card entered or left the list, so this is not a swap round. Loran, Disciple of History, removal-spot -> recursion: she returns an artifact card to the hand and removes nothing; recursion_targets [artifact] and recursion_mode to_hand added. Angel of the Ruins, ramp -> removal-board/threat: a 5/7 flyer that exiles up to two artifacts and enchantments on entry; its Plainscycling only puts a land into the hand. The One Ring, card-draw -> card-draw/protection: when it enters, if you cast it, you gain protection from everything until your next turn (ruling: protection covers protecting your permanents or yourself). The rulings are written in docs/role-taxonomy.md. After the change the simulation was re-exported with the same seed and the metrics recomputed."
+    },
+    {
+      "type": "scryfall",
+      "name": "Card-text pass, approved 2027-01-01",
+      "detail": "10 statements in the strategy overview, the win conditions and the synergies corrected against each card's oracle text and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round. Krark-Clan Ironworks joined the Artifact Storm entry's cards, and the Scrap Trawler + Myr Retriever entry now describes the one-at-a-time Ironworks loop."
     }
   ],
   "guideContent": {
-    "strategyOverview": "Gandalf the White is a mono-white artifact value engine disguised as a Tolkien character. His two abilities — granting flash to legendary and artifact spells, and doubling triggered abilities caused by legendary permanents or artifacts entering/leaving the battlefield — turn mediocre ETB/LTB artifacts into absurd card advantage machines.\n\nThe deck operates on three axes. First: the value grind. Cheap artifacts like Ichor Wellspring draw 2 on entry and 2 on death. Solemn Simulacrum ramps 2 and draws 2. Archaeomancer's Map fetches 4 Plains. Every piece of scrap generates double returns. Second: the recursion loop. Myr Retriever, Scrap Trawler, Junk Diver, and Workshop Assistant all return 2 artifacts on death instead of 1, creating a self-sustaining engine that recycles spent resources. Cost reducers (Foundry Inspector, Cloud Key) make replaying these pieces free or near-free. Third: the combo kill. Heliod + Walking Ballista is the cleanest win — both castable at flash speed via Gandalf. KCI + Nim Deathmantle + Myr Battlesphere generates infinite mana and tokens. Aetherflux Reservoir converts the artifact storm into lethal damage.\n\nThe stax package leverages Gandalf's flash ability to deploy disruptive pieces at instant speed. Ethersworn Canonist, Boromir, Karn the Great Creator, and Elesh Norn can all enter at the most devastating moment. Elesh Norn with Gandalf means your ETBs trigger three times while opponents get zero.\n\nSol Ring plus a deep artifact-ramp package lands Gandalf around turn 4-5 (sim median T5). From there, the deck snowballs through doubled triggers until it assembles a combo or buries opponents in card advantage — a grindy Bracket 4 clock rather than a racing one.",
+    "strategyOverview": "Gandalf the White is a mono-white artifact value engine disguised as a Tolkien character. His two abilities — granting flash to legendary and artifact spells, and doubling triggered abilities caused by legendary permanents or artifacts entering/leaving the battlefield — turn mediocre ETB/LTB artifacts into absurd card advantage machines.\n\nThe deck operates on three axes. First: the value grind. Cheap artifacts like Ichor Wellspring draw 2 on entry and 2 on death. Solemn Simulacrum ramps 2 and draws 2. Archaeomancer's Map fetches 4 Plains. Every piece of scrap generates double returns. Second: the recursion loop. Myr Retriever, Junk Diver, and Scrap Trawler (only artifacts of lesser mana value) all return 2 artifacts on death instead of 1, creating a self-sustaining engine that recycles spent resources. Cost reducers (Foundry Inspector, Cloud Key) make replaying these pieces free or near-free. Third: the combo kill. Heliod + Walking Ballista is the cleanest win — both castable at flash speed via Gandalf. KCI + Nim Deathmantle + Myr Battlesphere generates infinite mana and tokens. Aetherflux Reservoir converts the artifact storm into lethal damage.\n\nThe stax package leverages Gandalf's flash ability to deploy disruptive pieces at instant speed. Ethersworn Canonist, Boromir, Karn the Great Creator, and Elesh Norn can all enter at the most devastating moment. Elesh Norn with Gandalf means the ETBs of your artifacts and legendary permanents trigger three times while opponents get zero.\n\nSol Ring plus a deep artifact-ramp package lands Gandalf around turn 4-5 (sim median T5). From there, the deck snowballs through doubled triggers until it assembles a combo or buries opponents in card advantage — a grindy Bracket 4 clock rather than a racing one.",
     "deckCategories": [
       {
         "name": "ETB/LTB Value Engine",
@@ -377,7 +382,7 @@
         "Heliod, Sun-Crowned",
         "Walking Ballista"
       ],
-      "description": "Heliod gives Walking Ballista lifelink. Remove a +1/+1 counter to ping any target for 1 damage. Lifelink gains 1 life, triggering Heliod to place a +1/+1 counter on Ballista. Repeat infinitely for lethal. Both pieces are castable at flash speed via Gandalf — Heliod is legendary, Ballista is an artifact. This lets you steal wins during opponents' counter wars.",
+      "description": "With at least two +1/+1 counters on Walking Ballista (X = 2, for {4}), pay {1}{W} for Heliod to give it lifelink. Remove a +1/+1 counter to ping any target for 1 damage. Lifelink gains 1 life, triggering Heliod to place a +1/+1 counter on Ballista. Repeat infinitely for lethal. Both pieces are castable at flash speed via Gandalf — Heliod is legendary, Ballista is an artifact. This lets you steal wins during opponents' counter wars.",
       "sources": [
         {
           "type": "youtube",
@@ -435,11 +440,12 @@
       "title": "Artifact Storm + Aetherflux Reservoir",
       "cards": [
         "Aetherflux Reservoir",
+        "Krark-Clan Ironworks",
         "Foundry Inspector",
         "Scrap Trawler",
         "Myr Retriever"
       ],
-      "description": "With 2-3 cost reducers in play, cast and sacrifice cheap artifacts repeatedly via the Scrap Trawler + Myr Retriever recursion loop. Each cast triggers Aetherflux Reservoir's lifegain, which scales quadratically with spell count. After 7-8 casts you're gaining 20+ life per spell. Activate Reservoir's 50-life ability to dome each opponent.",
+      "description": "With Krark-Clan Ironworks and one cost reducer (Foundry Inspector, or Cloud Key naming artifact) in play, cast and sacrifice cheap artifacts repeatedly via the Scrap Trawler + Myr Retriever recursion loop. Each cast triggers Aetherflux Reservoir's lifegain, which scales quadratically with spell count. After the first 7-8 casts of a turn, with the Reservoir out from the start, you have gained 28-36 life in total. Activate Reservoir's 50-life ability to dome each opponent.",
       "sources": [
         {
           "type": "youtube",
@@ -456,7 +462,7 @@
         "Wurmcoil Engine",
         "Aang, Airbending Master"
       ],
-      "description": "Myr Battlesphere with Gandalf creates 8 Myr tokens. Wurmcoil Engine creates four 3/3 tokens on death (doubled). Aang, Airbending Master converts the deck's blink loop into a growing Ally army — every creature that leaves without dying banks an experience counter, and Ultron's doubled copy triggers multiply key artifacts. Combined with Skullclamp and recursion, the board becomes overwhelming without requiring a combo.",
+      "description": "Myr Battlesphere with Gandalf creates 8 Myr tokens. Wurmcoil Engine creates four 3/3 tokens on death (doubled). Aang, Airbending Master converts the deck's blink loop into a growing Ally army — each time one or more of your creatures leave the battlefield without dying, you bank an experience counter (two with Gandalf out, if a legendary creature or an artifact is among them), and Ultron's doubled copy triggers multiply key artifacts. Combined with Skullclamp and recursion, the board becomes overwhelming without requiring a combo.",
       "sources": [
         {
           "type": "youtube",
@@ -496,7 +502,7 @@
         "Gandalf the White",
         "Archaeomancer's Map"
       ],
-      "description": "The Map is an artifact with an ETB that searches for basic Plains. With Gandalf, it fetches 4 Plains instead of 2 on entry, solving mono-white's land scarcity problem. The Map's second ability passively puts Plains into play when opponents play lands.",
+      "description": "The Map is an artifact with an ETB that searches for basic Plains. With Gandalf, it fetches 4 Plains instead of 2 on entry, solving mono-white's land scarcity problem. The Map's second ability lets you put a land card from your hand onto the battlefield whenever a land enters under an opponent who controls more lands than you.",
       "sources": [
         {
           "type": "youtube",
@@ -551,7 +557,7 @@
         "Myr Retriever",
         "Krark-Clan Ironworks"
       ],
-      "description": "When both die simultaneously (sacrificed together to KCI or another effect), Gandalf doubles their death triggers. Each sees the other die: Myr Retriever returns Scrap Trawler, Scrap Trawler returns Myr Retriever, plus 2 additional artifact returns. Infinite recursion with enough cost reduction.",
+      "description": "With Krark-Clan Ironworks out, one of the two on the battlefield and the other in the graveyard, sacrifice and recast them in turn: Myr Retriever's death returns Scrap Trawler to your hand, and Scrap Trawler's returns Myr Retriever. Gandalf doubles each death trigger, so each death can also return a second artifact card (mana value 2 or less for Scrap Trawler). Infinite recursion with one cost reducer out (Foundry Inspector, or Cloud Key naming artifact): each loop makes 4 mana and spends 3.",
       "sources": [
         {
           "type": "youtube",
@@ -583,7 +589,7 @@
         "Oswald Fiddlebender",
         "Gandalf the White"
       ],
-      "description": "Oswald sacrifices an artifact to tutor one with CMC +1, putting it directly onto the battlefield. Gandalf gives Oswald flash (legendary creature), so you can deploy and immediately activate. The sacrificed artifact's LTB triggers are doubled. Chain from Wellsprings up to combo pieces.",
+      "description": "Oswald sacrifices an artifact to tutor one with CMC +1, putting it directly onto the battlefield. Gandalf lets you cast Oswald at flash speed (legendary creature), so you can deploy him on the turn before yours and activate him on your own ({W}, {T}, sorcery speed only). The sacrificed artifact's LTB triggers are doubled. Chain from Wellsprings up to combo pieces.",
       "sources": [
         {
           "type": "youtube",

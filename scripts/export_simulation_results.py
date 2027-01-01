@@ -435,8 +435,7 @@ KEY_COMBOS = {
             "requiresCommander": False,
             "description": "Recruiter stacks Kiki-Jiki on top (it must still be in the library); "
                            "Snoop gains Kiki's ability and copies itself without end; any of five "
-                           "payoffs turns the tokens into damage (mechanism of Spellbook "
-                           "618-1827-2240).",
+                           "payoffs turns the tokens into damage (Spellbook 618-2240-2943).",
         },
     ],
     # broodfire-hatchery (DEC-544/DEC-550): slot spec authored by the CEO. Atla

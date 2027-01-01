@@ -92,6 +92,11 @@
       "type": "other",
       "name": "Role retag round, approved 2026-12-23",
       "detail": "Role tags corrected in the fleet's role retag round, each line approved by the owner on 2026-12-23. No card entered or left the list, so this is not a swap round. Contaminant Grafter, card-draw -> card-draw/engine: it proliferates each time your creatures deal combat damage to players, which is repeatable. Vraska, Betrayal's Sting, card-draw -> card-draw/engine: her 0 ability draws and proliferates every turn. Expansion Algorithm, engine -> payoff: a one-shot spell is not an engine: it pays off poison already dealt. Eternal Witness, recursion/threat -> recursion: a 2/1 that returns one card (ruling: the threat role comes off a small creature whose text is something else). The rulings are written in docs/role-taxonomy.md. After the change the simulation was re-exported with the same seed and the metrics recomputed."
+    },
+    {
+      "type": "scryfall",
+      "name": "Card-text pass, approved 2027-01-01",
+      "detail": "22 statements in the strategy overview, the win conditions and the synergies corrected against each card's oracle text and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round. The Spell-Triggered Poison entry is rewritten around Infectious Bite (Skrelv's ability is no spell, so it never triggered Venerated Rotpriest), and Hand of the Praetors left the Mite entry's cards (it needs infect; the Mites have toxic)."
     }
   ],
   "guideContent": {
@@ -262,7 +267,7 @@
         "Vorinclex, Monstrous Raider",
         "Vraska, Betrayal's Sting"
       ],
-      "description": "With Vorinclex on the battlefield, cast Vraska for 6 mana. She enters with 12 loyalty counters (6 base doubled by Vorinclex). Activate her -9 ability targeting an opponent — they receive 9 poison counters, doubled to 18 by Vorinclex. Instant kill regardless of board state or life total. Only requires 2 cards + 12 mana total. The simulator does not count it as a table combo: it kills only the targeted opponent, who must have eight or fewer poison counters (Commander Spellbook 1529-1887), not the table.",
+      "description": "With Vorinclex on the battlefield, cast Vraska for 6 mana. She enters with 12 loyalty counters (6 base doubled by Vorinclex). Activate her -9 ability targeting an opponent with fewer than nine poison counters — they get the difference, doubled by Vorinclex (18 from zero), which always takes them to 10 or more. Instant kill regardless of board state or life total. Only requires 2 cards + 12 mana total. The simulator does not count it as a table combo: it kills only the targeted opponent, who must have eight or fewer poison counters (Commander Spellbook 1529-1887), not the table.",
       "sources": [
         {
           "type": "commanderspellbook",
@@ -313,9 +318,9 @@
       "title": "Spell-Triggered Poison",
       "cards": [
         "Venerated Rotpriest",
-        "Skrelv, Defector Mite"
+        "Infectious Bite"
       ],
-      "description": "Skrelv's activated ability targets a creature you control, triggering Venerated Rotpriest's ability to give an opponent a poison counter. Repeatable every turn for W/P (or 2 life). Seeds poison without needing to attack, enabling Corrupted payoffs early.",
+      "description": "Venerated Rotpriest gives target opponent a poison counter whenever a creature you control becomes the target of a spell. Infectious Bite targets one of yours, so it adds that counter to the one it already gives each opponent, and an opponent's removal spell aimed at your creature triggers Rotpriest too. Seeds poison without needing to attack, enabling Corrupted payoffs early.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -330,7 +335,7 @@
         "Necrogen Rotpriest",
         "Hand of the Praetors"
       ],
-      "description": "Necrogen Rotpriest gives all toxic creatures an extra poison counter on combat damage. Hand of the Praetors gives all infect creatures +1/+1 and triggers a free poison counter when casting infect creatures. Together they amplify the output of every threat in the deck.",
+      "description": "Necrogen Rotpriest has your toxic creatures give an extra poison counter when they deal combat damage to a player. Hand of the Praetors gives your other infect creatures +1/+1 and triggers a free poison counter when casting infect creatures. Together they amplify the output of the deck's toxic and infect threats.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -345,7 +350,7 @@
         "Grateful Apparition",
         "Bloated Contaminator"
       ],
-      "description": "Three creatures that proliferate on combat damage. With flying (Thrummingbird, Grateful Apparition) or trample (Bloated Contaminator), they reliably connect. Each hit both deals toxic/infect damage and proliferates existing poison on all opponents. Multiple attackers compound the effect.",
+      "description": "Three creatures that proliferate on combat damage. With flying (Thrummingbird, Grateful Apparition) or trample (Bloated Contaminator), they reliably connect. Each hit on a player proliferates existing poison on all opponents, and Bloated Contaminator's toxic 1 first gives the player it hits a poison counter. Multiple attackers compound the effect.",
       "sources": [
         {
           "type": "edhrec",
@@ -360,7 +365,7 @@
         "Evolution Sage",
         "Sword of Truth and Justice"
       ],
-      "description": "Evolution Sage proliferates on every land drop, turning fetch lands into double proliferate triggers (sac fetch = landfall #1, find land = landfall #2). Sword of Truth and Justice adds a +1/+1 counter then proliferates on combat damage, scaling both poison and creature power.",
+      "description": "Evolution Sage proliferates on every land drop, turning fetch lands into double proliferate triggers (play fetch = landfall #1, find land = landfall #2). Sword of Truth and Justice adds a +1/+1 counter then proliferates on combat damage to a player, scaling both poison and creature power.",
       "sources": [
         {
           "type": "edhrec",
@@ -376,7 +381,7 @@
         "Infectious Bite",
         "Vraska's Fall"
       ],
-      "description": "Interaction spells that also advance the poison plan. Whisper ({B}) kills creatures and proliferates. Infectious Bite ({1}{G}) uses your creature to fight an opponent's creature while giving each opponent a poison counter. Vraska's Fall ({2}{B}) forces opponents to sacrifice and gives each a poison counter. Every removal spell is also a poison accelerant.",
+      "description": "Interaction spells that also advance the poison plan. Whisper ({B}) gives a creature -1/-1 until end of turn and proliferates. Infectious Bite ({1}{G}) has your creature deal damage equal to its power to an opponent's creature, taking none back, while giving each opponent a poison counter. Vraska's Fall ({2}{B}) forces opponents to sacrifice and gives each a poison counter. Each of these three is also a poison accelerant.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -392,7 +397,7 @@
         "Contaminant Grafter",
         "Glistening Sphere"
       ],
-      "description": "Once any opponent has 3+ poison: Skrelv's Hive grants lifelink to all toxic creatures, sustaining aggressive attacks. Contaminant Grafter draws a card and plays a free land each end step. Glistening Sphere taps for 3 mana of one color instead of 1. The deck is rewarded for executing its natural game plan.",
+      "description": "Once any opponent has 3+ poison: Skrelv's Hive grants lifelink to your toxic creatures, sustaining aggressive attacks. Contaminant Grafter draws a card and can put a land from your hand onto the battlefield at each of your end steps. Glistening Sphere taps for 3 mana of one color instead of 1. The deck is rewarded for executing its natural game plan.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -407,7 +412,7 @@
         "Ichor Rats",
         "Atraxa, Praetors' Voice"
       ],
-      "description": "Ichor Rats gives every player a poison counter on ETB — including you, but Atraxa's proliferate targets only opponents. This immediately enables Corrupted for all opponents and starts Atraxa's proliferate clock from turn 1 of having her in play.",
+      "description": "Ichor Rats gives every player a poison counter on ETB — including you, but you choose who gets another counter when Atraxa proliferates, so leave yourself out. One counter is not yet Corrupted, which needs three, but it starts Atraxa's proliferate clock from turn 1 of having her in play: two of your end steps with her take every opponent from one to three.",
       "sources": [
         {
           "type": "youtube",
@@ -438,7 +443,7 @@
         "Hand of the Praetors",
         "Atraxa, Praetors' Voice"
       ],
-      "description": "Phyrexian Swarmlord creates an infect Phyrexian Insect token at every upkeep for each poison counter opponents have. With opponents at 4-5 poison from early seeding, Swarmlord generates 4-5 tokens per turn. Hand of the Praetors anthems each token to a 2/2 infect. Atraxa's end-step proliferate compounds the poison count, snowballing the token output every cycle.",
+      "description": "Phyrexian Swarmlord creates an infect Phyrexian Insect token at each of your upkeeps for each poison counter opponents have. With three opponents at 4-5 poison each from early seeding, Swarmlord generates 12-15 tokens on each of your turns. Hand of the Praetors anthems each token to a 2/2 infect. Atraxa's end-step proliferate compounds the poison count, snowballing the token output every cycle.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -451,10 +456,9 @@
       "title": "Vishgraz Mite Production",
       "cards": [
         "Vishgraz, the Doomhive",
-        "Skullclamp",
-        "Hand of the Praetors"
+        "Skullclamp"
       ],
-      "description": "Vishgraz ETBs with three 1/1 toxic mite tokens — four bodies for one card. Skullclamp targets a mite for +1/+1 (becomes a 2/2 with 1 toughness, dies, draws 2). Hand of the Praetors anthems the mites to 2/2 infect, and Vishgraz itself scales +1/+1 per opponent poison counter, becoming an enormous menace threat in the late game.",
+      "description": "Vishgraz ETBs with three 1/1 toxic mite tokens — four bodies for one card. Skullclamp equips a mite for +1/-1 (becomes a 2/0, dies, draws 2). Vishgraz itself scales +1/+1 per opponent poison counter, becoming an enormous menace threat in the late game.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -470,7 +474,7 @@
         "Skrelv, Defector Mite",
         "Triumph of the Hordes"
       ],
-      "description": "Wurmquake's entire effect is gated on Corrupted (any opponent with 3+ poison) — turn-2 Skrelv plus Venerated Rotpriest or Ichor Rats reliably enables it by turn 3-4. Once active, 6 mana yields multiple 6/6 trample toxic-1 wurms, with flashback for a second wave. Triumph of the Hordes converts the resulting board into lethal infect damage.",
+      "description": "Wurmquake always makes one X/X trample toxic-1 wurm, X being the mana spent to cast it, plus another for each opponent with 3+ poison — a count that Ichor Rats, Skrelv's toxic 1 and the proliferate suite build toward. With all three opponents there, 6 mana yields four 6/6 wurms, and flashback ({8}{G}{G}) four 10/10s for a second wave. Triumph of the Hordes converts the resulting board into lethal infect damage.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -485,7 +489,7 @@
         "Fabled Passage",
         "Evolution Sage"
       ],
-      "description": "Sacrifice Fabled Passage for landfall #1 (Evolution Sage proliferates), search basic and put it onto the battlefield for landfall #2 (proliferate again). Mirrors the existing 5 typed fetches and turns Evolution Sage into a 6th double-proliferate trigger — also fixes any of the four colors via basic search.",
+      "description": "Play Fabled Passage for landfall #1 (Evolution Sage proliferates), then sacrifice it to search a basic and put it onto the battlefield for landfall #2 (proliferate again). Mirrors the existing 5 typed fetches and turns Evolution Sage into a 6th double-proliferate trigger — also fixes green, black or blue via basic search (the deck has no basic Plains).",
       "sources": [
         {
           "type": "ai-inferred",
@@ -501,7 +505,7 @@
         "Atraxa, Praetors' Voice",
         "Vraska, Betrayal's Sting"
       ],
-      "description": "Vorinclex doubles every counter placed — including poison from infect/toxic creatures and proliferate triggers. Atraxa's end-step proliferate becomes +2 poison per opponent. With Vraska, Vorinclex enables a 2-card instant kill: Vraska enters with 12 loyalty (6 base doubled), activate -9 to give an opponent 9 poison counters doubled to 18. Opponent dies on the spot.",
+      "description": "Vorinclex doubles every counter you place — including poison from infect/toxic creatures and proliferate triggers. Atraxa's end-step proliferate becomes +2 poison per opponent. With Vraska, Vorinclex enables a 2-card instant kill: Vraska cast for 6 mana enters with 12 loyalty (6 base doubled), activate -9 on an opponent with fewer than nine poison counters to give them the difference, doubled (18 from zero), which always takes them to 10 or more. Opponent dies on the spot.",
       "sources": [
         {
           "type": "commanderspellbook",

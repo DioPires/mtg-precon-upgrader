@@ -58,10 +58,15 @@
       "type": "other",
       "name": "Role retag round, approved 2026-12-23",
       "detail": "Role tags corrected in the fleet's role retag round, each line approved by the owner on 2026-12-23. No card entered or left the list, so this is not a swap round. Priest of Titania, ramp/threat -> ramp: a 1/1 that taps for mana (ruling: the threat role comes off a small creature whose text is something else). Dragonlord's Servant, ramp/threat -> ramp: a 1/3 that makes Dragon spells cost {1} less (ruling: the threat role comes off a small creature whose text is something else). Manaweft Sliver, mana-fixing/threat -> ramp/mana-fixing: a 1/1 that gives your Slivers a mana ability (ruling: the threat role comes off a small creature whose text is something else); fixing is second when a card both fixes and ramps. Mutable Explorer, threat/ramp -> ramp: a 1/1 whose entry makes a Mutavault token (ruling: the threat role comes off a small creature whose text is something else). Graveshifter, recursion/threat -> recursion: a 2/2 whose text is the return (ruling: the threat role comes off a small creature whose text is something else). Chomping Changeling, removal-spot/threat -> removal-spot: a 1/2 whose text destroys an artifact or enchantment (ruling: the threat role comes off a small creature whose text is something else). Wirewood Channeler, mana-fixing/ramp -> ramp/mana-fixing: one mana per Elf both fixes and ramps, so fixing is second. Bloom Tender, mana-fixing/ramp -> ramp/mana-fixing: one mana of each color among your permanents both fixes and ramps, so fixing is second. Firdoch Core, mana-fixing/ramp -> ramp/mana-fixing: a mana rock of any color both fixes and ramps, so fixing is second. Smothering Tithe, ramp/card-draw -> ramp: it makes Treasures and draws nothing. The rulings are written in docs/role-taxonomy.md. After the change the simulation was re-exported with the same seed and the metrics recomputed."
+    },
+    {
+      "type": "scryfall",
+      "name": "Card-text pass, approved 2027-01-01",
+      "detail": "19 statements in the strategy overview, the win conditions and the synergies corrected against each card's oracle text and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round."
     }
   ],
   "guideContent": {
-    "strategyOverview": "The Ur-Dragon is a {4}{W}{U}{B}{R}{G} 10/10 Legendary Dragon Avatar with Eminence: as long as the commander is in the command zone or on the battlefield, OTHER Dragon spells you cast cost {1} less to cast. The deck's central insight: changelings are every creature type, INCLUDING Dragon. Every changeling spell triggers Eminence (saves {1}). Every changeling counts as a Dragon, Sliver, Elf, Wolf, Goblin, and Elemental on the stack and battlefield — meaning one Changeling Outcast ({B}, 1/1 unblockable) triggers Sliver lords, Elf-ramp dorks, Dragon attack triggers, Wolf draw triggers, and Elemental ETBs simultaneously.\n\nThe Eminence stacks with Dragonlord's Servant (-{1} more for Dragons) and Morophon, the Boundless (chosen type Dragon → -{WUBRG} colored mana on Dragon spells). With Morophon out, every changeling costs {1} or less. Ur-Dragon's printed cost is {4WUBRG} = 9 mana (Eminence doesn't apply to self — 'other Dragon spells'); with Morophon out it costs {4} = 4 mana, castable T5-T6 with our 6 spell-ramp + 4 Elf-ramp dorks + Sol Ring.\n\nThe attack trigger is the headline: 'Whenever 1+ Dragons attack, draw N + put a permanent from hand into play for free.' Every changeling attacking = a Dragon attack. 5 changelings + commander attacking = draw 6 + free permanent drop.\n\nWin conditions: (1) Primary combat — Sliver Legion turns the board into a +N/+N alpha strike on full board (20+ Slivers including changelings = +19/+19 or more to each). Sylvia Brightspear adds double strike to every Dragon (= every changeling). Atarka adds double strike on attack. Cloudshredder Sliver grants flying + haste. (2) Dragon Tempest scaling burn — every changeling ETB = X damage where X = Dragons in play. With 20+ Dragons, each new changeling pings for 20+. (3) Voja, Jaws of the Conclave swing — every changeling is an Elf AND a Wolf → on attack, +N counters board-wide + draw N. (4) Champion of the Path Elemental ETB damage to each opponent. The Snoop+Kiki+Tremors back-door combo was cut in the DEC-373 consistency retune (measured 1.4% assembly by T7 — phantom line); those slots now carry draw engines.\n\nMana base is 39 lands (5-color — Triomes + shocks + painlands + Flooded Strand/Fabled Passage fetches + Path of Ancestry + Cavern of Souls + Boseiju + Bonders' Enclave). The fetches select the right shock or Triome at resolution time, closing the U/R source shortfalls flagged in DEC-369. Cavern of Souls names Dragon → uncounterable commander + real dragons + every changeling. Bloom Tender taps for one of each color of permanents on board (= 5-color fixing once we deploy). Manaweft Sliver makes every changeling a mana dork.\n\nRecovery layer: Patriarch's Bidding ({3BB}) names Dragon → all our changelings + dragons + Morophon return from each GY. Graveshifter (changeling) rebuys the best dead creature on a body. Combined with Phyrexian Arena, Kindred Discovery, and Esper Sentinel (unconditional + tribal + taxing draw) the deck rebuilds quickly after wraths.\n\n3 Game Changers, the most Bracket 3 allows: Worldly Tutor (top-of-library creature tutor), Cyclonic Rift (asymmetric bounce wipe), Smothering Tithe (Treasure + draw-tax). No fast mana (per board constraints — no Mana Crypt / Mana Vault / Force / The One Ring / Demonic / Vampiric)."
+    "strategyOverview": "The Ur-Dragon is a {4}{W}{U}{B}{R}{G} 10/10 Legendary Dragon Avatar with Eminence: as long as the commander is in the command zone or on the battlefield, OTHER Dragon spells you cast cost {1} less to cast. The deck's central insight: changelings are every creature type, INCLUDING Dragon. Eminence applies to every changeling spell (saves {1} where its cost has generic mana). Every changeling counts as a Dragon, Sliver, Elf, Wolf, Goblin, and Elemental on the stack and battlefield — meaning one Changeling Outcast ({B}, 1/1 unblockable) triggers Sliver lords, Elf-ramp dorks, Dragon attack triggers, Wolf draw triggers, and Elemental ETBs simultaneously.\n\nThe Eminence stacks with Dragonlord's Servant (-{1} more for Dragons) and Morophon, the Boundless (chosen type Dragon → -{WUBRG} colored mana on Dragon spells). With Morophon out, every other changeling costs {2} or less, most of them {1}. Ur-Dragon's printed cost is {4WUBRG} = 9 mana (Eminence doesn't apply to self — 'other Dragon spells'); with Morophon out it costs {4} = 4 mana, castable T5-T6 with our 6 spell-ramp + 4 Elf-ramp dorks + Sol Ring.\n\nThe attack trigger is the headline: 'Whenever 1+ Dragons attack, draw N + put a permanent from hand into play for free.' Every changeling attacking = a Dragon attack. 5 changelings + commander attacking = draw 6 + free permanent drop.\n\nWin conditions: (1) Primary combat — Sliver Legion turns the board into a +N/+N alpha strike on full board (20+ Slivers including changelings = +19/+19 or more to each). Sylvia Brightspear adds double strike to every Dragon (= every changeling). Atarka adds double strike on attack. Cloudshredder Sliver grants flying + haste. (2) Dragon Tempest scaling burn — every changeling ETB = X damage where X = Dragons in play. With 20+ Dragons, each new changeling pings for 20+. (3) Voja, Jaws of the Conclave swing — every changeling is an Elf AND a Wolf → on attack, +N counters board-wide + draw N. (4) Champion of the Path Elemental ETB damage to each opponent. The Snoop+Kiki+Tremors back-door combo was cut in the DEC-373 consistency retune (measured 1.4% assembly by T7 — phantom line); those slots now carry draw engines.\n\nMana base is 39 lands (5-color — Triomes + shocks + painlands + Flooded Strand/Fabled Passage fetches + Path of Ancestry + Cavern of Souls + Boseiju + Bonders' Enclave). At resolution time Flooded Strand selects the right Triome or a shock with Plains or Island, and Fabled Passage the right basic, closing the U/R source shortfalls flagged in DEC-369. Cavern of Souls names Dragon → uncounterable commander + real dragons + every changeling creature, each when cast with its colored mana. Bloom Tender taps for one of each color of permanents on board (= 5-color fixing once we deploy). Manaweft Sliver makes every changeling a mana dork.\n\nRecovery layer: Patriarch's Bidding ({3BB}) names Dragon → all our changelings + dragons + Morophon return from each GY. Graveshifter (changeling) rebuys the best dead creature on a body. Combined with Phyrexian Arena, Kindred Discovery, and Esper Sentinel (unconditional + tribal + taxing draw) the deck rebuilds quickly after wraths.\n\n3 Game Changers, the most Bracket 3 allows: Worldly Tutor (top-of-library creature tutor), Cyclonic Rift (asymmetric bounce wipe), Smothering Tithe (Treasure + draw-tax). Sol Ring is the only fast mana (per board constraints — no Mana Crypt / Mana Vault, and no Force / The One Ring / Demonic / Vampiric either)."
   },
   "categories": [
     {
@@ -347,7 +352,7 @@
         "Sliver Legion",
         "Sylvia Brightspear"
       ],
-      "description": "With ~20 Slivers on board (12 changelings + 6 real Slivers + Sliver Overlord + Maskwood tokens), Sliver Legion pumps every Sliver by +19/+19 or more. Sylvia grants double strike to all Dragons (= changelings). Cloudshredder grants flying+haste to all Slivers. Single attack step deals 600+ trample/flying combat damage. Sinew + Predatory anthems and Vanquisher's Banner stack further.",
+      "description": "With 20+ Slivers on board (9 changeling creatures + 8 real Slivers, Sliver Overlord and Sliver Legion included, + Maskwood Nexus or Springleaf Parade tokens), Sliver Legion pumps every Sliver by +19/+19 or more. Sylvia grants double strike to all Dragons (= changelings). Cloudshredder grants flying+haste to all Slivers. Single attack step deals 600+ flying combat damage if unblocked; Garruk's Uprising adds trample. Sinew + Predatory anthems and Vanquisher's Banner stack further.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -368,7 +373,7 @@
         "Dragon Tempest",
         "Lathliss, Dragon Queen"
       ],
-      "description": "Every Dragon ETB triggers Dragon Tempest for X damage = Dragons in play. With 15+ Dragons (changelings count) + Lathliss adding a 5/5 Dragon token per non-token Dragon ETB, casting one changeling = 15+ damage + a new 5/5 (which itself counts as a Dragon, recurring the chain on its arrival). Chain pings the table from 40 → 0.",
+      "description": "Every Dragon ETB triggers Dragon Tempest for X damage = Dragons in play. With 15+ Dragons (changelings count) + Lathliss adding a 5/5 Dragon token per non-token Dragon ETB, casting one changeling creature = 15+ damage + a new 5/5 (which itself counts as a Dragon and triggers Dragon Tempest once more on its arrival, but not Lathliss). Each trigger hits one target: from 15 Dragons, four changeling creatures or one Springleaf Parade with X=6 take three opponents from 40 → 0.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -387,7 +392,7 @@
       "pieces": [
         "Voja, Jaws of the Conclave"
       ],
-      "description": "Voja attacks: +N counters to all our creatures (N = Elves) + draw N (N = Wolves). Every changeling is both an Elf and a Wolf, so with 8 changelings on board, +8/+8 board-wide AND draw 8 cards on attack. Sets up the alpha-strike same turn or next.",
+      "description": "Voja attacks: +N counters to all our creatures (N = Elves) + draw N (N = Wolves). Every changeling is both an Elf and a Wolf, so with 8 changelings on board, +8/+8 board-wide AND draw 9 cards on attack (Voja is a Wolf too). Sets up the alpha-strike same turn or next.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -405,7 +410,7 @@
       "pieces": [
         "Champion of the Path"
       ],
-      "description": "{3R} 7/3 Elemental. Whenever another Elemental ETBs, it deals damage equal to its power to each opponent. Every changeling is an Elemental → every changeling ETB triggers Champion. With Sinew + Predatory anthems and Sliver Legion pump, even 1/1 changelings become 4/4+ → 4+ damage to each opp per ETB.",
+      "description": "{3R} 7/3 Elemental with an additional cost: exile an Elemental you control or an Elemental card from your hand (any changeling will do); an exiled card, unlike a token, returns to its owner's hand when Champion leaves. Whenever another Elemental ETBs, it deals damage equal to its power to each opponent. Every changeling is an Elemental → every changeling ETB triggers Champion. With Sinew + Predatory anthems and Sliver Legion pump, even 1/1 changelings become 4/4+ → 4+ damage to each opp per ETB.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -446,7 +451,7 @@
         "Realmwalker",
         "Morophon, the Boundless"
       ],
-      "description": "Manaweft grants 'T: Add one mana of any color' to all Sliver creatures. Changelings ARE Slivers. With 5+ changelings on board, every creature can tap for any color — broken mana fixing equivalent to dual lands stapled to creatures.",
+      "description": "Manaweft grants 'T: Add one mana of any color' to Sliver creatures you control. Changelings ARE Slivers. With 5+ changelings on board, each of them can tap for any color once free of summoning sickness — broken mana fixing, like five-color lands stapled to creatures.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -479,7 +484,7 @@
         "Maskwood Nexus",
         "Morophon, the Boundless"
       ],
-      "description": "Lathliss creates a 5/5 flying Dragon token per non-token Dragon ETB. Every changeling is a non-token Dragon → every changeling cast generates a free 5/5 Dragon token. Tokens trigger Dragon Tempest, Sliver Legion pump, Vanquisher's Banner anthem.",
+      "description": "Lathliss creates a 5/5 flying Dragon token per non-token Dragon ETB. Every changeling creature card is a non-token Dragon → every one that enters under your control generates a free 5/5 Dragon token. Tokens trigger Dragon Tempest and get Vanquisher's Banner's anthem when it names Dragon; with Maskwood Nexus out they are also Slivers, so they get and add to Sliver Legion's pump.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -494,7 +499,7 @@
         "Changeling Outcast",
         "Mirror Entity"
       ],
-      "description": "Voja's attack trigger gives +N counters per Elf AND draws N cards per Wolf. Every changeling is both — single creature double-counts. With 6 changelings + Voja attacking = +6/+6 to everyone + draw 6 cards.",
+      "description": "Voja's attack trigger gives +N counters per Elf AND draws N cards per Wolf. Every changeling is both — single creature double-counts. With 6 changelings + Voja attacking = +6/+6 to everyone + draw 7 cards (Voja is a Wolf too).",
       "sources": [
         {
           "type": "ai-inferred",
@@ -503,7 +508,7 @@
       ]
     },
     {
-      "title": "Cavern of Souls names Dragon → ~24 uncounterable",
+      "title": "Cavern of Souls names Dragon → 12 uncounterable",
       "cards": [
         "Cavern of Souls",
         "The Ur-Dragon",
@@ -511,7 +516,7 @@
         "Lathliss, Dragon Queen",
         "Atarka, World Render"
       ],
-      "description": "Naming Dragon at Cavern's ETB makes mana spent from it produce uncounterable Dragon spells. Covers commander (Dragon Avatar) + 4 real dragons + 12 changelings (every-type) + Morophon. Single name → ~22 of 31 creatures protected.",
+      "description": "Naming Dragon at Cavern's ETB makes Dragon creature spells cast with its any-color mana uncounterable (its {C} ability protects nothing). Covers commander (Dragon Avatar) + 2 real dragons (Lathliss, Atarka) + 8 changeling creatures (every-type) + Morophon. Single name → 12 of 30 creatures protected, commander included.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -525,7 +530,7 @@
         "Patriarch's Bidding",
         "Graveshifter"
       ],
-      "description": "After a board wipe: cast Patriarch's Bidding ({3BB}) naming Dragon → all changelings + real dragons + Morophon return from GY. Single-card rebuild for the entire tribal engine. Graveshifter is the retail version: a changeling body that returns the best dead creature to hand — and it's a Dragon on the stack, so Eminence discounts it and Bidding rebuys it later.",
+      "description": "After a board wipe: cast Patriarch's Bidding ({3BB}) naming Dragon → all changeling creatures + real dragons + Morophon return from GY. Single-card rebuild for every creature card that counts as a Dragon (all of yours with Maskwood Nexus out), but symmetrical: each opponent also names a type, and every player returns their creature cards of all the named types. Graveshifter is the retail version: a changeling body that returns the best dead creature to hand — and it's a Dragon on the stack, so Eminence discounts it and Bidding rebuys it later.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -549,7 +554,7 @@
         "Sinew Sliver",
         "Predatory Sliver"
       ],
-      "description": "Hatchery Sliver static: 'Each Sliver spell you cast has replicate. Replicate cost = its mana cost.' Every changeling spell is a Sliver spell (every-type via Changeling), so every changeling we cast can be copied for an additional cost. Pay the replicate to duplicate ETB triggers — Risen Reef fires twice, Dragon Tempest fires twice, Lathliss makes 2 tokens, Vanquisher's Banner draws twice. Legendary spells (Sliver Legion/Hivelord/Overlord/Morophon) hit the legend rule on copies — skip replicate on those.",
+      "description": "Hatchery Sliver static: 'Each Sliver spell you cast has replicate. Replicate cost = its mana cost.' Every changeling spell is a Sliver spell (every-type via Changeling), so every changeling we cast can be copied for an additional cost. Pay the replicate once on a changeling creature to duplicate ETB triggers — Risen Reef and Dragon Tempest's damage trigger for both the card and the copy — but the copy is a token that is not cast, so Lathliss makes only 1 Dragon and Vanquisher's Banner draws only once. Legendary spells (Sliver Legion/Hivelord/Overlord/Morophon) hit the legend rule on copies — skip replicate on those.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -570,7 +575,7 @@
         "Sliver Overlord",
         "Hatchery Sliver"
       ],
-      "description": "Thrumming Hivepool's Affinity for Slivers reduces its cost by {1} per Sliver controlled (counting every changeling as a Sliver). With ~6+ Slivers on board, Hivepool is effectively free. Static grants double strike + haste to all Slivers (covers real Slivers that Sylvia's Dragon-only double-strike misses). 2 free 1/1 Sliver tokens per upkeep stack with Sliver Legion pump.",
+      "description": "Thrumming Hivepool's Affinity for Slivers reduces its cost by {1} per Sliver controlled (counting every changeling as a Sliver). With ~6+ Slivers on board, Hivepool is effectively free. Static grants double strike + haste to Slivers you control (covers real Slivers that Sylvia's Dragon-only double-strike misses). 2 free 1/1 Sliver tokens on each of your upkeeps stack with Sliver Legion pump.",
       "sources": [
         {
           "type": "ai-inferred",
