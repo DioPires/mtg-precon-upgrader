@@ -88,6 +88,11 @@
       "type": "scryfall",
       "name": "Card-text pass, approved 2027-01-01",
       "detail": "30 statements in the strategy overview, the win conditions and the synergies corrected against each card's oracle text and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round. Two entries now name infinite lines that the deck's Commander Spellbook file lists (3209-7496 and 864-2034-4871-6476). A prepared copy is cast for its mana cost (Wizards' ruling on Stensian Sanguinist, 2026-03-20)."
+    },
+    {
+      "type": "scryfall",
+      "name": "Card-text pass, part 2, approved 2027-01-01",
+      "detail": "7 statements corrected against each card's oracle text (6 in the highlights, 1 more in the strategy overview, the win conditions and the synergies) and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round. The third Ashnod's Altar line now names what Commander Spellbook 864-2034-4871-6476 asks for: two opposing creature cards that enter with toughness above 0."
     }
   ],
   "guideContent": {
@@ -603,7 +608,7 @@
         "Afterlife from the Loam",
         "Eternal Witness"
       ],
-      "description": "Ashnod's Altar is the closer conversion: sacrifice the token board for {C}{C} per body at instant speed (sacrifice, unlike tap-based mana, works with summoning-sick tokens the turn they arrive), then pour it into Exsanguinate / Torment of Hailfire, both further discounted by affinity. Several infinite lines come online with the Altar: Altar + Pitiless Plunderer + Reassembling Skeleton loops for infinite colorless mana and death triggers (lethal with any drain piece), Altar + Sprout Swarm + Parallel Lives makes infinite tokens and mana, and Altar + Pitiless Plunderer + Afterlife from the Loam, with Eternal Witness in our graveyard, recasts Afterlife each round for infinite colorless mana and death triggers while at least two opponents have a creature card in their graveyard.",
+      "description": "Ashnod's Altar is the closer conversion: sacrifice the token board for {C}{C} per body at instant speed (sacrifice, unlike tap-based mana, works with summoning-sick tokens the turn they arrive), then pour it into Exsanguinate / Torment of Hailfire, both further discounted by affinity. Several infinite lines come online with the Altar: Altar + Pitiless Plunderer + Reassembling Skeleton loops for infinite colorless mana and death triggers (lethal with any drain piece), Altar + Sprout Swarm + Parallel Lives makes infinite tokens and mana, and Altar + Pitiless Plunderer + Afterlife from the Loam, with Eternal Witness in our graveyard, recasts Afterlife each round for infinite colorless mana and death triggers while at least two opponents each have a creature card in their graveyard that enters with toughness above 0. Afterlife returns Witness and those two creatures, Witness takes Afterlife back to hand, and sacrificing all three to the Altar makes {C}{C} and a Treasure each: nine mana for the next {5}{B}{B}{B}. The first cast is paid from other mana, less delve and, with Witherbloom out, affinity.",
       "sources": [
         {
           "type": "commanderspellbook",
@@ -642,7 +647,7 @@
     {
       "name": "Stensian Sanguinist // Exsanguinate",
       "isGameChanger": false,
-      "reason": "Primary win-engine — recurring Exsanguinate copies on combat damage, affinity-cheap each time.",
+      "reason": "Primary win-engine — readies an Exsanguinate copy each time the attacker it targets connects, affinity-cheap with Witherbloom out.",
       "sources": [
         {
           "type": "scryfall",
@@ -666,7 +671,7 @@
     {
       "name": "Necropotence",
       "isGameChanger": true,
-      "reason": "Game-Changer engine. Trades life for cards at a rate the deck can sustain via Blood Artist / Witherbloom Apprentice / Sanguinist drain triggers.",
+      "reason": "Game-Changer engine. Trades life for cards at a rate the deck can sustain via Blood Artist / Witherbloom Apprentice drain triggers and Sanguinist's Exsanguinate copies.",
       "sources": [
         {
           "type": "scryfall",
@@ -688,7 +693,7 @@
     {
       "name": "Yawgmoth, Thran Physician",
       "isGameChanger": false,
-      "reason": "Free sac outlet that draws a card and -1/-1's a target per activation. Loops with Reassembling Skeleton, Bloodghast, and any Bitterblossom/Ophiomancer token feed. Premium aristocrats engine.",
+      "reason": "Mana-free sac outlet (1 life and another creature each time) that draws a card and can put a -1/-1 counter on a target creature per activation. Loops with Reassembling Skeleton, Bloodghast, and any Bitterblossom/Ophiomancer token feed. Premium aristocrats engine.",
       "sources": [
         {
           "type": "scryfall",
@@ -724,7 +729,7 @@
     {
       "name": "Cauldron of Essence",
       "isGameChanger": false,
-      "reason": "Each-opponent drain on every creature death plus a sac-based reanimation valve — the anchor of the deck's third win line.",
+      "reason": "Each-opponent drain on every death of a creature we control plus a sac-based reanimation valve — the anchor of the deck's third win line.",
       "sources": [
         {
           "type": "scryfall",
@@ -741,7 +746,7 @@
     {
       "name": "Arnyn, Deathbloom Botanist",
       "isGameChanger": false,
-      "reason": "Drains 2 per small-creature death (power OR toughness 1 or less) — double Blood Artist rate against this deck's token base, on a deathtouch body.",
+      "reason": "Drains 2 from a target opponent each time a small creature of ours dies (power OR toughness 1 or less) — double Blood Artist rate against this deck's token base, on a deathtouch body.",
       "sources": [
         {
           "type": "scryfall",
@@ -792,7 +797,7 @@
     {
       "name": "Ashnod's Altar",
       "isGameChanger": false,
-      "reason": "Tokens into {C}{C} at instant speed, immune to summoning sickness — the direct fix for the deck's slow close; enables two Spellbook-verified infinite lines.",
+      "reason": "Tokens into {C}{C} at instant speed, immune to summoning sickness — the direct fix for the deck's slow close; enables three Spellbook-verified infinite lines.",
       "sources": [
         {
           "type": "scryfall",

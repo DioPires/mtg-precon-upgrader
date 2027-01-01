@@ -62,6 +62,11 @@
       "type": "scryfall",
       "name": "Card-text pass, approved 2027-01-01",
       "detail": "20 statements in the strategy overview, the win conditions and the synergies corrected against each card's oracle text and one win-condition entry removed, all approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round. The entry \"Snoop+Reflection of Kiki-Jiki+Impact Tremors (backup combo)\" is removed: in the library Fable of the Mirror-Breaker is a Saga, so Goblin Recruiter cannot find it and Conspicuous Snoop gains nothing from it. The two Snoop + Goblin Recruiter entries now cite Commander Spellbook 618-2240-2943, the line the deck plays."
+    },
+    {
+      "type": "scryfall",
+      "name": "Card-text pass, part 2, approved 2027-01-01",
+      "detail": "15 statements corrected against each card's oracle text (15 in the highlights) and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round. Fable of the Mirror-Breaker left the Combo Lines category: none of the deck's Commander Spellbook combos uses it and it cannot stand in for Kiki-Jiki in the Conspicuous Snoop line; it stays in Copy Effects and Card Draw & Refill."
     }
   ],
   "guideContent": {
@@ -152,7 +157,6 @@
       "cards": [
         "Conspicuous Snoop",
         "Kiki-Jiki, Mirror Breaker",
-        "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki",
         "Goblin Recruiter",
         "Goblin Bombardment",
         "Impact Tremors",
@@ -220,7 +224,7 @@
     {
       "name": "Zada, Hedron Grinder",
       "isGameChanger": false,
-      "reason": "Commander — copies single-target instants/sorceries for each other creature you control. Turns 1-mana cantrips into N-card draw spells when the board is wide.",
+      "reason": "Commander — copies each instant or sorcery you cast that targets only Zada, once for each other creature you control that it could target. Turns 1-mana cantrips into N-card draw spells when the board is wide.",
       "sources": [
         {
           "type": "scryfall",
@@ -258,7 +262,7 @@
     {
       "name": "Goblin Recruiter",
       "isGameChanger": false,
-      "reason": "Searches and stacks the top of library. The cleanest Snoop+Kiki assembly — Recruiter ETBs, you put Kiki on top, Snoop now has Kiki's ability. Also stacks Krenko/Pashalik/etc. for free Snoop casts.",
+      "reason": "Searches and stacks the top of library. The cleanest Snoop+Kiki assembly — Recruiter ETBs, you put Kiki on top, Snoop now has Kiki's ability. Also stacks Krenko/Pashalik/etc. for Snoop to cast off the top, paying their mana costs but no card from hand.",
       "sources": [
         {
           "type": "scryfall",
@@ -269,7 +273,7 @@
     {
       "name": "Roaming Throne",
       "isGameChanger": false,
-      "reason": "Naming Goblin doubles Zada's trigger — every cantrip on Zada makes two copies per other creature. Single most-impactful enchantment-doubler for the cantrip engine.",
+      "reason": "Naming Goblin doubles Zada's trigger — every cantrip on Zada makes two copies per other creature. Single most-impactful trigger-doubler for the cantrip engine.",
       "sources": [
         {
           "type": "scryfall",
@@ -302,7 +306,7 @@
     {
       "name": "Underworld Breach",
       "isGameChanger": true,
-      "reason": "GAME CHANGER. {1R} enchantment lets you escape every nonland I/S from yard. Recasts the entire storm chain after Past in Flames or Wheel-fill. Single most-explosive 2-mana spell in red storm.",
+      "reason": "GAME CHANGER. {1R} enchantment gives every nonland card in your yard escape (its mana cost plus exiling three other cards from yard) until you sacrifice it at the end step. Recasts the best of the storm chain after a Wheel-fill. Single most-explosive 2-mana spell in red storm.",
       "sources": [
         {
           "type": "scryfall",
@@ -324,7 +328,7 @@
     {
       "name": "Gamble",
       "isGameChanger": true,
-      "reason": "GAME CHANGER. R tutor with random-discard cost. Always fetches the missing combo piece (Kiki, Snoop, Recruiter, Underworld Breach, Past in Flames).",
+      "reason": "GAME CHANGER. R tutor with random-discard cost. Fetches any missing combo piece (Snoop, Recruiter, Underworld Breach, Past in Flames), though the random discard can hit it; Kiki stays in the library, where the Snoop combo needs it.",
       "sources": [
         {
           "type": "scryfall",
@@ -335,7 +339,7 @@
     {
       "name": "Flashback",
       "isGameChanger": false,
-      "reason": "R Instant — gives target I/S in your graveyard flashback for its mana cost. With Past in Flames or Naktamun Wheel in yard, this is a 1-mana 'recast my best spell from yard' effect. Adds a 4th recursion lane.",
+      "reason": "R Instant — gives target I/S in your graveyard flashback for its mana cost. With Past in Flames or Jeska's Will in yard, this is a 'recast my best spell from yard' effect for {R} plus that spell's mana cost. Adds a 3rd recursion lane.",
       "sources": [
         {
           "type": "scryfall",
@@ -346,7 +350,7 @@
     {
       "name": "Bonus Round",
       "isGameChanger": false,
-      "reason": "{1RR} sorcery doubles every I/S cast for rest of turn. With Storm-Kiln Artist Magecraft (triggers on copy) this also doubles Treasure output. Turns a 6-spell turn into 12-spell-equivalent storm count.",
+      "reason": "{1RR} sorcery doubles every I/S cast for rest of turn. With Storm-Kiln Artist Magecraft (triggers on copy) this also doubles Treasure output. The copies are not cast, so they do not raise the storm count.",
       "sources": [
         {
           "type": "scryfall",
@@ -380,7 +384,7 @@
     {
       "name": "Vivi's Persistence",
       "isGameChanger": false,
-      "reason": "Creates a 0/1 Wizard token that deals 1 damage to each opp on each noncreature spell cast. In a 10-spell combo turn this drains 10 per opp. Plus returns from yard when commander enters or attacks.",
+      "reason": "Creates a 0/1 Wizard token that deals 1 damage to each opp on each noncreature spell cast. In a 10-spell combo turn this drains 10 per opp. Plus returns from yard to hand when commander enters or attacks, if you pay {2}.",
       "sources": [
         {
           "type": "scryfall",
@@ -391,7 +395,7 @@
     {
       "name": "Cavern of Souls",
       "isGameChanger": false,
-      "reason": "Names Goblin: uncounterable Goblin spells + flexible color.",
+      "reason": "Names Goblin: uncounterable Goblin creature spells + flexible color.",
       "sources": [
         {
           "type": "scryfall",
@@ -434,7 +438,7 @@
     {
       "name": "Reverberate",
       "isGameChanger": false,
-      "reason": "{R}{R} instant. 'Copy target instant or sorcery spell. You may choose new targets for the copy.' Two-mana hard copy — copy Bonus Round / Past in Flames / Mana Geyser / Grapeshot, or copy your own Zada-targeted cantrip post-resolution for a second N-copy fan-out.",
+      "reason": "{R}{R} instant. 'Copy target instant or sorcery spell. You may choose new targets for the copy.' Two-mana hard copy — copy Bonus Round / Past in Flames / Mana Geyser / Grapeshot, or copy your own Zada-targeted cantrip while it is still on the stack for one more copy (that copy is not cast, so Zada does not copy it again).",
       "sources": [
         {
           "type": "scryfall",
@@ -450,7 +454,7 @@
     {
       "name": "Goblin Engineer",
       "isGameChanger": false,
-      "reason": "{1}{R} Goblin Artificer. ETB tutors any artifact card to your graveyard. Then {R}, {T}, sacrifice an artifact: return target artifact with mana value 3 or less from your graveyard to the battlefield. Tutors Skullclamp / Sol Ring / Ruby Medallion / Goblin Bombardment / Roaming Throne; recurs key artifacts after Vandalblast / Chaos Warp metas. Rare mono-R artifact tutor.",
+      "reason": "{1}{R} Goblin Artificer. ETB tutors any artifact card to your graveyard. Then {R}, {T}, sacrifice an artifact: return target artifact with mana value 3 or less from your graveyard to the battlefield. Tutors Skullclamp / Sol Ring / Ruby Medallion / Idol of Oblivion; recurs them after an opposing Vandalblast. Rare mono-R artifact tutor.",
       "sources": [
         {
           "type": "scryfall",
@@ -466,7 +470,7 @@
     {
       "name": "Krenko, Tin Street Kingpin",
       "isGameChanger": false,
-      "reason": "{2}{R} Legendary Goblin. Oracle: 'Whenever Krenko attacks, put a +1/+1 counter on it, then create a number of 1/1 red Goblin creature tokens equal to Krenko's power.' Exponential attack-based scaling: T4 attack → 1 counter → 1 token, T5 → 2 counters → 2 tokens, T6 → 3 → 3. Castable T3, one turn earlier than Krenko Mob Boss. Each token feeds the Snoop/Kiki sac loop and Empty the Warrens setup.",
+      "reason": "{2}{R} Legendary Goblin. Oracle: 'Whenever Krenko attacks, put a +1/+1 counter on it, then create a number of 1/1 red Goblin creature tokens equal to Krenko's power.' Growing attack-based scaling: T4 attack → 1 counter → 2 tokens, T5 → 2 counters → 3 tokens, T6 → 3 → 4. Castable T3, one turn earlier than Krenko Mob Boss. Each token feeds the Snoop/Kiki sac loop and Empty the Warrens setup.",
       "sources": [
         {
           "type": "scryfall",
@@ -482,7 +486,7 @@
     {
       "name": "Reiterate",
       "isGameChanger": false,
-      "reason": "{1}{R}{R} instant with Buyback {3}: 'Copy target instant or sorcery spell. You may choose new targets for the copy.' Win-the-game button under infinite ritual mana — Birgi + Storm-Kiln Artist + buyback-Reiterate on Seething Song / Mana Geyser → unbounded mana → Reiterate-Grapeshot for table kill. Even without infinite loop, copies Bonus Round / Past in Flames / Underworld Breach at instant speed.",
+      "reason": "{1}{R}{R} instant with Buyback {3}: 'Copy target instant or sorcery spell. You may choose new targets for the copy.' Win-the-game button under infinite ritual mana — Birgi + Storm-Kiln Artist + buyback-Reiterate on Seething Song / Mana Geyser → unbounded mana → Reiterate-Grapeshot for table kill. Even without infinite loop, copies Bonus Round / Past in Flames / Jeska's Will at instant speed.",
       "sources": [
         {
           "type": "scryfall",
@@ -498,7 +502,7 @@
     {
       "name": "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki",
       "isGameChanger": false,
-      "reason": "{2}{R} Saga (3 chapters) → flips into Reflection of Kiki-Jiki. Chapter I: 2/2 Goblin Shaman token that makes Treasure on attack (ramp). Chapter II: discard up to 2, draw that many (yard fuel for Past in Flames / Underworld Breach). Chapter III: flip into Reflection — 'Enchantment Creature — Goblin Shaman. {1}, {T}: create a token that's a copy of another target nonlegendary creature you control, except it has haste. Sacrifice it at next end step.' Reflection is non-legendary → Snoop+Reflection assembles the same infinite-haste-copy line as Snoop+Kiki, with no legend-rule conflict. Backup combo enabler.",
+      "reason": "{2}{R} Saga (3 chapters) → flips into Reflection of Kiki-Jiki. Chapter I: 2/2 Goblin Shaman token that makes Treasure on attack (ramp). Chapter II: discard up to 2, draw that many (yard fuel for Past in Flames / Underworld Breach). Chapter III: flip into Reflection — 'Enchantment Creature — Goblin Shaman. {1}, {T}: create a token that's a copy of another target nonlegendary creature you control, except it has haste. Sacrifice it at next end step.' Reflection is a value engine ({1} and a tap for a hasty Siege-Gang Commander or Goblin Matron copy), not a backup for Snoop+Kiki: Snoop takes abilities only from a Goblin card on top of the library, and Fable is no Goblin there.",
       "sources": [
         {
           "type": "scryfall",

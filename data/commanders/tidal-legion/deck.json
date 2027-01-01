@@ -93,6 +93,11 @@
       "type": "other",
       "name": "Role retag round, approved 2026-12-23",
       "detail": "Role tags corrected in the fleet's role retag round, each line approved by the owner on 2026-12-23. No card entered or left the list, so this is not a swap round. Roaming Throne, engine/protection -> engine: its ward {2} covers only itself (ruling: a card that protects only itself is not protection). Lullmage Mentor, engine -> engine/counterspell: tapping seven untapped Merfolk counters a spell, repeatably. Tishana's Tidebinder, removal-spot/counterspell -> removal-spot: it counters an activated or triggered ability, never a spell; removal-spot rests on the source losing its abilities, which happens to an artifact, creature or planeswalker while Tidebinder stays. The rulings are written in docs/role-taxonomy.md. After the change the simulation was re-exported with the same seed and the metrics recomputed."
+    },
+    {
+      "type": "scryfall",
+      "name": "Card-text pass, part 2, approved 2027-01-01",
+      "detail": "5 statements corrected against each card's oracle text (5 in the category descriptions) and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round."
     }
   ],
   "guideContent": {
@@ -107,7 +112,7 @@
       },
       {
         "name": "Merfolk Lords & Typal",
-        "description": "Anthems and typal engines that turn the token swarm into a clock. Harbinger makes every nonbasic an Island so the lords' islandwalk is live against everyone, and Aquitect's Will floods a basic-land defender's turf to switch it on there too; Lullmage converts counterspells into bodies; Kopala and Svyelun protect the board; Mist Dancer lifts the whole school into the air for when islandwalk isn't live; Merrow Commerce untaps the school every end step, turning alpha-strike tokens into blockers and re-arming Lullmage's tap-seven counter.",
+        "description": "Anthems and typal engines that turn the token swarm into a clock. Harbinger makes every nonbasic an Island so the lords' islandwalk is live against anyone with a nonbasic land, and Aquitect's Will floods a basic-land defender's turf to switch it on there too; Lullmage converts counterspells into bodies; Kopala and Svyelun protect the board; Mist Dancer lifts the whole school into the air for when islandwalk isn't live; Merrow Commerce untaps the school at your end step, turning alpha-strike tokens into blockers and re-arming Lullmage's tap-seven counter.",
         "cards": [
           "Lord of Atlantis",
           "Master of the Pearl Trident",
@@ -123,7 +128,7 @@
       },
       {
         "name": "Token & Spell Payoffs",
-        "description": "Engines that convert spell velocity and token combat into cards and boards. Kindred Discovery (naming Merfolk) draws on every token entering or attacking; Roaming Throne (naming Merfolk) doubles Namor's trigger — two tokens per blue pip; Deeproot Pilgrimage mints an extra Merfolk whenever a nontoken Merfolk taps; Hullbreaker Horror bounces a permanent or spell on every cast.",
+        "description": "Engines that convert spell velocity and token combat into cards and boards. Kindred Discovery (naming Merfolk) draws on every token entering or attacking; Roaming Throne (naming Merfolk) doubles Namor's trigger — two tokens per blue pip; Deeproot Pilgrimage mints an extra Merfolk whenever one or more of your nontoken Merfolk become tapped; Hullbreaker Horror bounces a permanent or spell on every cast.",
         "cards": [
           "Deeproot Pilgrimage",
           "Kindred Discovery",
@@ -133,7 +138,7 @@
       },
       {
         "name": "Spell Suite — Draw & Selection",
-        "description": "Cantrip density keeps spell velocity high; every blue pip is a body. Mystical Tutor and Solve the Equation find the right spell, Treason of Isengard rebuys it, Divergent Equation hauls up to X spent spells back from the graveyard at instant speed, and the convoke draw suite (Harmonized Crescendo, Transcendent Message, Distant Melody) refills off the token board. The Theorist, Jace Beleren draws a card in each opponent's draw step (three per turn cycle) and makes two Merfolk on cast, Commander's Insight scales into the late game — three blue pips, three Merfolk, and an extra card per Namor recast — and Aquitect's Will cantrips while flooding a defender's land into an Island for the lords' islandwalk. Harmonized Trio turns the swarm into repeatable Brainstorm casts, and Spirit Water Revival's waterbend mode taps tokens to shuffle the graveyard back and draw seven.",
+        "description": "Cantrip density keeps spell velocity high; every blue pip is a body. Mystical Tutor and Solve the Equation find the right spell, Treason of Isengard rebuys it, Divergent Equation hauls up to X spent spells back from the graveyard at instant speed, and the token-board draw suite (Harmonized Crescendo and Transcendent Message with convoke, Distant Melody by counting Merfolk) refills the hand. The Theorist, Jace Beleren draws a card in each opponent's draw step (three per turn cycle) and makes two Merfolk on cast, Commander's Insight scales into the late game — three blue pips, three Merfolk, and an extra card for each time Namor was cast from the command zone — and Aquitect's Will cantrips while flooding a defender's land into an Island for the lords' islandwalk. Harmonized Trio turns the swarm into repeatable Brainstorm casts, and Spirit Water Revival's waterbend mode taps tokens to shuffle the graveyard back and draw seven.",
         "cards": [
           "Brainstorm",
           "Ponder",
@@ -157,7 +162,7 @@
       },
       {
         "name": "Interaction",
-        "description": "Thirteen counterspells (nine with two or more blue pips — multiple tokens per cast) plus efficient bounce and polymorph removal. Fierce Guardianship is free with Namor out and still mints a Merfolk (a free cast keeps its printed blue pip); Hinder exiles the counter target to the top or bottom of its owner's library, beating recursion and commander-tax dodges. Tishana's Tidebinder flashes in to counter an activated or triggered ability — the one interaction class the counter suite can't touch — and strips the permanent's abilities while it sticks. Cyclonic Rift overloaded is a one-sided board reset; Raise the Palisade naming Merfolk wipes while keeping the army. Interaction is token fuel here, never dead weight.",
+        "description": "Thirteen counterspells (nine with two or more blue pips — multiple tokens per cast) plus efficient bounce and polymorph removal. Fierce Guardianship is free with Namor out and still mints a Merfolk (a free cast keeps its printed blue pip); Hinder puts the countered card on the top or bottom of its owner's library, beating graveyard recursion. Tishana's Tidebinder flashes in to counter an activated or triggered ability — the one interaction class the counter suite can't touch — and strips the permanent's abilities while it sticks. Cyclonic Rift overloaded is a one-sided board reset; Raise the Palisade naming Merfolk wipes while keeping the army. Interaction is token fuel here, never dead weight.",
         "cards": [
           "Counterspell",
           "Fierce Guardianship",

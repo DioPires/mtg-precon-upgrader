@@ -55,6 +55,11 @@
       "type": "scryfall",
       "name": "Card-text pass, approved 2027-01-01",
       "detail": "11 statements in the strategy overview, the win conditions and the synergies corrected against each card's oracle text and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round. An overloaded spell keeps its mana value (Wizards' ruling on Cyclonic Rift, 2024-01-12)."
+    },
+    {
+      "type": "scryfall",
+      "name": "Card-text pass, part 2, approved 2027-01-01",
+      "detail": "10 statements corrected against each card's oracle text (9 in the highlights, 1 in the category descriptions) and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round."
     }
   ],
   "guideContent": {
@@ -89,7 +94,7 @@
       },
       {
         "name": "Ring-Temptation Package",
-        "description": "Every temptation is a Sauron trigger: discard your hand, draw four. Call of the Ring alone makes it fire every upkeep.",
+        "description": "Every temptation is a Sauron trigger: discard your hand, draw four. Call of the Ring alone makes it fire on each of your upkeeps.",
         "cards": [
           "Call of the Ring",
           "Nazgûl",
@@ -507,7 +512,7 @@
     {
       "name": "The Great Goblin",
       "isGameChanger": false,
-      "reason": "Turns every counter batch into 2 damage at an opponent — a win condition that never attacks — and exiles a free card to play every time another Goblin, Orc, or Army dies.",
+      "reason": "Turns every counter batch into 2 damage at an opponent — a win condition that never attacks — and exiles the top card of your library every time another Goblin, Orc, or Army you control dies, and you may play it, for its normal cost, until the end of your next turn.",
       "sources": [
         {
           "type": "scryfall",
@@ -537,7 +542,7 @@
     {
       "name": "Call of the Ring",
       "isGameChanger": false,
-      "reason": "A guaranteed temptation every upkeep means a guaranteed Sauron draw-four every turn, plus an optional pay-2-life draw on top. The single most important engine card after the commander.",
+      "reason": "A guaranteed temptation on each of your upkeeps means, with Sauron on the battlefield, a draw-four on each of your turns if you discard your hand, plus an optional pay-2-life draw on top. The single most important engine card after the commander.",
       "sources": [
         {
           "type": "edhrec",
@@ -554,7 +559,7 @@
     {
       "name": "Saruman, the White Hand",
       "isGameChanger": false,
-      "reason": "Amasses Orcs X for every noncreature spell's full mana value and gives all Goblins and Orcs ward {2}. Keeps the Army growing even when the commander is locked down.",
+      "reason": "Amasses Orcs X for every noncreature spell you cast, X being its full mana value, and gives your Goblins and Orcs ward {2}. Keeps the Army growing even when the commander is locked down.",
       "sources": [
         {
           "type": "scryfall",
@@ -572,7 +577,7 @@
     {
       "name": "Sauron, Lord of the Rings",
       "isGameChanger": false,
-      "reason": "Amass 5, mill 5, immediate reanimation stapled to a 9/9 trample body. The premier top-end the tempt-discard engine reanimates for one mana.",
+      "reason": "When you cast him: amass 5, mill 5, immediate reanimation, stapled to a 9/9 trample body. The tempt-discard engine can also put him in the graveyard for a one-mana Reanimate (and 8 life), but without the amass, mill and reanimation, which need him to be cast.",
       "sources": [
         {
           "type": "edhrec",
@@ -590,7 +595,7 @@
     {
       "name": "One Ring to Rule Them All",
       "isGameChanger": false,
-      "reason": "Mills every player by Army power, wipes nonlegendary boards (ours rebuilds in a turn cycle), then drains for every creature card in each opponent's graveyard. A 12-power Ring-bearer commonly converts to 20+ drain.",
+      "reason": "Mills every player by your Ring-bearer's power, wipes nonlegendary creatures (your Army survives as long as it is your Ring-bearer, which the Ring makes legendary), then each opponent loses 1 life for each creature card in their own graveyard. A 12-power Ring-bearer mills 12 cards from each player before that count.",
       "sources": [
         {
           "type": "edhrec",
@@ -625,7 +630,7 @@
     {
       "name": "Witch-king of Angmar",
       "isGameChanger": false,
-      "reason": "A crackback deterrent (attackers who damage you get sacrificed) that tempts you for another draw-four, with a discard-to-indestructible mode this deck pays for free.",
+      "reason": "A crackback deterrent (when creatures deal combat damage to you, each opponent sacrifices a creature of their choice that dealt combat damage to you this turn) that tempts you for another draw-four, with a discard-to-indestructible mode this deck pays for free.",
       "sources": [
         {
           "type": "edhrec",
@@ -637,7 +642,7 @@
     {
       "name": "Soothing of Sméagol",
       "isGameChanger": false,
-      "reason": "Two-mana instant that saves Sauron from targeted removal (or bounces a resolved hoser) and tempts you — commander protection that draws four cards.",
+      "reason": "Two-mana instant that saves Sauron from targeted removal by returning him to your hand (or bounces a nontoken creature) and tempts you. The draw-four comes only when you bounce another creature: once Sauron himself is back in your hand, he is not there to see the temptation.",
       "sources": [
         {
           "type": "scryfall",
@@ -667,7 +672,7 @@
     {
       "name": "Cyclonic Rift",
       "isGameChanger": true,
-      "reason": "One-sided mass bounce that answers artifact and enchantment hosers the deck otherwise struggles with, and clears blockers for the alpha strike. Overloading it under Saruman amasses Orcs 7.",
+      "reason": "One-sided mass bounce that answers artifact and enchantment hosers the deck otherwise struggles with, and clears blockers for the alpha strike. Casting it under Saruman amasses Orcs 2, overloaded or not.",
       "sources": [
         {
           "type": "edhrec",
@@ -697,7 +702,7 @@
     {
       "name": "Mount Doom",
       "isGameChanger": false,
-      "reason": "Painless-ish dual that pings each opponent as a mana sink and carries a sorcery-speed board wipe that spares two creatures — ours: the Army and a payoff.",
+      "reason": "Dual whose own mana ability costs 1 life each time, that pings each opponent as a mana sink and carries a sorcery-speed board wipe ({5}{B}{R}, {T}, sacrifice Mount Doom and a legendary artifact: The One Ring, Palantír of Orthanc or My Precious) that spares up to two creatures — ours: the Army and a payoff.",
       "sources": [
         {
           "type": "scryfall",

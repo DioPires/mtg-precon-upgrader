@@ -384,7 +384,8 @@ import type { DeckTierBLoops } from './tierB';
 // v284 -> v285 (2027-01-01): a paid mulligan of five lands or more bottoms a land first in every deck's mana simulation, as in the goldfish (owner decision 2027-01-01): opening hands of five lands hoard-and-bleed 8.8% to 8.7%, anvil-chorus 8.3% to 8.1%, hidden-legion commander by turn 9 64.8% to 64.7%; no goldfish figure moves
 // v285 -> v286 (2027-01-01): the goldfish casts Vampiric, Mystical, Enlightened and Worldly Tutor at the end of the last opponent's turn when the card completes a line (owner-approved 2027-01-01): combo ready by turn 8 perpetual-bloom 13.4% to 17.1%, stampede-acres 3.1% to 6.0%, eternal-agony 4.8% to 7.4%, broodfire-hatchery 2.0% to 4.0%, chain-ignition 38.1% to 39.7%, the-white-forge 1.5% to 2.9%
 // v286 -> v287 (2027-01-01): 207 statements in 18 decks' strategy overviews, win conditions and synergies corrected against the card texts (owner-approved 2027-01-01); zada-hedron-grinder loses a win-condition entry that described no working combo
-const STORAGE_PREFIX = 'gv1-deck-data-v287:';
+// v287 -> v288 (2027-01-01): 162 more statements corrected against the card texts, in the highlights of 15 decks, the category descriptions of 9 and five other texts (owner-approved 2027-01-01); Fable of the Mirror-Breaker leaves zada-hedron-grinder's Combo Lines category
+const STORAGE_PREFIX = 'gv1-deck-data-v288:';
 /**
  * Every version this loader has ever used. A prefix bump alone only orphans the
  * old keys — it does not free their bytes — so returning users would carry the

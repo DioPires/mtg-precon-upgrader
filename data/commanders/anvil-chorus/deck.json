@@ -80,6 +80,11 @@
       "type": "scryfall",
       "name": "Card-text pass, approved 2027-01-01",
       "detail": "8 statements in the strategy overview, the win conditions and the synergies corrected against each card's oracle text and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round. Kíli the Resourceful left the Panharmonicon entry's cards: no ruling was found on whether an ability that triggers only once each turn triggers an additional time; the text assumes it does not."
+    },
+    {
+      "type": "scryfall",
+      "name": "Card-text pass, part 2, approved 2027-01-01",
+      "detail": "11 statements corrected against each card's oracle text (5 in the highlights, 6 in the category descriptions) and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round. Two highlights assume, as the Panharmonicon entry does, that an ability that triggers only once each turn does not trigger an additional time; no ruling was found."
     }
   ],
   "guideContent": {
@@ -109,7 +114,7 @@
       },
       {
         "name": "Changelings",
-        "description": "Both changelings are nontoken Dwarves for Fíli and every creature type for the kindred payoffs. Mirror Entity doubles as a finisher with its {X} overrun activation; Universal Automaton is a one-mana Dwarf that any flicker re-buys.",
+        "description": "Both changelings are nontoken Dwarves for Fíli and every creature type for the kindred payoffs. Mirror Entity doubles as a finisher with its {X} overrun activation; Universal Automaton is a one-mana Dwarf that any flicker but Restoration Angel's re-buys (a changeling is an Angel too).",
         "cards": [
           "Mirror Entity",
           "Universal Automaton"
@@ -129,7 +134,7 @@
       },
       {
         "name": "Flicker Suite",
-        "description": "Every flicker of a nontoken Dwarf repeats its ETB and makes another 2/2. Eerie Interlude doubles as board-wipe insurance that returns the team with a fresh wave of triggers, and a kicked The Eagles Are Coming! bounces the team instead — each returned creature (tokens included) becomes a 4/4 flying Bird Soldier, doubled by Mondrak or Anointed Procession. Airbender Ascension flickers a creature you control at every end step once it hits four quest counters, and Appa's flash ETB airbends the nontoken board out of a wipe — with the caveat that airbended tokens cease to exist and counters on airbended cards are gone. Cards cast out of airbend exile are real casts, so they re-fire Fíli's token trigger and Appa's Ally trigger.",
+        "description": "Every flicker of a nontoken Dwarf repeats its ETB and makes another 2/2. Eerie Interlude doubles as board-wipe insurance that returns the nontoken team at the next end step with a fresh wave of triggers, and a kicked The Eagles Are Coming! bounces the team instead — each returned creature (tokens included) becomes a 4/4 flying Bird Soldier, doubled by Mondrak or Anointed Procession. Airbender Ascension flickers a creature you control at each of your end steps once it hits four quest counters, and Appa's flash ETB airbends the nontoken board out of a wipe — with the caveat that airbended tokens cease to exist and counters on airbended cards are gone. Cards cast out of airbend exile are real casts, so each one you cast re-fires Appa's Ally trigger while he is on the battlefield, and each nontoken Dwarf among them re-fires Fíli's token trigger when it enters under your control while Fíli is out.",
         "cards": [
           "Ephemerate",
           "Eerie Interlude",
@@ -165,7 +170,7 @@
       },
       {
         "name": "Interaction",
-        "description": "Six removal spells plus two token-army protectors. Winds of Abandon is one-sided mass exile. Clever Concealment phases the whole board out for {W}-ish with convoke (phased tokens survive — rules changed in 2017). Witch Enchanter and Razorgrass Ambush ride land slots.",
+        "description": "Six removal spells plus two token-army protectors. Winds of Abandon, overloaded for {4}{W}{W}, is one-sided mass exile. Clever Concealment phases your whole nonland board out for {2}{W}{W}, which convoke lets your creatures help pay (the red Dwarf tokens only the {2}; phased tokens survive — rules changed in 2017). Witch Enchanter and Razorgrass Ambush ride land slots.",
         "cards": [
           "Swords to Plowshares",
           "Path to Exile",
@@ -417,7 +422,7 @@
     {
       "name": "The One Ring",
       "isGameChanger": true,
-      "reason": "The best colorless draw engine in the format: protection from everything on entry, then an escalating draw every turn. A legendary artifact that switches storied on by itself alongside any rock.",
+      "reason": "The best colorless draw engine in the format: when it enters, if you cast it, protection from everything until your next turn (a blink gives none), then an escalating draw every turn. A legendary artifact that counts once toward storied: with Fíli and any rock it makes the three.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -456,7 +461,7 @@
     {
       "name": "Roaming Throne",
       "isGameChanger": false,
-      "reason": "Named on Dwarf it doubles Fíli's token trigger and every other Dwarf's triggered ability, on a ward-2 legendary artifact body that feeds storied.",
+      "reason": "Named on Dwarf it doubles Fíli's token trigger and the triggered abilities of your other Dwarves (except those that trigger only once each turn), on a ward-2 artifact body that feeds storied.",
       "sources": [
         {
           "type": "edhrec",
@@ -473,7 +478,7 @@
     {
       "name": "Mondrak, Glory Dominus",
       "isGameChanger": false,
-      "reason": "Token doubler on a legendary body with built-in protection via its oil-counter activation. Stacks multiplicatively with Anointed Procession.",
+      "reason": "Token doubler on a legendary body with built-in protection via its indestructible-counter activation. Stacks multiplicatively with Anointed Procession.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -484,7 +489,7 @@
     {
       "name": "Panharmonicon",
       "isGameChanger": false,
-      "reason": "Doubles every creature and artifact ETB trigger in a deck built entirely around them — including Fíli's own token trigger.",
+      "reason": "Doubles the creature and artifact ETB triggers in a deck built entirely around them — including Fíli's own token trigger — except those that trigger only once each turn (Kíli, Tocasia's Welcome, Caretaker's Talent).",
       "sources": [
         {
           "type": "edhrec",
@@ -512,7 +517,7 @@
     {
       "name": "Maskwood Nexus",
       "isGameChanger": false,
-      "reason": "Every nontoken creature becomes a Fíli trigger, changelings become everything, and the Rummage-token activation converts dead artifacts into blockers. Documented anti-synergy with Restoration Angel targeting.",
+      "reason": "Every nontoken creature becomes a Fíli trigger, all your creatures become every creature type, and the {3}, {T} activation makes a 2/2 changeling token as a blocker. Documented anti-synergy with Restoration Angel targeting.",
       "sources": [
         {
           "type": "edhrec",

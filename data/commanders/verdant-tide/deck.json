@@ -83,6 +83,11 @@
       "type": "scryfall",
       "name": "Card-text pass, approved 2027-01-01",
       "detail": "22 statements in the strategy overview, the win conditions and the synergies corrected against each card's oracle text and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round."
+    },
+    {
+      "type": "scryfall",
+      "name": "Card-text pass, part 2, approved 2027-01-01",
+      "detail": "11 statements corrected against each card's oracle text (11 in the highlights) and approved by the owner on 2027-01-01. No card entered or left the list, so this is not a swap round."
     }
   ],
   "guideContent": {
@@ -732,7 +737,7 @@
     {
       "name": "Guardian Project",
       "isGameChanger": false,
-      "reason": "Draw a card whenever a nontoken creature with a unique name enters. With 39 unique creatures (all singletons), every creature resolving draws a card. Stacks with Champions of the Perfect and Leaf-Crowned Visionary for triple draw triggers.",
+      "reason": "Draw a card whenever a nontoken creature with a unique name enters. With 39 unique creatures (all singletons), every creature resolving draws a card. Stacks with Champions of the Perfect and, on Elf spells for {G}, Leaf-Crowned Visionary for triple draw triggers.",
       "sources": [
         {
           "type": "edhrec",
@@ -744,7 +749,7 @@
     {
       "name": "Ezuri, Renegade Leader",
       "isGameChanger": false,
-      "reason": "Elf lord with built-in overrun ({2}{G}{G}{G}: elves get +3/+3 and trample) and regeneration ({G}: regenerate another elf). Repeatable pump is a win condition on its own with enough mana. Regeneration protects key elves from removal and board wipes.",
+      "reason": "Elf lord with built-in overrun ({2}{G}{G}{G}: elves get +3/+3 and trample) and regeneration ({G}: regenerate another elf). Repeatable pump is a win condition on its own with enough mana. Regeneration protects key elves from destroy-based removal and board wipes.",
       "sources": [
         {
           "type": "edhrec",
@@ -780,7 +785,7 @@
     {
       "name": "Ghalta, Stampede Tyrant",
       "isGameChanger": false,
-      "reason": "ETB puts all creatures from hand onto the battlefield. Cheatable via Eladamri's ability #3, or set up on top with Worldly Tutor. Deploying 3-5 creatures simultaneously from hand — potentially including Craterhoof — is typically game-ending.",
+      "reason": "ETB puts any number of creatures from hand onto the battlefield. Cheatable via Eladamri's ability #3, or set up on top with Worldly Tutor. Deploying 3-5 creatures simultaneously from hand — potentially including Craterhoof — is typically game-ending.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -804,7 +809,7 @@
     {
       "name": "Worldly Tutor",
       "isGameChanger": true,
-      "reason": "1-mana instant creature tutor that places the chosen card on top of the library — exactly where Eladamri's tap ability reveals from. Pay {G}, find Craterhoof / Ghalta / Worldspine Wurm / Apex Altisaur, then on your next turn (or same turn with Quirion Ranger + Heritage Druid mana) tap Eladamri + two creatures to put the tutored creature directly onto the battlefield, bypassing its 8-11 mana cost.",
+      "reason": "1-mana instant creature tutor that places the chosen card on top of the library — exactly where Eladamri's tap ability reveals from. Pay {G}, find Craterhoof / Ghalta / Worldspine Wurm / Apex Altisaur, then on your next turn (or same turn with Quirion Ranger + Heritage Druid mana) pay {G} and tap Eladamri + two other creatures to put the tutored creature directly onto the battlefield, bypassing its 8-11 mana cost.",
       "sources": [
         {
           "type": "scryfall",
@@ -821,7 +826,7 @@
     {
       "name": "Sensei's Divining Top",
       "isGameChanger": false,
-      "reason": "Look at top 3, reorder at will. With Eladamri always seeing the top card, Top ensures a creature is always available for free casting. The draw-and-library ability provides emergency card draw. Not a Game Changer per official list.",
+      "reason": "Look at top 3, reorder at will. With Eladamri always seeing the top card, Top puts any creature among the top three on top, to cast for its mana cost or to put onto the battlefield with Eladamri's tap ability. The draw-and-library ability provides emergency card draw. Not a Game Changer per official list.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -862,7 +867,7 @@
     {
       "name": "Nature's Rhythm",
       "isGameChanger": false,
-      "reason": "Creature tutor for {X}{G}{G} that puts directly onto battlefield. Harmonize lets you cast it again from graveyard, tapping a creature to reduce cost by its power — with a 5-power Elvish Archdruid, the second cast is nearly free. Two creature tutors for one card slot. From Tarkir: Dragonstorm.",
+      "reason": "Creature tutor for {X}{G}{G} that puts directly onto battlefield. Harmonize lets you cast it again from graveyard, tapping a creature to reduce its generic cost by its power — with a 5-power Elvish Archdruid, the second cast costs {G}{G}{G}{G} for X=5. Two creature tutors for one card slot. From Tarkir: Dragonstorm.",
       "sources": [
         {
           "type": "scryfall",
@@ -896,7 +901,7 @@
     {
       "name": "Nykthos, Shrine to Nyx",
       "isGameChanger": false,
-      "reason": "Legendary land. Pay {2}, tap: add {G} per green devotion. In mono-green with 30+ green pips across permanents (Elvish Archdruid alone is 3), Nykthos routinely adds 5-10 mana. Minimal deckbuilding cost — replaces one Forest. Enables turn 4-5 Finale for X=10+.",
+      "reason": "Legendary land. Pay {2}, tap: add {G} per green devotion. In mono-green with 30+ green pips across permanents (Elvish Archdruid alone is 2), Nykthos routinely adds 5-10 mana. Minimal deckbuilding cost — replaces one Forest. Enables turn 4-5 Finale for X=10+.",
       "sources": [
         {
           "type": "edhrec",
@@ -913,7 +918,7 @@
     {
       "name": "The Great Henge",
       "isGameChanger": false,
-      "reason": "CMC 9 but reduced by greatest power among creatures (usually costs 2-4 mana). Taps for {G}{G} + 2 life. Every nontoken creature entering gets a +1/+1 counter and draws a card. The counter pumps Marwyn into massive mana, and the draw stacks with Champions of the Perfect, Guardian Project, and Leaf-Crowned Visionary for triple-trigger card flow. Combines mana, draw, and growth in one card.",
+      "reason": "CMC 9 but reduced by greatest power among creatures (usually costs 2-4 mana). Taps for {G}{G} + 2 life. Every nontoken creature entering gets a +1/+1 counter and draws a card. The counter gives Marwyn one more mana per tap if she enters after the Henge, and the draw stacks with Champions of the Perfect, Guardian Project, and, on Elf spells for {G}, Leaf-Crowned Visionary for up to four draws from one creature. Combines mana, draw, and growth in one card.",
       "sources": [
         {
           "type": "edhrec",
@@ -947,7 +952,7 @@
     {
       "name": "Badgermole Cub",
       "isGameChanger": false,
-      "reason": "2-mana creature that adds {G} whenever you tap a creature for mana. Amplifies Priest of Titania, Elvish Archdruid, and all mana elves. With Elven Chorus making all creatures tap for mana, each creature on board produces an extra {G}. ETB earthbend creates a 1/1 land-creature with haste — extra body for Eladamri's tap ability and another untapped elf for Heritage Druid.",
+      "reason": "2-mana creature that adds {G} whenever you tap a creature for mana. Amplifies Priest of Titania, Elvish Archdruid, and all mana elves. With Elven Chorus making all creatures tap for mana, each creature on board produces an extra {G}. ETB earthbend creates a 1/1 land-creature with haste — extra body for Eladamri's tap ability.",
       "sources": [
         {
           "type": "scryfall",
@@ -1066,7 +1071,7 @@
     {
       "name": "Radagast of Rhosgobel",
       "isGameChanger": false,
-      "reason": "{2}{G}{G} 2/5 Avatar Wizard. The first creature spell you cast each turn costs {2} less and can be cast as though it had flash. With Eladamri, Korvecdal casting creatures from the top of the library, the flash permission turns every opponent turn into a casting window — up to 4 discounted casts per turn cycle. Converts idle instant-speed mana from Priest of Titania, Marwyn, and Circle of Dreams Druid; Haywire Mite becomes a {0} instant-speed answer.",
+      "reason": "{2}{G}{G} 2/5 Avatar Wizard. The first creature spell you cast each turn costs {2} less and can be cast as though it had flash. With Eladamri, Korvecdal casting creatures from the top of the library, the flash permission turns every opponent turn into a casting window — up to 4 discounted casts per turn cycle. Converts idle instant-speed mana from Priest of Titania, Marwyn, and Circle of Dreams Druid; Haywire Mite casts for {0} at instant speed, and {G} plus its sacrifice then answers a noncreature artifact or enchantment.",
       "sources": [
         {
           "type": "ai-inferred",
@@ -1112,7 +1117,7 @@
     {
       "name": "Verdant Kraken",
       "isGameChanger": false,
-      "reason": "{4}{G}{G}{G} 6/6. At the beginning of each player's upkeep you create a 3/3 green Forest Tentacle land creature token — four per turn cycle, eight with Parallel Lives. Each token is a land entering (Scute Swarm and Springheart Nantuko landfall), a Craterhoof body, and a {G} source once summoning sickness passes. Eladamri cheats it in for {G} plus two taps or casts it from the top of the library; its own entry draws off Garruk's Uprising, Guardian Project and The Great Henge.",
+      "reason": "{4}{G}{G}{G} 6/6. At the beginning of each player's upkeep you create a 3/3 green Forest Tentacle land creature token — four per turn cycle, eight with Parallel Lives. Each token is a land entering (Scute Swarm and Springheart Nantuko landfall), a Craterhoof body, and a {G} source once summoning sickness passes. Eladamri cheats it in on your turn for {G} and three taps (Eladamri and two other creatures) or casts it from the top of the library; its own entry draws off Garruk's Uprising, Guardian Project and The Great Henge.",
       "sources": [
         {
           "type": "scryfall",
