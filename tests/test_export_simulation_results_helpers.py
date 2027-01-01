@@ -6684,6 +6684,476 @@ class ConvertedManaTests(unittest.TestCase):
                 self.assertEqual(self.game(order, context, 3), ([[], [], cast], [1, 2, 3]))
 
 
+class OneKindManaTests(unittest.TestCase):
+    """Mana for one kind of spell ("Spend this mana only to cast ...") pays for
+    a spell of that kind alone in the goldfish's games (owner decision
+    2027-01-01; PayingPool), on the fleet's decks: what was cast on each turn
+    of a dealt game (ConvertedManaTests.game), worked by hand from the card
+    texts. The rest of each hand and library is an instant of the deck that
+    the goldfish holds."""
+
+    HELD = {"chain-ignition": "Arcane Denial", "creeping-corruption": "Swan Song", "hidden-legion": "Path to Exile",
+            "perpetual-bloom": "Path to Exile", "stampede-acres": "Path to Exile", "tidal-legion": "Counterspell",
+            "titan-convergence": "Scour from Existence", "verdant-tide": "Beast Within",
+            "zada-hedron-grinder": "Chaos Warp"}
+
+    def play(self, deck_id, hand, draws, turns, library=()):
+        """(the cards cast on each turn, its mana) of one game: the ``hand``,
+        then ``draws`` from turn 1 on, ``library`` under the rest."""
+        _, context = SubstituteFleetTests().deck_context(deck_id)
+        held = self.HELD[deck_id]
+        self.assertTrue(exporter.goldfish_never_casts(held, context["profiles"][held], context))
+        order = [*library, *[held] * (40 - len(draws)), *draws[::-1], *[held] * (7 - len(hand)), *hand[::-1]]
+        return ConvertedManaTests.game(order, context, turns, "availableMana")
+
+    def test_games_where_it_pays_for_its_kind_alone(self):
+        temple, halfling, channeler, sage = "Eldrazi Temple", "Delighted Halfling", "Hydro-Channeler", "Somberwald Sage"
+        forest, held = "Forest", self.HELD["titan-convergence"]
+        for deck_id, hand, draws, casts in (
+                # Cavern of Souls: "{T}: Add {C}.", or one of any color "only to cast a creature spell of the chosen
+                # type": Wizard; an Otter Wizard {1}{R}, a Class {1}{R}.
+                ("chain-ignition", ["Riptide Laboratory", "Cavern of Souls", "Coruscation Mage"], [], [
+                    [], ["Coruscation Mage"]]),
+                ("chain-ignition", ["Riptide Laboratory", "Cavern of Souls", "Artist's Talent"], [], [[], []]),
+                # Sol Ring, {1}, takes the land that is there for any spell, and leaves the Cavern: {B} for a changeling.
+                ("hidden-legion", ["Ketria Triome", "Sol Ring", "Changeling Outcast"],
+                 [self.HELD["hidden-legion"], "Cavern of Souls"], [[], ["Sol Ring", "Changeling Outcast"]]),
+                # {G}, then {W}, each for a Phyrexian creature: the Triome, {B}, {G} or {U}, and The Seedcore.
+                ("creeping-corruption", ["Zagoth Triome", "Glistener Elf", "Skrelv, Defector Mite"],
+                 [self.HELD["creeping-corruption"], "The Seedcore"], [[], ["Glistener Elf", "Skrelv, Defector Mite"]]),
+                # Three Tree Mascot, "{1}: Add one mana of any color.", a changeling for {1} less beside The Ur-Dragon.
+                # {R}{W}, for a Sliver: the Foundry's {R}, and {W} for the Cavern's {C}.
+                ("hidden-legion", ["Sacred Foundry", "Cavern of Souls", "Three Tree Mascot", "Cloudshredder Sliver"],
+                 [], [["Three Tree Mascot"], ["Cloudshredder Sliver"]]),
+                # {1}{G}, for a Sliver: no {G}, but with the Mascot out the Cavern's {C} is one.
+                ("hidden-legion", ["Plains", "Cavern of Souls", "Three Tree Mascot", "Predatory Sliver"], [],
+                 [["Three Tree Mascot"], ["Predatory Sliver"]]),
+                # Maskwood Nexus, {4}: "Creatures you control are every creature type. The same is true for creature
+                # spells you control": {G} for a Sliver and {W} for a Soldier; not for an enchantment.
+                ("hidden-legion", ["Plains", "Plains", "Plains", "Cavern of Souls", "Maskwood Nexus",
+                                   "Predatory Sliver"], [], [[], [], [], ["Maskwood Nexus"], ["Predatory Sliver"]]),
+                ("hidden-legion", ["Forest", "Forest", "Forest", "Cavern of Souls", "Maskwood Nexus"],
+                 [*[self.HELD["hidden-legion"]] * 4, "Esper Sentinel"],
+                 [[], [], [], ["Maskwood Nexus"], ["Esper Sentinel"]]),
+                ("hidden-legion", ["Forest", "Forest", "Forest", "Cavern of Souls", "Maskwood Nexus"],
+                 [*[self.HELD["hidden-legion"]] * 4, "Dragon Tempest"], [[], [], [], ["Maskwood Nexus"], []]),
+                # Two creatures of power 1 that could attack, the Elves and the Halfling, and a Forest: {1}{G} takes the
+                # Forest and the Elves, and {W} the Halfling, which makes any color for a legendary spell.
+                ("perpetual-bloom", ["Forest", "Llanowar Elves", "Bloom Tender", "Liliana the Faultless"],
+                 [self.HELD["perpetual-bloom"], "Delighted Halfling"],
+                 [["Llanowar Elves"], ["Delighted Halfling"], ["Bloom Tender", "Liliana the Faultless"]]),
+                # Dragon, which a changeling ({B}) is, and neither a Soldier ({W}) nor a Sliver ({1}{G}).
+                ("hidden-legion", ["Cavern of Souls", "Changeling Outcast"], [], [["Changeling Outcast"]]),
+                ("hidden-legion", ["Cavern of Souls", "Esper Sentinel"], [], [[]]),
+                ("hidden-legion", ["Plains", "Cavern of Souls", "Predatory Sliver"], [], [[], []]),
+                # Goblin; {R} each.
+                ("zada-hedron-grinder", ["Cavern of Souls", "Goblin Lackey"], [], [["Goblin Lackey"]]),
+                ("zada-hedron-grinder", ["Cavern of Souls", "Faithless Looting"], [], [[]]),
+                # The Seedcore: "only to cast Phyrexian creature spells"; {G} each.
+                ("creeping-corruption", ["The Seedcore", "Glistener Elf"], [], [["Glistener Elf"]]),
+                ("creeping-corruption", ["The Seedcore", "Llanowar Elves"], [], [[]]),
+                # Plaza of Heroes and Delighted Halfling: "only to cast a legendary spell"; {1}{W} each.
+                ("perpetual-bloom", [forest, "Plaza of Heroes", "Ajani Resolute"], [], [[], ["Ajani Resolute"]]),
+                ("perpetual-bloom", [forest, "Plaza of Heroes", "Ajani's Pridemate"], [], [[], []]),
+                ("stampede-acres", [forest, forest, halfling, "Belladonna Took"], [], [
+                    [halfling], ["Belladonna Took"]]),
+                ("stampede-acres", [forest, forest, halfling, "Gleaming Splendor"], [], [[halfling], []]),
+                # Two Forests and the Halfling: the Druid, {G}{G}{G}, a mana source, would go first; the commander,
+                # {1}{G}{G}, is legendary.
+                ("verdant-tide", ["Snow-Covered Forest", "Snow-Covered Forest", halfling, "Circle of Dreams Druid"], [],
+                 [[halfling], ["Eladamri, Korvecdal"]]),
+                # Somberwald Sage: three mana of one color "only to cast creature spells". Turn 4: the commander, with
+                # all six. Turn 5: a creature for {1}{W}, off the Sage; its other mana is for no enchantment, and no
+                # Forest makes the {W} of Dawn of Hope, {1}{W}. (A Lotus comes of the commander's lifelink.)
+                ("perpetual-bloom", [forest, forest, forest, sage, "Ajani's Pridemate", "Dawn of Hope"], [], [
+                    [], [], [sage], ["Kwia Vigorbloom"], ["Ajani's Pridemate", "Lotus"]]),
+                # Eldrazi Temple: "{T}: Add {C}.", or {C}{C} "only to cast colorless Eldrazi spells"; {1}{C}, and {2}.
+                ("titan-convergence", [temple, "It That Heralds the End"], [], [["It That Heralds the End"]]),
+                ("titan-convergence", [temple, "Lightning Greaves"], [], [[], []]),
+                ("titan-convergence", [temple, "Wastes", "Lightning Greaves"], [], [[], ["Lightning Greaves"]]),
+                # Turn 2, Eye of Ugin out ({2} less for a colorless Eldrazi): one {C} of the Temple pays for the
+                # Fleshraker, {2}{C}, and the other, made with it, for no Voltaic Key, {1}.
+                ("titan-convergence", ["Eye of Ugin", temple, "Glaring Fleshraker"], [held, "Voltaic Key"], [
+                    [], ["Glaring Fleshraker"]]),
+                # Hydro-Channeler: {U} "only to cast an instant or sorcery spell"; two Islands beside it. A sorcery for
+                # {2}{U}, and not a creature for {1}{U}{U}, the commander's cost too.
+                ("tidal-legion", ["Island", "Island", channeler, "Treason of Isengard"], [], [
+                    [], [channeler], ["Treason of Isengard"]]),
+                ("tidal-legion", ["Island", "Island", channeler, "Lullmage Mentor"], [], [[], [channeler], []]),
+                # {X}{X}{U}, an instant: X is 1.
+                ("tidal-legion", ["Island", "Island", channeler, "Divergent Equation"], [], [
+                    [], [channeler], ["Divergent Equation"]])):
+            with self.subTest(deck_id, hand=hand):
+                self.assertEqual(self.play(deck_id, hand, draws, len(casts))[0], casts)
+
+    def test_it_pays_for_no_ability_but_with_its_other_mana(self):
+        # Wayfarer's Bauble, {1}: "{2}, {T}, Sacrifice this artifact: Search your library for a basic land card, put
+        # that card onto the battlefield tapped". Of Eldrazi Temple's mana one {C} pays for that: the Wastes are out
+        # the turn after a second land is, not before. The mana of a turn is the Temple's two and the others'.
+        bauble, temple, held = "Wayfarer's Bauble", "Eldrazi Temple", self.HELD["titan-convergence"]
+        for second, mana in (([], [2, 2, 2]), (["Buried Ruin"], [2, 3, 4])):
+            with self.subTest(second=second):
+                self.assertEqual(self.play("titan-convergence", [temple, bauble], [held, *second], 3, ["Wastes"]),
+                                 ([[bauble], [], []], mana))
+
+    @staticmethod
+    @functools.cache
+    def context(deck_id):
+        return SubstituteFleetTests().deck_context(deck_id)[1]
+
+    def pool(self, deck_id, *cards):
+        """(the pool on turn 3 of ``cards`` out since before, the board)."""
+        context = self.context(deck_id)
+        profiles, board, lands = context["profiles"], [], []
+        for name in cards:
+            if profiles[name]["isLand"]:
+                exporter.put_land_onto_battlefield(name, 1, False, board, lands, profiles, context["commanderColors"])
+            else:
+                exporter.resolve_cast_effects(name, profiles[name], 1, exporter.GoldfishManaPool(), [], [], board, [],
+                                              profiles, context["commanderColors"])
+        return exporter.refresh_pool(exporter.GoldfishManaPool(turn=3), board, profiles, 3), (board, lands, profiles)
+
+    def paid(self, pool, *costs):
+        """Whether each (spell or None, its cost) is paid, one after another."""
+        out = []
+        for spell, cost in costs:
+            left = exporter.find_payment(pool, exporter.parse_generic_mana_cost(cost), spell=spell)
+            out.append(left is not None)
+            pool = left or pool
+        return out
+
+    def test_what_a_payment_leaves(self):
+        # Direct calls: no dealt game shows each order of two payments off one
+        # card. Two {C} of Eldrazi Temple are one activation, for its kind; the
+        # one {C} for anything else is another. Forsaken Monument: "Whenever
+        # you tap a permanent for {C}, add an additional {C}.", for anything.
+        temple, monument, wastes = "Eldrazi Temple", "Forsaken Monument", "Wastes"
+        eldrazi, other = "Conduit of Ruin", "Mystic Forge"
+        sage, creature, aura = "Somberwald Sage", "Bloombrute", "Dawn of Hope"
+        for deck_id, cards, costs, paid in (
+                ("titan-convergence", [temple], [(eldrazi, "{1}"), (eldrazi, "{1}"), (eldrazi, "{1}")], [1, 1, 0]),
+                ("titan-convergence", [temple], [(other, "{1}"), (eldrazi, "{1}")], [1, 0]),
+                ("titan-convergence", [temple], [(eldrazi, "{1}"), (other, "{1}")], [1, 0]),
+                ("titan-convergence", [temple], [(eldrazi, "{1}"), (None, "{1}")], [1, 0]),
+                ("titan-convergence", [temple], [(None, "{1}"), (None, "{1}")], [1, 0]),
+                # The Temple is spent on its kind before the Wastes, and after them on anything else.
+                ("titan-convergence", [wastes, temple], [(eldrazi, "{1}"), (other, "{1}"), (eldrazi, "{1}")],
+                 [1, 1, 1]),
+                ("titan-convergence", [temple, wastes], [(other, "{1}"), (eldrazi, "{2}")], [1, 1]),
+                ("titan-convergence", [temple, monument], [(other, "{3}"), (other, "{2}"), (eldrazi, "{1}")],
+                 [0, 1, 0]),
+                ("titan-convergence", [temple, monument], [(other, "{1}"), (eldrazi, "{2}")], [1, 1]),
+                ("titan-convergence", [temple, monument], [(eldrazi, "{3}")], [1]),
+                # One color for all three, and for creature spells.
+                ("perpetual-bloom", [sage], [(creature, "{W}"), (creature, "{G}"), (creature, "{1}{W}")], [1, 0, 1]),
+                ("perpetual-bloom", [sage], [(creature, "{W}"), (aura, "{1}"), (None, "{1}")], [1, 0, 0]),
+                # The one mana of a card is a colour for its kind until it is spent, so it pays after a mana of fewer
+                # colours and before another of as many (the Reef: {C}, {U} or {R} for any spell).
+                ("chain-ignition", ["Mountain", "Cavern of Souls"], [
+                    ("Artist's Talent", "{1}"), ("Coruscation Mage", "{U}")], [1, 1]),
+                ("chain-ignition", ["Cavern of Souls", "Mountain"], [
+                    ("Coruscation Mage", "{1}"), ("Coruscation Mage", "{U}")], [1, 1]),
+                ("chain-ignition", ["Shivan Reef", "Reflecting Pool", "Cavern of Souls"], [
+                    ("Artist's Talent", "{1}"), ("Artist's Talent", "{U}{R}")], [1, 1]),
+                ("chain-ignition", ["Cavern of Souls"], [
+                    (None, "{R}"), ("Artist's Talent", "{R}"), ("Coruscation Mage", "{R}")],
+                 [0, 0, 1]),
+                ("chain-ignition", ["Cavern of Souls"], [(None, "{1}"), ("Coruscation Mage", "{R}")], [1, 0]),
+                ("tidal-legion", ["Hydro-Channeler"], [(None, "{1}"), ("Lullmage Mentor", "{1}"), ("Brainstorm", "{U}"),
+                                                       ("Ponder", "{U}")], [0, 0, 1, 0])):
+            with self.subTest(deck_id, cards=cards, costs=costs):
+                self.assertEqual(self.paid(self.pool(deck_id, *cards)[0], *costs), [bool(one) for one in paid])
+
+    def test_a_card_tapped_for_its_kind_keeps_none_of_its_mana_for_any(self):
+        # A direct call, for a case no game reaches: in each pool of a game the
+        # Temple's mana for any is its first. Whichever {C} the Eldrazi takes,
+        # the other is for colorless Eldrazi alone.
+        pool, _ = self.pool("titan-convergence", "Eldrazi Temple")
+        for sources in (pool.sources, pool.sources[::-1]):
+            self.assertEqual(self.paid(exporter.GoldfishManaPool(sources, turn=3), ("Conduit of Ruin", "{1}"),
+                                       ("Mystic Forge", "{1}"), ("Conduit of Ruin", "{1}")), [True, False, True])
+
+    def test_a_payment_leaves_it_for_what_is_kept(self):
+        # Direct calls: a game's record says what was cast and not which mana
+        # was left. {1} for a card that is no Wizard leaves the Cavern, a
+        # colour for a Wizard, and spends the Mountain, or a Reef, which makes
+        # the same for any spell, last. The cost kept is asked of all the mana,
+        # the limit the method text states: {R}, which the Cavern makes for a
+        # Wizard alone, is kept by it. With {U}{R} to be kept nothing pays.
+        cost = exporter.parse_generic_mana_cost
+        for other, keep, left in (("Mountain", (), ["Cavern of Souls"]),
+                                  ("Shivan Reef", (), ["Shivan Reef"]),
+                                  ("Mountain", [[cost("{R}")]], ["Cavern of Souls"]),
+                                  ("Mountain", [[cost("{U}{R}")]], None)):
+            with self.subTest(other=other, keep=keep):
+                for cards in (["Cavern of Souls", other], [other, "Cavern of Souls"]):
+                    paid = exporter.find_payment(self.pool("chain-ignition", *cards)[0], cost("{1}"), keep,
+                                                 spell="Artist's Talent")
+                    self.assertEqual(paid and [atom.source["name"] for atom in paid.sources], left)
+
+    def test_what_a_payment_that_must_keep_a_cost_prefers(self):
+        # Direct calls, for a case no game shows: a record does not say which
+        # mana was left. {2} for Sol Ring, which is no Dragon, with {U}{G} to
+        # be kept: two lands that pay for that are left, and of the payments
+        # that leave two such, one that takes lands of two and three colours
+        # goes before one that takes the Cavern, which makes all five.
+        cost = exporter.parse_generic_mana_cost
+        cards = ["Breeding Pool", "Steam Vents", "Savai Triome", "Cavern of Souls"]
+        for order in itertools.permutations(cards):
+            with self.subTest(order=order):
+                paid = exporter.find_payment(self.pool("hidden-legion", *order)[0], cost("{2}"), [[cost("{U}{G}")]],
+                                             spell="Sol Ring")
+                self.assertIn("Cavern of Souls", [atom.source["name"] for atom in paid.sources])
+
+    def test_a_creature_kept_home_counts_its_combat_alone(self):
+        # A direct call on a made-up value, for a case the fleet does not reach:
+        # no deck has two such creatures of the same combat (Bloom Tender's is
+        # 2 and the Halfling's 1). With both at 1, Kutzil, Malamet Exemplar,
+        # {1}{G}{W}: the Tender ({G}{W} beside Kwia Vigorbloom) and the Canyons
+        # pay, one creature and no one-shot mana; the Halfling and the Canyons
+        # would take the Lotus too.
+        pool, (board, _, profiles) = self.pool(
+            "perpetual-bloom", "Kwia Vigorbloom", "Winding Canyons", "Delighted Halfling", "Bloom Tender", "Lotus")
+        board[3]["combat"] = 1
+        pool = exporter.refresh_pool(exporter.GoldfishManaPool(turn=3), board, profiles, 3)
+        paid = exporter.find_payment(pool, exporter.parse_generic_mana_cost("{1}{G}{W}"),
+                                     spell="Kutzil, Malamet Exemplar")
+        self.assertEqual({atom.source["name"] for atom in paid.sources}, {"Delighted Halfling", "Lotus"})
+        self.assertEqual(paid.total, 4)
+
+    def test_it_strands_no_spell_that_it_would_pay_for_unlimited(self):
+        # Direct calls on boards of the fleet's cards at random, more than
+        # games deal. Two spells paid one after the other, each with the mana
+        # preferred where no mana is for one kind alone, and by luck each only
+        # from mana that its source makes for it: both are paid with the limits
+        # too. The order is a preference, not a search. Of 198,376 such boards
+        # on 2027-01-01 it left the second unpaid on 70, of three kinds: 60 of
+        # perpetual-bloom's and 6 of hidden-legion's, as orders_limit names
+        # them; and 4 where a mana kept for its kind is no use to the second
+        # spell (The Seedcore, which makes more colours than the land that
+        # pays, and no Phyrexian). None of the last is dealt here: one that is
+        # fails, to be read by hand.
+        rng, seen = random.Random(20270101), Counter()
+        for deck_id in sorted(self.HELD):
+            context = self.context(deck_id)
+            profiles = context["profiles"]
+            limited = sorted(name for name, profile in profiles.items() if profile.get("oneKind"))
+            sources = sorted(name for name, profile in profiles.items() if name != context["commanderName"] and (
+                not (profile.get("landCrack") or profile.get("neverPlayed") or profile.get("landFaces"))
+                if profile["isLand"] else profile["manaAtoms"] or profile["manaOnce"] or profile["manaConverts"]))
+            spells = sorted(name for name, profile in profiles.items()
+                            if not profile["isLand"] and 0 < profile["manaCost"]["total"] <= 5)
+            for _ in range(1500):
+                cards = list(dict.fromkeys([rng.choice(limited), *rng.sample(sources, rng.randint(1, 3))]))
+                rng.shuffle(cards)
+                if any(not profiles[name]["isLand"] and profiles[name].get("imprint") for name in cards):
+                    continue
+                whole, two = self.pool(deck_id, *cards)[0], rng.sample(spells, 2)
+                pool = whole
+                if not self.paid_by_luck(pool, [(name, profiles[name]["manaCost"]) for name in two]):
+                    continue
+                seen[deck_id] += 1
+                with self.subTest(deck_id, cards=cards, spells=two):
+                    pool = exporter.find_payment(pool, profiles[two[0]]["manaCost"], spell=two[0])
+                    self.assertIsNotNone(pool)
+                    if exporter.find_payment(pool, profiles[two[1]]["manaCost"], spell=two[1]) is None:
+                        self.assertTrue(self.orders_limit(cards, whole), "the second spell is not paid")
+        self.assertGreater(min(seen[deck_id] for deck_id in self.HELD), 30, seen)
+
+    @staticmethod
+    def orders_limit(cards, pool):
+        """Whether a board is of a kind whose second spell the order is known
+        to leave unpaid: Plaza of Heroes beside a
+        source that makes several mana of one colour (the rest of a source in
+        use pays before the Plaza's {C}), or the Cavern beside Three Tree
+        Mascot (which turns the Cavern's mana for the first spell)."""
+        several = max(Counter(atom.group for atom in pool.sources if atom.group is not None).values(), default=0) > 1
+        return "Plaza of Heroes" in cards and several or {"Cavern of Souls", "Three Tree Mascot"} <= set(cards)
+
+    @staticmethod
+    def paid_by_luck(pool, costs):
+        """Whether each of ``costs``, (spell, cost), is paid after the other
+        by the order of a pool that reads no limit (GoldfishManaPool's own),
+        and no mana against its card's text. A card is tapped for its kind of
+        spell or for any: for its kind each of its mana is what it makes for
+        that; for another it gives no more mana than it makes for any, of
+        those colours, and none of it is for its kind after that."""
+        for_any = defaultdict(list)
+        for atom in pool.sources:
+            if atom.limit and atom.limit.others:
+                for_any[atom.limit.activation].append(atom.limit.others)
+        tapped_for = {}
+        for spell, cost in costs:
+            payment = exporter.GoldfishManaPool._allocate(pool, cost)
+            if payment is None:
+                return False
+            can_be, (used, pinned) = [], payment
+            for atom in (pool.sources[i] for i in used):
+                colours, limit = frozenset(atom), atom.limit
+                if limit:
+                    its_kind = spell in limit.spells
+                    if tapped_for.setdefault(limit.activation, its_kind) != its_kind:
+                        return False
+                    if not its_kind:
+                        if not for_any[limit.activation]:
+                            return False
+                        colours = for_any[limit.activation].pop()
+                can_be.append(colours & {pinned[atom.group]} if atom.group in pinned else colours)
+            if not all(can_be) or not exporter._plain_payable(can_be, exporter.coloured_pips(cost)):
+                return False
+            pool = exporter.GoldfishManaPool._after(pool, used, pinned)
+        return True
+
+    def test_which_payments_the_property_test_compares_with(self):
+        # Direct calls, the test's own reading. The Wastes pay {1}, then the
+        # Temple's {C} for any spell; not its {C}{C}, nor a colour of the
+        # Cavern for a card that is no Wizard, nor the Temple for both an
+        # Eldrazi spell and another.
+        for deck_id, cards, costs, legal in (
+                ("titan-convergence", ["Wastes", "Eldrazi Temple"],
+                 [("Voltaic Key", "{1}"), ("Wayfarer's Bauble", "{1}")], True),
+                ("titan-convergence", ["Eldrazi Temple"], [("Mystic Forge", "{2}")], False),
+                ("titan-convergence", ["Eldrazi Temple"], [("Conduit of Ruin", "{2}")], True),
+                ("titan-convergence", ["Eldrazi Temple"], [("Conduit of Ruin", "{1}"), ("Mystic Forge", "{1}")], False),
+                ("titan-convergence", ["Eldrazi Temple"], [("Mystic Forge", "{1}"), ("Conduit of Ruin", "{1}")], False),
+                ("chain-ignition", ["Cavern of Souls"], [("Artist's Talent", "{R}")], False),
+                ("chain-ignition", ["Cavern of Souls"], [("Coruscation Mage", "{R}")], True),
+                ("perpetual-bloom", ["Somberwald Sage"], [("Bloombrute", "{G}"), ("Bloombrute", "{G}")], True),
+                ("perpetual-bloom", ["Somberwald Sage"], [("Bloombrute", "{G}"), ("Bloombrute", "{W}")], False)):
+            with self.subTest(deck_id, cards=cards, costs=costs):
+                self.assertIs(self.paid_by_luck(self.pool(deck_id, *cards)[0], [
+                    (spell, exporter.parse_generic_mana_cost(text)) for spell, text in costs]), legal)
+
+    def test_what_pays_is_read_from_the_mana_as_it_stands(self):
+        # A direct call, for a case no game reaches: there a pool that was asked
+        # what it pays is paid from before more mana joins it. {1}{R}, for a card that is no
+        # Wizard: not off the Cavern alone; with a Mountain, which the same
+        # pool then reads, it is paid.
+        pool, (board, lands, profiles) = self.pool("chain-ignition", "Cavern of Souls")
+        self.assertEqual(self.paid(pool, ("Artist's Talent", "{1}{R}")), [False])
+        exporter.put_land_onto_battlefield("Mountain", 1, False, board, lands, profiles, ["U", "R"])
+        pool.board_key = None
+        self.assertEqual(self.paid(exporter.refresh_pool(pool, board, profiles, 3), ("Artist's Talent", "{1}{R}")),
+                         [True])
+
+    def test_it_stays_for_its_kind_once_its_card_has_left(self):
+        # A direct call, for a case no game reaches: no deck with a land that
+        # makes such mana has a card that gives up a land tapped first (Scorched
+        # Ruins sacrifice untapped ones). The Temple and a Wastes are given up
+        # as a Harrow's cost is, tapped for mana: {C}{C} for an Eldrazi spell
+        # and {C}, or {C} and {C}.
+        pool, (board, lands, profiles) = self.pool("titan-convergence", "Eldrazi Temple", "Wastes")
+        exporter.give_up_into_pool({"count": 2, "now": False, "toHand": False}, 3, pool, [], board, lands, profiles)
+        for costs, paid in (([(None, "{3}"), (None, "{2}"), ("Conduit of Ruin", "{1}")], [False, True, False]),
+                            ([("Conduit of Ruin", "{3}")], [True]),
+                            ([("Conduit of Ruin", "{1}"), ("Mystic Forge", "{2}"), ("Mystic Forge", "{1}")],
+                             [True, False, True])):
+            with self.subTest(costs=costs):
+                self.assertEqual(self.paid(pool, *costs), paid)
+
+    def test_the_two_cards_that_no_declaration_states(self):
+        # exporter.ONE_KIND_MANA, for the games alone: the cards are in their
+        # decks, and the kinds are read off the cards. "Colorless Eldrazi
+        # spells": creatures and the kindred cards; the other colorless spells
+        # of the deck are none.
+        self.assertEqual({deck_id: set(cards) for deck_id, cards in exporter.ONE_KIND_MANA.items()},
+                         {"titan-convergence": {"Eldrazi Temple"}, "tidal-legion": {"Hydro-Channeler"}})
+        _, titan = SubstituteFleetTests().deck_context("titan-convergence")
+        self.assertEqual(titan["profiles"]["Eldrazi Temple"]["oneKind"].spells, {
+            "It That Heralds the End", "Glaring Fleshraker", "Conduit of Ruin", "Echoes of Eternity",
+            "Zhulodok, Void Gorger", "Sire of Seven Deaths", "Artisan of Kozilek", "Kozilek, the Broken Reality",
+            "Void Winnower", "Emrakul, the Exigent Doom", "Kozilek, Butcher of Truth", "Kozilek, the Great Distortion",
+            "Ulamog, the Ceaseless Hunger", "Ulamog, the Defiler", "Emrakul, the World Anew",
+            "Emrakul, the Promised End", "All Is Dust", "Not of This World"})
+        _, tidal = SubstituteFleetTests().deck_context("tidal-legion")
+        spells = tidal["profiles"]["Hydro-Channeler"]["oneKind"].spells
+        self.assertLessEqual({"Ponder", "Counterspell", "Aquitect's Will", "Karn's Temporal Sundering"}, spells)
+        self.assertTrue(spells.isdisjoint({"Lullmage Mentor", "Namor the Sub-Mariner", "Harmonized Trio // Brainstorm",
+                                           "Merrow Commerce", "Roaming Throne", "Sol Ring", "Hydro-Channeler"}))
+
+    def test_which_spells_maskwood_nexus_makes_of_a_kind(self):
+        # Direct reads, for a case no game reaches: of the decks with mana for
+        # one kind of spell hidden-legion alone plays the Nexus, and its Cavern
+        # names creatures. "The same is true for creature spells you control":
+        # every creature spell is a Phyrexian then, no other spell is, and no
+        # more of them are legendary.
+        seedcore = self.context("creeping-corruption")["profiles"]["The Seedcore"]["oneKind"]
+        for spells, held in ((seedcore.spells, False), (seedcore.if_every_type, True)):
+            self.assertIn("Plague Stinger", spells)
+            self.assertEqual({"Birds of Paradise", "Evolution Sage"} & spells,
+                             {"Birds of Paradise", "Evolution Sage"} if held else set())
+            self.assertTrue(spells.isdisjoint({"Night's Whisper", "Sol Ring", "Arcane Signet"}))
+        temple = self.context("titan-convergence")["profiles"]["Eldrazi Temple"]["oneKind"]
+        self.assertIn("All Is Dust", temple.if_every_type)
+        self.assertTrue(temple.if_every_type.isdisjoint({"Sol Ring", "Mystic Forge"}))
+        halfling = self.context("verdant-tide")["profiles"]["Delighted Halfling"]["oneKind"]
+        self.assertEqual(halfling.if_every_type, halfling.spells)
+        self.assertNotIn("Llanowar Elves", halfling.if_every_type)
+
+    def test_every_card_of_the_fleet_that_makes_such_mana_is_read(self):
+        # A new card is named here until its deck's mana declaration
+        # (only_for, spent_on) or ONE_KIND_MANA states it. Not read, both in
+        # titan-convergence, where every spell is colorless and no cost has a
+        # colour: Cavern of Souls, {C} either way, and the second {C} of Shrine
+        # of the Forsaken Gods, for colorless spells, which the method text
+        # says pays for an ability too.
+        unread = {("titan-convergence", "Cavern of Souls"), ("titan-convergence", "Shrine of the Forsaken Gods")}
+        for deck_id in exporter.DECKS:
+            with self.subTest(deck_id):
+                _, context = SubstituteFleetTests().deck_context(deck_id)
+                cards = {name for name, profile in context["profiles"].items() if "Spend this mana only" in (
+                    FLEET_METADATA.get(name, {}).get("oracle_text") or "")}
+                self.assertEqual({name for name, profile in context["profiles"].items() if profile.get("oneKind")},
+                                 {name for name in cards if (deck_id, name) not in unread})
+
+    def test_the_method_texts_say_what_it_pays_for(self):
+        rule = "pays for a spell of that kind, and for any other spell or an ability is what its card makes for any"
+        cards = {
+            "chain-ignition": "Cavern of Souls (Wizard Creature; for anything else {C})",
+            "creeping-corruption": "The Seedcore (Phyrexian Creature; for anything else {C})",
+            "hidden-legion": "Cavern of Souls (Dragon Creature; for anything else {C})",
+            "perpetual-bloom": "Delighted Halfling (Legendary; for anything else {C}), Plaza of Heroes (Legendary; for "
+                               "anything else {C} or a colour of a legendary permanent out), Somberwald Sage (Creature; for anything else no mana)",
+            "stampede-acres": "Delighted Halfling (Legendary; for anything else {C})",
+            "tidal-legion": "Hydro-Channeler (Instant or Sorcery; for anything else no mana)",
+            "titan-convergence": "Eldrazi Temple (colorless Eldrazi; for anything else {C})",
+            "verdant-tide": "Delighted Halfling (Legendary; for anything else {C})",
+            "zada-hedron-grinder": "Cavern of Souls (Goblin Creature; for anything else {C})"}
+        own = {"hidden-legion": " Hatchery Sliver's replicate is not modelled (reads low).",
+               "tidal-legion": "Hydro-Channeler's other ability, {1} and its {T} for one mana of any color",
+               "titan-convergence": "The second {C} of Shrine of the Forsaken Gods, for colorless spells alone, pays "
+                                    "for an ability too (reads high)."}
+        for deck_id in exporter.DECKS:
+            with self.subTest(deck_id):
+                _, context = SubstituteFleetTests().deck_context(deck_id)
+                text = exporter.goldfish_mana_methodology(context, [*context["profiles"]], deck_id)
+                self.assertEqual(text.count(rule), 1)
+                self.assertEqual("mana for one kind of spell, as above: " in text, deck_id in cards)
+                self.assertIn(cards.get(deck_id, ""), text)
+                for other, words in own.items():
+                    self.assertEqual(words in text, other == deck_id, words)
+
+    def test_each_deck_with_such_mana_says_what_the_order_of_payment_costs(self):
+        # Measured games, copied by hand from the counter's output of
+        # 2027-01-01 (the comment of PAYMENT_ORDER_GAMES names it). A deck that
+        # gains or loses such mana, or leaves the fleet, fails here. It cannot
+        # count again: a swap that keeps such mana passes with the old count.
+        games = {"chain-ignition": "139", "creeping-corruption": "289", "hidden-legion": "222",
+                 "perpetual-bloom": "765", "stampede-acres": "390", "tidal-legion": "219",
+                 "titan-convergence": "none", "verdant-tide": "256", "zada-hedron-grinder": "512"}
+        with_it = set()
+        for deck_id in exporter.DECKS:
+            with self.subTest(deck_id):
+                _, context = SubstituteFleetTests().deck_context(deck_id)
+                held = any(profile.get("oneKind") for profile in context["profiles"].values())
+                with_it |= {deck_id} if held else set()
+                text = exporter.goldfish_mana_methodology(context, [*context["profiles"]], deck_id)
+                self.assertEqual(text.count("does not look at the rest of the hand"), held)
+                if held:
+                    self.assertIn(f"that was so in {games[deck_id]} of this deck's 10,000 published games", text)
+        self.assertEqual((set(games), set(exporter.PAYMENT_ORDER_GAMES)), (with_it, with_it))
+
+
 class PaidConvertersTests(unittest.TestCase):
     """What holds on any board of the fleet's cards that turn a mana into
     others (exporter.conversion_paid), at every step of a turn: a card enters,
@@ -6700,10 +7170,14 @@ class PaidConvertersTests(unittest.TestCase):
                         and entry.get("converts") and not entry["converts"].get("manaSimulationOnly"))
     MASCOT, ELVES, PASSAGE, PETAL = "Three Tree Mascot", "Llanowar Elves", "Rogue's Passage", "Lotus Petal"
     BIRGI, COBRA = "Birgi, God of Storytelling // Harnfel, Horn of Bounty", "Lotus Cobra"
+    CAVERN = "Cavern of Souls"
     ANY = "WUBRG"
-    # What the others make, one symbol a mana, * for one of any colour.
+    # What the others make, one symbol a mana, * for one of any colour. Each
+    # cost here is an ability's: the Cavern's colours, for spells of a kind
+    # alone, pay for none (``for_ability``).
     MAKERS = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G", PASSAGE: "C",
-              "Sol Ring": "CC", ELVES: "G", PETAL: "*", BIRGI: "", COBRA: ""}
+              "Sol Ring": "CC", ELVES: "G", PETAL: "*", BIRGI: "", COBRA: "",
+              CAVERN: "C"}
     LANDS = {name for name in (*CONVERTERS, *MAKERS) if "Land" in FLEET_METADATA[name]["type_line"].split()}
 
     def setUp(self):
@@ -6711,6 +7185,9 @@ class PaidConvertersTests(unittest.TestCase):
         self.profiles = made_up_context(
             names, {"decklist": [{"name": name, **FIXTURE_ROLE} for name in names]}, FLEET_METADATA,
             self.ELVES, list(self.ANY), "synthetic-converters")["profiles"]
+        # A made-up deck has no mana declaration to name the Cavern's type.
+        self.profiles[self.CAVERN]["oneKind"] = exporter.OneKind("Elf Creature", *[frozenset([self.ELVES])] * 2, (
+            frozenset("C"),))
         self.permanents, self.lands, self.pool = [], [], exporter.GoldfishManaPool(turn=3)
 
     def enter(self, name):
@@ -6806,13 +7283,20 @@ class PaidConvertersTests(unittest.TestCase):
         return Counter((source, frozenset(self.ANY if colours == "*" else colours)) for source, colours in mana)
 
     def held(self, pool):
-        return Counter((exporter.atom_source_id(atom), frozenset(atom)) for atom in pool.sources)
+        """The pool's mana as it pays for an ability, which turns the mana that
+        the Mascot would then."""
+        return Counter((exporter.atom_source_id(atom), self.for_ability(atom)) for atom in pool.paying_for(None).sources)
+
+    @staticmethod
+    def for_ability(atom):
+        return atom.limit.others if getattr(atom, "limit", None) else frozenset(atom)
 
     def same(self, pool, reading, read=True):
         """The pool is what the rule reads; with the Mascot out and no mana that
         it turned spent yet, but for one mana, which is of any colour: one of
-        the fewest colours, a floating one if there is one of those as the
-        board is ``read``."""
+        the fewest colours, of those one that is not the Cavern's, whose
+        colours for its kind it would give up, and of those a floating one if
+        there is one as the board is ``read``."""
         held = self.held(pool)
         turns = self.MASCOT in {p["name"] for p in self.permanents} and not self.turned and reading.total() > 0
         if turns:
@@ -6820,8 +7304,12 @@ class PaidConvertersTests(unittest.TestCase):
             self.assertEqual((len(more), len(fewer)), (1, 1), (held, reading))
             self.assertEqual(more[0], (fewer[0][0], fewer[0][1] | {*self.ANY}))
             floating = {(source, frozenset(colours)) for source, colours in self.floating} if read else ()
-            self.assertEqual((len(fewer[0][1]), fewer[0] not in floating),
-                             min((len(mana[1]), mana not in floating) for mana in reading), (held, reading))
+
+            def place(mana):
+                if self.cavern_left:    # its {C} floating is told from no other
+                    return len(mana[1])
+                return len(mana[1]), self.names.get(mana[0]) == self.CAVERN, mana not in floating
+            self.assertEqual(place(fewer[0]), min(map(place, reading)), (held, reading))
             held = held - Counter(more) + Counter(fewer)
         self.assertEqual(held, reading)
 
@@ -6837,7 +7325,7 @@ class PaidConvertersTests(unittest.TestCase):
         with patch.object(exporter.GoldfishManaPool, "_after", recording):
             self.pool = exporter.spend_mana(self.pool, exporter.parse_generic_mana_cost(cost), self.permanents,
                                             self.lands, self.profiles, taps=taps)
-        [(source, colours)] = mana = [(exporter.atom_source_id(atom), frozenset(atom)) for atom in used]
+        [(source, colours)] = mana = [(exporter.atom_source_id(atom), self.for_ability(atom)) for atom in used]
         if cost != "{1}":
             self.assertIn(cost.strip("{}"), colours)
         if mana[0] not in reading:
@@ -6873,6 +7361,7 @@ class PaidConvertersTests(unittest.TestCase):
         rng = random.Random(seed)
         self.permanents, self.lands, self.pool = [], [], exporter.GoldfishManaPool(turn=3)
         self.names, self.used, self.floating, self.met, self.paid_for, self.turned = {}, set(), [], {}, [], False
+        self.cavern_left = False
         self.cards = rng.choices(self.CONVERTERS, k=rng.randint(1, size)) + rng.choices(
             sorted(self.MAKERS), k=rng.randint(1, size))
         if self.MASCOT in self.cards:
@@ -6922,6 +7411,7 @@ class PaidConvertersTests(unittest.TestCase):
                                                self.permanents, self.lands, self.profiles)
                     [land] = [p for p in out if not any(p is other for other in self.permanents)]
                     steps.append((step, land["name"]))
+                    self.cavern_left |= land["name"] == self.CAVERN
                     if id(land) in self.names and id(land) not in self.used:
                         self.floating += [(None, mana) for mana in self.of(id(land))]
                         self.makes(id(land), True)
@@ -6933,7 +7423,8 @@ class PaidConvertersTests(unittest.TestCase):
                     record["tapped"] = True
                     self.pool = self.pool.without(lambda atom, gone=record: atom.source is not gone)
                 if step == "spend" or step == "tap" and self.reading():
-                    cost = "{1}" if step == "tap" else "{%s}" % rng.choice(sorted(rng.choice(self.pool.sources)))
+                    cost = "{1}" if step == "tap" else "{%s}" % rng.choice(
+                        sorted(self.for_ability(rng.choice(self.pool.sources))))
                     if step == "spend":
                         steps.append(cost)
                     self.spent(cost, record)
@@ -6963,7 +7454,7 @@ class PaidConvertersTests(unittest.TestCase):
             self.assertGreaterEqual(self.pool.added, self.pool.total + spent)
             self.assertLessEqual(self.pool.added, max(len(mana) for _, mana in self.made(ever, floated)))
             if not (spent or self.floating):
-                self.assertEqual(Counter((id(atom.source), frozenset(atom)) for atom in exporter.board_mana(
+                self.assertEqual(Counter((id(atom.source), self.for_ability(atom)) for atom in exporter.board_mana(
                     self.permanents, 3, self.profiles)), reading)
                 for land in self.permanents:
                     if id(land) in self.met and id(land) in self.names and land["name"] in self.LANDS:
@@ -7330,12 +7821,31 @@ class ManaLegalityReplayTests(unittest.TestCase):
         takes = set(self.converts(record["name"])["takes"]) & set("WUBRG")
         return bool(colours & takes if takes else colours)
 
+    # Mana "only to cast ...": by the card's words, the type words and the colours of a spell that it pays for. What
+    # each deck's Cavern of Souls names is its mana declaration's choice; titan-convergence's makes {C} for any spell.
+    KINDS = {
+        "creature spell of the chosen type": lambda words, colours, chosen: {"Creature", chosen} <= words,
+        "Phyrexian creature spells": lambda words, colours, chosen: {"Phyrexian", "Creature"} <= words,
+        "legendary spell": lambda words, colours, chosen: "Legendary" in words,
+        "creature spells": lambda words, colours, chosen: "Creature" in words,
+        "instant or sorcery spell": lambda words, colours, chosen: bool({"Instant", "Sorcery"} & words),
+        "colorless Eldrazi spells or activate abilities of colorless Eldrazi": lambda words, colours, chosen: (
+            "Eldrazi" in words and not colours),
+    }
+    CHOSEN_TYPES = {"chain-ignition": "Wizard", "hidden-legion": "Dragon", "zada-hedron-grinder": "Goblin"}
+    ONE_KIND_DECKS = {"chain-ignition", "creeping-corruption", "hidden-legion", "perpetual-bloom", "stampede-acres",
+                      "tidal-legion", "titan-convergence", "verdant-tide", "zada-hedron-grinder"}
+
     def paying_colours(self, record, permanents, cmd, asking=()):
         """allowed_colours, but for those that its text gives for spells alone
         ("Spend this mana only to cast ...": Cavern of Souls)."""
+        legends = {colour for p in permanents for colour in self.meta.get(p["name"], {}).get("colors") or []
+                   if "Legendary" in self.type_line(p["name"])}
+
         def outputs(lines):
             return {colour for line in lines for clause in re.findall(r"[Aa]dd ([^.]*)", line)
-                    for colour in ("WUBRG" if "any color" in clause else re.findall(r"\{([WUBRGC])\}", clause))}
+                    for colour in (legends if "any color among legendary permanents" in clause else "WUBRG"
+                                   if "any color" in clause else re.findall(r"\{([WUBRGC])\}", clause))}
         lines = (self.meta.get(record["name"], {}).get("oracle_text", "") or "").split("\n")
         spells = [line for line in lines if "Spend this mana only to cast" in line]
         return (self.allowed_colours(record, permanents, cmd, asking=asking)
@@ -7535,6 +8045,33 @@ class ManaLegalityReplayTests(unittest.TestCase):
             keywords = {word.strip().lower() for line in text.split("\n") for word in line.split(",")}
             return "vigilance" in keywords and "Creature" in self.type_line(record["name"])
 
+        def for_its_kind(name, spell, board):
+            """Whether what ``name`` makes for one kind of spell alone pays for ``spell``, by the two cards and
+            Maskwood Nexus on the ``board`` ("every creature type. The same is true for creature spells")."""
+            card, chosen = self.meta.get(spell, {}), self.CHOSEN_TYPES.get(deck_id)
+            words = {*card.get("type_line", "").split(" // ")[0].split()}
+            if "Changeling" in (card.get("oracle_text") or "") or "Creature" in words and any(
+                    p["name"] == "Maskwood Nexus" for p in board):
+                words |= {chosen, "Phyrexian", "Eldrazi"}
+            return any(self.KINDS[kind](words, card.get("colors"), chosen) for kind in re.findall(
+                r"Spend this mana only to cast (?:an? )?([^.,]*)", self.meta[name]["oracle_text"]))
+
+        def for_one_kind(name):
+            return "Spend this mana only to cast" in (self.meta.get(name, {}).get("oracle_text") or "")
+
+        def pays(pips, mana):
+            """Whether each of ``pips`` is paid by a mana of its own, every way tried."""
+            return not pips or any(set(pips[0]) & one and pays(pips[1:], mana[:i] + mana[i + 1:])
+                                   for i, one in enumerate(mana))
+
+        find = exporter.find_payment
+
+        def recording_find(pool, cost, keep=(), strict=True, taps=None, spell=None):
+            left = find(pool, cost, keep, strict, taps, spell)
+            if left is not None:
+                left.paid_for = spell
+            return left
+
         after, tag, floated = exporter.GoldfishManaPool._after, exporter.tag_atoms, exporter.floated
         mulligan, tried_drop = exporter.commander_mulligan_goldfish, exporter.lands_make_with
         spend, combat, rearm = exporter.spend_mana, exporter.combat_phase_damage, exporter.rearm_once_sources
@@ -7547,8 +8084,9 @@ class ManaLegalityReplayTests(unittest.TestCase):
         # For what costs a mana (paid_for): the cards it has been paid for by
         # mana spent this turn; and, at each payment, the permanents with a
         # mana still to spend and the mana with no source on offer.
-        self.observed = {"face": {}, "imprint": {}, "urza": 0, "new": set(), "converted": set(),
-                         "turned, the cost tapping a permanent": 0, "paid on a board tried": 0}
+        self.observed = {"face": {}, "imprint": {}, "urza": 0, "for its kind": 0, "for another": 0, "new": set(),
+                         "converted": set(), "turned, the cost tapping a permanent": 0,
+                         "paid on a board tried": 0}
 
         def recording_imprint(record, *args, **kwargs):
             card = imprint(record, *args, **kwargs)
@@ -7671,6 +8209,31 @@ class ManaLegalityReplayTests(unittest.TestCase):
             if len(used) != (cost.get("generic", 0) + sum(cost.get(c, 0) for c in "WUBRGC")
                              + len(cost.get("hybrid", ()))):
                 violations["G mana used differs from the cost"].append((turn, len(used), dict(cost)))
+            # Mana for one kind of spell pays for that kind alone (owner decision 2027-01-01): what the card makes for
+            # any spell is the rest of its text. A floating mana whose source has left is not looked at.
+            spell, can_be = left.paid_for, []
+            for atom in used:
+                colours, record = set(atom), atom.source
+                if (record is not None and for_one_kind(record["name"]) and id(atom) not in own
+                        and record["name"] != "Shrine of the Forsaken Gods"):       # a stated limit
+                    kind = spell is not None and for_its_kind(record["name"], spell, board)
+                    self.observed["for its kind" if kind else "for another"] += 1
+                    # "Whenever you tap a creature for mana, add an additional {G}.", and the Monument's {C}.
+                    extra = [colour for p in board for card, colour, taps in (
+                        ("Badgermole Cub", "G", "Creature"), ("Forsaken Monument", "C", ""))
+                        if p["name"] == card and taps in self.type_line(record["name"])]
+                    if not kind:
+                        colours &= self.paying_colours(record, on_board(record, board), cmd) | {*extra}
+                    st["tapped for"][(turn, id(record))][kind] += 1
+                    n = st["tapped for"][(turn, id(record))]
+                    if n[False] > len(extra) + (not n[True]):
+                        violations["L mana for one kind of spell beside its mana for any"].append(
+                            (turn, record["name"]))
+                can_be.append(colours)
+            if not (all(can_be) and pays([*(c for c in "WUBRGC" for _ in range(cost.get(c, 0))),
+                                          *cost.get("hybrid", ())], can_be)):
+                violations["L mana for one kind of spell paid for another"].append(
+                    (turn, spell, [atom.source and atom.source["name"] for atom in used]))
             for atom in used:
                 record = atom.source
                 if record is None:
@@ -7753,7 +8316,7 @@ class ManaLegalityReplayTests(unittest.TestCase):
 
         random.seed(exporter.GOLDFISH_SEED)
         with patch.object(exporter.GoldfishManaPool, "_after", recording_after), \
-                patch.multiple(exporter, floated=counting_floated, tag_atoms=counting_tag,
+                patch.multiple(exporter, floated=counting_floated, tag_atoms=counting_tag, find_payment=recording_find,
                                commander_mulligan_goldfish=tried(mulligan), lands_make_with=tried(tried_drop),
                                spend_mana=checked_spend,
                                combat_phase_damage=checked_combat, rearm_once_sources=counting_rearm,
@@ -7763,6 +8326,7 @@ class ManaLegalityReplayTests(unittest.TestCase):
                 st.update(turn=1, tried=False, free_in=defaultdict(list), free_out=defaultdict(list), lasting=Counter(),
                           once=Counter(), cap={}, names={}, attacked={}, tapped_for_mana={}, ability={},
                           arming=Counter(), entered={}, alive=[], turned=Counter())
+                st["tapped for"] = defaultdict(Counter)
                 self.observed["converted"].clear()
                 exporter.simulate_goldfish_game(decklist, context, 6)
         return violations, st["spent"]
@@ -7772,6 +8336,9 @@ class ManaLegalityReplayTests(unittest.TestCase):
             with self.subTest(deck=deck_id):
                 violations, spent = self.run_deck(deck_id)
                 self.assertGreater(spent, 200)
+                # The decks with a card that makes mana for one kind of spell show it spent.
+                self.assertEqual(self.observed["for its kind"] + self.observed["for another"] > 0,
+                                 deck_id in self.ONE_KIND_DECKS)
                 self.assertEqual({kind: found[:3] for kind, found in violations.items()}, {})
 
     def test_a_pinned_urza_deck_spends_only_the_mana_the_table_gives(self):
@@ -14348,8 +14915,8 @@ class GoldfishMulliganRuleTests(unittest.TestCase):
                                   "is still no source (reads low, as in the mana simulation).",
                                   "Never counted: Extraplanar Lens (it makes no mana, and adds to what a land makes), "
                                   "Forsaken Monument (it makes no mana, and adds to what other permanents make).",
-                                  "any source here (reads high) and for none in the mana simulation (low beside its "
-                                  "games).",
+                                  "any source here (reads high), unlike in the games, and for none in the mana "
+                                  "simulation (low beside its games).",
                                   "the mana simulation asks for neither (it reads high)."],
         }
         for deck_id, own in cases.items():
@@ -21827,7 +22394,7 @@ class SpellCostReducerRuleTests(unittest.TestCase):
         for label, pool in (("seven", mana("R", "R", "C", "C", "C", "C", "C")),
                             ("five", mana("R", "R", "C", "C", "C"))):
             for geist, reduction in ((0, {}), (1, {"generic": 1})):
-                result = exporter.max_x_payment(pool, cost, (), reduction)
+                result = exporter.max_x_payment(pool, "Crackle with Power", cost, (), reduction)
                 found[(label, geist)] = None if result is None else result[0]
         self.assertEqual(found, {("seven", 0): 1, ("seven", 1): 2, ("five", 0): 1, ("five", 1): 1})
 

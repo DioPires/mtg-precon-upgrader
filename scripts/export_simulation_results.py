@@ -50,16 +50,15 @@ from mana_engine_lib import (
 
 
 @runtime_checkable
-class MulliganDeclaration(Protocol):
-    """What the goldfish reads of a deck's mana declaration, and all it reads,
-    as mana_engine_lib.Declaration lists what a mana simulation reads: its
-    mulligan, the lands placed as colourless and those that cost life
-    (build_goldfish_context marks both in the profiles, the first for
+class GoldfishDeclaration(Protocol):
+    """What the goldfish reads of a deck's mana declaration, in its games and
+    its mulligan, and all it reads, as mana_engine_lib.Declaration lists what a
+    mana simulation reads: the lands placed as colourless and those that cost
+    life (build_goldfish_context marks both in the profiles, the first for
     land_place, colours_out and colours_held, the second for crack_target), the
-    colours a card makes for spells of a kind alone, which pay for no ability
-    (``manaForSpells`` there, for pays_conversion), an order of land drops of
-    the deck's own (land_ranks) and its method text
-    (goldfish_mulligan_methodology).
+    mana that a card makes for one kind of spell (one_kind_mana), the cards
+    that no mulligan counts, an order of land drops of the deck's own
+    (land_ranks) and its method text (goldfish_mulligan_methodology).
     ``mana_declaration`` refuses a declaration that lacks an answer."""
     lands: Mapping[str, Land | Fetch | NeverPlayed]     # its lands, and the ones its games never play
     creatures: Mapping[str, ManaCreature]   # some make mana for spells of a kind alone
@@ -135,14 +134,14 @@ DECKS = fleet(validate_deck_json.load_index_entries(),
               [importlib.import_module(path.stem) for path in sorted(SCRIPTS_DIR.glob("mana_simulation_*.py"))])
 
 
-def mana_declaration(deck_id: str) -> MulliganDeclaration:
+def mana_declaration(deck_id: str) -> GoldfishDeclaration:
     """The deck's mana declaration. A deck without one, or whose declaration
     lacks an answer, is refused: its mulligan would count every land."""
     if deck_id not in DECKS:
         raise ValueError(f"{deck_id!r} has no mana declaration: it is not on DECKS")
     declaration = DECKS[deck_id].simulation.deck
-    if not isinstance(declaration, MulliganDeclaration):
-        raise TypeError(f"{deck_id}: its mana declaration lacks an answer that MulliganDeclaration lists")
+    if not isinstance(declaration, GoldfishDeclaration):
+        raise TypeError(f"{deck_id}: its mana declaration lacks an answer that GoldfishDeclaration lists")
     return declaration
 
 
@@ -3683,9 +3682,9 @@ def parse_mana_effect(effect: str, own_colors: frozenset, power: int,
     ``atoms``: one per mana, at the floor with the card alone on the
     battlefield; ``board``: a term the goldfish evaluates each turn on its own
     battlefield; ``gate``: an "Activate only if" condition it evaluates;
-    ``restricted``: "Spend this mana only ..." (counted in full, owner
-    decision); ``imprint``: the mana an imprinted card gives (atoms
-    "instead", or "colors" of the exiled card); ``oneColour``: all of the
+    ``restricted``: "Spend this mana only ..." (read in full here; what it
+    pays for: one_kind_mana); ``imprint``: the mana an imprinted card gives
+    (atoms "instead", or "colors" of the exiled card); ``oneColour``: all of the
     ability's mana is one colour chosen as it is made ("three mana of any one
     color", "Choose a color. Add ... of that color"); ``verdict``: how the
     ability was read ("unread" when no rule covers a sentence). A condition
@@ -4083,7 +4082,8 @@ def card_mana_model(name: str, meta: dict, commander_colors: list[str]) -> dict:
        of the colours of the abilities it could use instead.
     M5 conditions on its own battlefield are evaluated each turn
        (``manaBoard``); other conditions count at the floor; restricted mana
-       counts in full; variable amounts count what the card alone guarantees.
+       is read in full (what it pays for: one_kind_mana); variable amounts
+       count what the card alone guarantees.
        An imprint from the hand is made as the card enters (``imprint``).
     M6 land faces, fetch lands (cracked for a land of the library as they
        are played, ``landCrack``; a land its own entering trigger sacrifices
@@ -5129,6 +5129,12 @@ class GoldfishManaPool:
     same objects. ``sources`` is a tuple and ``tapped`` a frozenset for that
     reason: neither can change in place, only be replaced.
 
+    A payment is for one spell or for an ability, and mana for one kind of
+    spell pays for that kind alone (``paying_for``, which find_payment asks);
+    ``can_cast`` of the pool itself, and ``keep``, take such mana for anything:
+    the summed cost of a combo line (high) and the mana held back for an
+    activation (either way), both stated limits.
+
     The spend preference, in one place (GoldfishManaPool.rank, lower first):
       0    floating mana: more mana of a source the turn has already used
            (Sol Ring's second {C}), and mana with no source (a cast trigger,
@@ -5143,14 +5149,16 @@ class GoldfishManaPool:
       3+   a creature that could still attack: 3 plus its combat.
     The preferred payment takes the fewest of those creatures, then the
     least combat, then the fewest one-shot sources; then the lowest ranks,
-    the narrowest colours first. A one-colour activation (Lotus Field,
-    Nykthos) that pays is activated for one colour: its other mana is that
-    colour, and mana it makes only for another colour is not made.
+    the narrowest colours first (``breadth``; mana for one kind of spell:
+    PayingPool). A one-colour activation (Lotus Field, Nykthos) that pays is
+    activated for one colour: its other mana is that colour, and mana it makes
+    only for another colour is not made.
 
     With requirements to keep (pay) a payment is exact: one is found
     whenever the cost and every requirement can be paid together, never
     otherwise, and it is the most preferred payment that keeps them.
     """
+    whole: "GoldfishManaPool | None" = None     # the pool that a PayingPool reads
 
     def __init__(self, sources=None, tapped=None, added=None, post_combat=False, turn=None,
                  tapping=None, board_key=None, lasting_only=False, records=None, conversions=None, credited=None):
@@ -5176,6 +5184,9 @@ class GoldfishManaPool:
         # (sources, tapped, post_combat, the indices of each source's mana,
         # {cost: payment}): _any_payment.
         self.answers = (None, None, None, {}, {})
+        # (sources, tapped, post_combat, the limit of each mana for one kind
+        # of spell, {which of them are for the spell: PayingPool}): paying_for.
+        self.views = (None, None, None, (), {})
 
     @property
     def total(self) -> int:
@@ -5212,11 +5223,11 @@ class GoldfishManaPool:
         ``keep`` does not accept."""
         if self.conversions is None:
             return
-        made, converters, *_, profiles = self.conversions
+        made, converters, *_ = self.conversions
         self.convert({source: left for source, atoms in made.items() if source not in self.tapped
                       and ((left := [atom for atom in atoms if keep(atom)]) or not atoms)},
                      {card: Converter(converts, [atom for atom in mana if keep(atom)])
-                      for card, (converts, mana) in converters.items() if card not in self.tapped}, profiles)
+                      for card, (converts, mana) in converters.items() if card not in self.tapped})
 
     def given_up(self, sources: set) -> list:
         """The mana of ``sources``, lands tapped for mana as they leave, but
@@ -5230,15 +5241,16 @@ class GoldfishManaPool:
         return [floated(atom) for source in made if source in sources and source not in self.tapped
                 for atom in made[source] if not atom.once]
 
-    def convert(self, made: dict, converters: dict, profiles: dict) -> None:
+    def convert(self, made: dict, converters: dict) -> None:
         """Take the mana of the unused sources from the board as it is read
         now: ``made``, with what the ``converters`` make of it beside the mana
         floating (converted_mana), which can only be spent as mana.
 
         A converter with no {T} (Three Tree Mascot: "{1}: Add one mana of any
         color. Activate only once each turn.") gives any colour that it makes
-        to one mana that pays for it, of those the one of the fewest colours,
-        floating mana first. The ability is used once that mana is spent, and
+        to one mana that pays for it, of those the one of the fewest colours
+        (``mana_to_turn``; for the spell paid for, _turned_for), floating mana
+        first. The ability is used once that mana is spent, and
         turns none after it that turn; a mana not spent was never turned, so
         each reading chooses again, and it pays for the others in its own
         colours alone (low). One such card is read: two out at once are not
@@ -5248,10 +5260,12 @@ class GoldfishManaPool:
         own = {id(turn.mana): turn.own for turn in before.values() if turn}
         floating = [own.get(id(atom), atom) for atom in self.sources
                     if (source := atom_source_id(atom)) is None or source in self.tapped]
-        payers = conversion_payers(made, converters, profiles, floating,
-                                   self.conversions.payers if self.conversions else {}, self.tapped)
+        payers, turned, left = {}, {}, set()
+        if converters:
+            payers = conversion_payers(made, converters, floating,
+                                       self.conversions.payers if self.conversions else {}, self.tapped)
+            left.update(map(id, self.sources))
         mana = floating + [atom for atoms in converted_mana(made, converters, payers).values() for atom in atoms]
-        turned, left = {}, set(map(id, self.sources))
         for card, (converts, _) in converters.items():
             if converts.taps:
                 continue
@@ -5261,13 +5275,12 @@ class GoldfishManaPool:
                         (source := atom_source_id(last.own)) is None or source in self.tapped):
                     turned[card] = None
                     continue
-            i = min((i for i, atom in enumerate(mana) if pays_conversion(converts, atom, profiles)),
-                    key=lambda i: len(mana[i]), default=None)
+            i = mana_to_turn(mana, converts)
             if i is not None:
-                turned[card] = Turned(mana[i], retag(mana[i], mana[i].union(*converts.makes.split()), group=None))
+                turned[card] = turned_mana(mana[i], converts)
                 mana[i] = turned[card].mana
         self.sources = tuple(mana)
-        self.conversions = Conversions(made, converters, payers, turned, profiles) if converters else None
+        self.conversions = Conversions(made, converters, payers, turned) if converters else None
         counts = Counter(map(atom_source_id, mana))
         if gains := {source: n for source, n in counts.items()
                      if source is not None and n > self.credited.get(source, 0)}:
@@ -5297,6 +5310,47 @@ class GoldfishManaPool:
             return 2
         return 1.5 if getattr(atom, "reserve", False) else 1
 
+    def breadth(self, i: int, one_colour: bool) -> float:
+        """What spending the mana at ``i`` gives up, of two of a rank: the
+        colours it could be; one in a ``one_colour`` activation."""
+        return 1 if one_colour else len(self.sources[i])
+
+    def paying_for(self, spell: str | None) -> "GoldfishManaPool":
+        """The pool as it pays for ``spell``, or for an ability (None): itself
+        with no mana for one kind of spell in it, else a PayingPool, whose
+        payments leave this pool's mana. Kept while the mana stands, as
+        ``answers`` is."""
+        sources, tapped, post_combat, limits, views = self.views
+        if sources is not self.sources or tapped is not self.tapped or post_combat is not self.post_combat:
+            limits = [limit for atom in self.sources if (limit := getattr(atom, "limit", None))]
+            views = {}
+            self.views = (self.sources, self.tapped, self.post_combat, limits, views)
+        if not limits:
+            return self
+        kind = tuple([spell in limit.spells for limit in limits])
+        if kind not in views:
+            views[kind] = PayingPool(self._turned_for(spell), spell)
+        return views[kind]
+
+    def _turned_for(self, spell: str | None) -> "GoldfishManaPool":
+        """The pool with the mana that a card with no {T} turns (convert)
+        chosen by the colours that each has for ``spell``, or an ability."""
+        pool = self
+        for card, turn in self.conversions.turned.items() if self.conversions else ():
+            held = next((i for i, atom in enumerate(self.sources) if turn and atom is turn.mana), None)
+            if held is None:
+                continue
+            mana, converts = [*pool.sources], self.conversions.converters[card].converts
+            mana[held] = turn.own
+            i = mana_to_turn(mana, converts, lambda atom: atom.limit.others if atom.limit
+                             and spell not in atom.limit.spells else atom)
+            if i != held:
+                other = turned_mana(mana[i], converts)
+                mana[i] = other.mana
+                pool = pool._derived(mana)
+                pool.conversions = pool.conversions._replace(turned={**pool.conversions.turned, card: other})
+        return pool
+
     def can_cast(self, pips: dict) -> bool:
         """Whether some payment of ``pips`` exists, whichever ``pay`` prefers."""
         colours = coloured_pips(pips)
@@ -5320,7 +5374,7 @@ class GoldfishManaPool:
             return first
         # A requirement paid together with the payment from this pool: a
         # payment that keeps it exists only if both can be paid at once.
-        if not all(any(self.can_cast(combine_mana_costs([pips, cost])) for cost in costs)
+        if not all(any((self.whole or self).can_cast(combine_mana_costs([pips, cost])) for cost in costs)
                    for costs in keep):
             return None
         for used, pinned in self._payments(pips):
@@ -5478,19 +5532,20 @@ class GoldfishManaPool:
                 return atoms[i]
 
             def cost(i):
-                one_colour = getattr(atoms[i], "group", None) in chosen
-                return (self.rank(atoms[i]), 1 if one_colour else len(atoms[i]), i)
+                one_colour = bool(chosen) and getattr(atoms[i], "group", None) in chosen
+                return (self.rank(atoms[i]), self.breadth(i, one_colour), i)
 
             # An unused activation makes nothing here; one made as a colour
             # makes the mana that colour makes.
             usable = [i for i in indices
-                      if getattr(atoms[i], "group", None) not in chosen
+                      if not chosen or getattr(atoms[i], "group", None) not in chosen
                       or (chosen[getattr(atoms[i], "group", None)] is not None
                           and chosen[getattr(atoms[i], "group", None)] in atoms[i])]
             if len(usable) < need:
                 continue
             order = sorted(usable, key=cost)
-            pips = sorted(colours, key=lambda c: sum(1 for i in usable if pip_pays(c, colours_of(i))))
+            pips = colours if len(colours) < 2 else sorted(
+                colours, key=lambda c: sum(1 for i in usable if pip_pays(c, colours_of(i))))
             match: dict = {}
 
             def augment(p, seen):
@@ -5542,13 +5597,14 @@ class GoldfishManaPool:
                 continue
             rank = self.rank(atom)
             own = atom_source_id(atom) if rank >= 2 else None  # counted per source
-            kinds.setdefault((rank, tuple(sorted(atom)), own), []).append(i)
+            limit = getattr(atom, "limit", None)
+            kinds.setdefault((rank, self.breadth(i, False), tuple(sorted(atom)), own, limit), []).append(i)
         for key in kinds:
             sizes = Counter(atom_source_id(atoms[i]) for i in kinds[key])
             kinds[key].sort(key=lambda i: (atom_source_id(atoms[i]) not in self.tapped,
                                            getattr(atoms[i], "taps", False),
                                            -sizes[atom_source_id(atoms[i])], i))
-        items = [("kind", key, len(kinds[key])) for key in sorted(kinds, key=lambda k: (k[0], len(k[1]), k[1]))]
+        items = [("kind", key, len(kinds[key])) for key in sorted(kinds, key=lambda k: k[:3])]
         for group in groups:
             made = {c: [i for i in members[group] if c in atoms[i]] for c in sorted(groups[group])}
             items.append(("group", group, made))
@@ -5605,8 +5661,76 @@ class GoldfishManaPool:
         creatures = [rank for rank in ranks.values() if rank > 2]
         return (len(creatures), sum(creatures), sum(1 for rank in ranks.values() if rank == 2),
                 sum(self.rank(self.sources[i]) for i in used),
-                sum(1 if getattr(self.sources[i], "group", None) is not None else len(self.sources[i])
-                    for i in used))
+                sum(self.breadth(i, getattr(self.sources[i], "group", None) is not None) for i in used))
+
+
+class PayingPool(GoldfishManaPool):
+    """The mana of a pool (``whole``) as it may pay for one spell, or for an
+    ability (GoldfishManaPool.paying_for): a mana for one kind of spell is all
+    it can be for a spell of that kind, and for any other what its card makes
+    for any, or not there (Limit). A payment leaves the whole pool's mana, and
+    settles what the card was tapped for: for that kind, the rest of its mana
+    is for that kind alone; for anything else, the rest is what it makes for
+    any (Eldrazi Temple's other {C} is not made).
+
+    Which mana of a rank a payment prefers, in one place (``breadth``): what it
+    gives up is all that the mana could still pay for, whatever it pays for
+    now, so the Cavern of Souls counts every colour it makes for its kind also
+    where it pays {C}. ``limits`` adds to that, by place in the whole pool:
+      - of as many colours a limited mana goes first, for any spell: the one
+        kept in its place pays for all that it would, and more;
+      - a card with mana for its kind alone (Eldrazi Temple's second {C},
+        Hydro-Channeler) gives that mana up to pay for anything else, so it
+        pays for that after all the other mana of its rank.
+    Which creature that could attack gives its mana up is settled before that,
+    by its combat, and of equal combat by its place on the battlefield
+    (_allocate); only where the payment that this takes leaves too little for
+    a cost to be kept does ``breadth`` settle that tie too (_preference). The
+    order is a preference and no search over the spells still to be paid: a
+    mana kept for its kind can be one that the next spell, of another, cannot
+    use, and one spent on another spell can be one that the next needs."""
+
+    def __init__(self, whole: GoldfishManaPool, spell: str | None):
+        limited = [(i, limit) for i, atom in enumerate(whole.sources) if (limit := getattr(atom, "limit", None))]
+        alone = {limit.activation for _, limit in limited if not limit.others}
+        sources, self.limits = list(whole.sources), {}
+        for i, limit in limited:
+            self.limits[i] = -0.25
+            if spell in limit.spells:
+                continue
+            if limit.others:
+                sources[i] = retag(sources[i], limit.others)
+                if limit.activation in alone:
+                    self.limits[i] = 10
+            else:
+                sources[i] = None
+        self.places = [i for i, atom in enumerate(sources) if atom is not None]
+        sources = [sources[i] for i in self.places]
+        super().__init__(sources, whole.tapped, whole.added, whole.post_combat, whole.turn)
+        self.whole, self.spell = whole, spell
+
+    def breadth(self, i: int, one_colour: bool) -> float:
+        place = self.places[i]
+        return (1 if one_colour else len(self.whole.sources[place])) + self.limits.get(place, 0)
+
+    def _after(self, used: set, pinned: dict) -> GoldfishManaPool:
+        pool = self.whole._after({self.places[i] for i in used}, pinned)
+        limits = [limit for i in used if (limit := getattr(self.sources[i], "limit", None))]
+        if limits:
+            tapped_for = {limit.activation: self.spell in limit.spells for limit in limits}
+            pool.sources = tuple([left for atom in pool.sources for left in self._settled(atom, tapped_for)])
+        return pool
+
+    @staticmethod
+    def _settled(atom, tapped_for: dict) -> tuple:
+        """A mana left by a payment, by what its card was ``tapped_for``: its
+        kind of spell or not."""
+        limit = getattr(atom, "limit", None)
+        if limit is None or limit.activation not in tapped_for:
+            return (atom,)
+        if tapped_for[limit.activation]:
+            return (retag(atom, atom, limit=limit._replace(others=frozenset())),)
+        return (retag(atom, limit.others, limit=None),) if limit.others else ()
 
 
 def pip_pays(pip, colours) -> bool:
@@ -5648,10 +5772,10 @@ def atom_source_id(atom):
 
 
 def retag(atom, colours: frozenset, **tags):
-    """The same mana (source, order, one-shot, group, reserve, taps) with
+    """The same mana (source, order, one-shot, group, reserve, taps, limit) with
     other colours, and with other ``tags``."""
     mana = ManaAtom(colours)
-    for key in ("source", "order", "once", "group", "reserve", "taps"):
+    for key in ("source", "order", "once", "group", "reserve", "taps", "limit"):
         setattr(mana, key, tags.get(key, getattr(atom, key, getattr(ManaAtom, key))))
     return mana
 
@@ -6844,6 +6968,8 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
                     "Land" not in type_words(profiles[name]["typeLine"].split(" // ")[0]):
                 raise ValueError(f"{deck_id}: SPELL_COST_REDUCERS {name}: the goldfish plays it as its land "
                                  "face, where it reduces nothing")
+        for name in set(cost_reducers.get("allCreatureTypes", ())) & set(profiles):
+            profiles[name] = dict(profiles[name], everyCreatureType=True)
     early = (frozenset(name for name, entry in cost_reducers["reducers"].items() if not entry.get("self"))
              | frozenset(cost_reducers.get("allCreatureTypes", ()))
              if cost_reducers is not None else frozenset())
@@ -6869,25 +6995,16 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         and not goldfish_never_casts(name, profile, {"reservedPieces": reserved_pieces, "deployEngine": deploy_engine})
         and (paid_atoms(profile) or profile["manaOnce"] or profile["imprint"] or profile["enchantsLandType"]
              or profile["landFetch"] or any(term[0] != "extra" for term in profile["manaBoard"])))
-    # What a card whose mana is for spells of a kind makes for each source that
-    # is of another (OnlyFor, Creature.spent_on), as the declaration has it;
-    # and the colours it makes for no ability (pays_conversion).
-    mulligan_shut: dict[str, dict[str, list]] = {}
+    # Mana for one kind of spell (one_kind_mana): the games read all of it; the
+    # mulligan what the deck's mana declaration states, and the rest (the cards
+    # of ONE_KIND_MANA) as mana for anything.
+    mulligan_profiles = profiles
     if declared is not None:
-        kinds = mana_engine_lib.CardFacts(metadata, set())
-        for card, made in {**declared.lands, **declared.creatures}.items():
-            match made:
-                case Land(only_for=OnlyFor(kind=kind)) | Creature(only_for=OnlyFor(kind=kind)):
-                    left = [frozenset(mana) for mana in made.makes.split()]
-                case Creature(spent_on=kind) if kind:
-                    left = []
-                case _:
-                    continue
-            if card in profiles:
-                profiles[card]["manaForSpells"] = frozenset().union(*profiles[card]["manaAtoms"]).difference(*left)
-            for source in mulligan_sources:
-                if not all(kinds.is_a(source, word) for word in kind.split()):
-                    mulligan_shut.setdefault(source, {})[card] = left
+        stated, by_hand = one_kind_mana(deck_id, declared, profiles, metadata)
+        for card, mana in {**stated, **by_hand}.items():
+            profiles[card]["oneKind"] = mana
+        if by_hand:
+            mulligan_profiles = {**profiles, **{card: {**profiles[card], "oneKind": None} for card in by_hand}}
     early_moved = tuple(sorted(
         name for name in early & set(profiles) if not profiles[name]["isLand"]
         and _proactive_cast_key(name, profiles[name], commander_name, True, line_members)[0] >= 5))
@@ -6897,7 +7014,7 @@ def build_goldfish_context(decklist: list[str], deck_data: dict, metadata: dict,
         "mulliganKeep": mulligan_keep,
         "mulliganLands": mulligan_lands,
         "mulliganSources": mulligan_sources,
-        "mulliganShut": mulligan_shut,
+        "mulliganProfiles": mulligan_profiles,
         # Those of the lands that count as mana sources
         "mulliganSourceLands": mulligan_lands.difference(no_sources),
         "manaDeclaration": declared,
@@ -7027,7 +7144,7 @@ class OpeningLine:
     def casting(self, names: tuple[str, ...]) -> "OpeningLine | None":
         """The turn with ``names`` cast in this order, or None where its mana
         does not pay for them. The casts draw and find nothing."""
-        context, profiles = self.context, self.context["profiles"]
+        context, profiles = self.context, self.context["mulliganProfiles"]
         line, state = self.copy(), {"castThisTurn": set(), "counters": {}, "tokenPower": 0}
         pool = refresh_pool(GoldfishManaPool(self.floating, turn=self.turn), line.permanents, profiles, self.turn)
         for name in names:
@@ -7037,17 +7154,11 @@ class OpeningLine:
                 return None
             cost = reduced_cost(profile["manaCost"], spell_cost_reduction(
                 context["spellCostReducers"], profile, line.permanents, context["commanderName"], profiles, state))
-            # Mana for spells of another kind is, for this payment, what its card makes for any (mulliganShut).
-            shut = context["mulliganShut"].get(name, {})
-            restricted = [(record, record["manaAtoms"]) for record in line.permanents if record["name"] in shut]
-            for record, _ in restricted:
-                record["manaAtoms"] = shut[record["name"]]
-            pool = spend_mana(refresh_pool(pool, line.permanents, profiles, self.turn), cost, line.permanents,
-                              line.lands, profiles)
-            if pool is None:
+            pool = refresh_pool(pool, line.permanents, profiles, self.turn)
+            paid = find_payment(pool, cost, spell=name)
+            if paid is None:
                 return None
-            for record, mana in restricted:
-                record["manaAtoms"] = mana
+            pool = spend_mana(pool, cost, line.permanents, line.lands, profiles, paid=paid)
             line.hand.remove(name)
             resolve_cast_effects(name, profile, self.turn, pool, [], line.hand, line.permanents, line.lands, profiles,
                                  context["commanderColors"])
@@ -7082,16 +7193,16 @@ def goldfish_castable_sources(hand: list[str], library: list[str], context: dict
     its lands (``mulliganLands``) are those it plays, less the ones that
     declaration never plays (Lotus Field in scorched-orbit).
 
-    A deck's mana for spells of a kind pays as its declaration says
-    (``mulliganShut``): Plaza of Heroes gives a creature that is not legendary
+    Mana for one kind of spell pays as the deck's mana declaration says
+    (one_kind_mana): Plaza of Heroes gives a creature that is not legendary
     {C} alone.
 
     Where it still reads a hand otherwise than the mana simulations do, or
     than the cards, each deck's method text says with its own cards
-    (goldfish_mulligan_methodology, MULLIGAN_READINGS): restricted mana that
-    no declaration states pays for every source; a land that makes a colour for
-    one mana (Opal Palace) makes {C} alone; a land that returns a land waits
-    for one; a card that only adds to the mana of others is no source; a source
+    (goldfish_mulligan_methodology, MULLIGAN_READINGS): mana for one kind of
+    spell that no declaration states (ONE_KIND_MANA) pays for every source; a
+    land that makes a colour for one mana (Opal Palace) makes {C} alone; a land
+    that returns a land waits for one; a card that only adds to the mana of others is no source; a source
     that the mana simulation does not play counts here alone; Chrome Mox needs
     a card in the hand to exile. The lands go in one order in both
     (land_ranks), each by what its own simulator reads it to make.
@@ -7597,7 +7708,7 @@ def land_makes(land: dict, permanents: list[dict], profiles: dict, turn: int, co
     if land.get("manaConverts"):
         paid, (made, converters) = paid_atoms(land, atoms), board_sources(permanents, turn, profiles, {id(land)})
         converters[id(land)] = Converter(land["manaConverts"], paid)
-        if conversion_paid(id(land), conversion_payers(made, converters, profiles)):
+        if conversion_paid(id(land), conversion_payers(made, converters)):
             atoms = paid
     made = mana_bits(atoms)
     if made & COLOURED and made & COLOURLESS and not COLOURED & mana_bits(
@@ -7641,6 +7752,78 @@ def land_place(name: str, turn: int, tapped: bool, out: int, permanents: list[di
                         profile["libraryLand"], bool(profile.get("placedAsColourless")), name)
 
 
+class KindOfSpell(NamedTuple):
+    """Mana for one kind of spell, as ONE_KIND_MANA writes it."""
+    kind: str                   # the kind, in words
+    others: str                 # what the card makes for any other spell and for an ability, one word a mana
+    types: tuple[str, ...]      # a spell of the kind is one of these (mana_engine_lib.CardFacts.is_a)
+
+
+# Mana for one kind of spell ("Spend this mana only to cast ...") that a deck's
+# mana declaration does not state, read by the goldfish's games alone: its
+# mulligan takes it for any source (owner decision 2027-01-01). Every other
+# card's is in its deck's declaration (OnlyFor, Creature.spent_on).
+ONE_KIND_MANA = {
+    # "{T}: Add {C}. {T}: Add {C}{C}. Spend this mana only to cast colorless
+    # Eldrazi spells or activate abilities of colorless Eldrazi." Every card of
+    # the deck is colorless, and the goldfish pays for no ability of an Eldrazi.
+    "titan-convergence": {"Eldrazi Temple": KindOfSpell("colorless Eldrazi", "C", ("Eldrazi",))},
+    # "{T}: Add {U}. Spend this mana only to cast an instant or sorcery
+    # spell." Its second ability ("{1}, {T}: Add one mana of any color.", for
+    # the same spells) is not read.
+    "tidal-legion": {"Hydro-Channeler": KindOfSpell("Instant or Sorcery", "", ("Instant", "Sorcery"))},
+}
+
+
+class OneKind(NamedTuple):
+    """Mana that a card makes for one kind of spell."""
+    kind: str                       # the kind, in words
+    spells: frozenset[str]          # the deck's spells of that kind
+    if_every_type: frozenset[str]   # those, while every creature spell is every creature type (Maskwood Nexus)
+    others: tuple[frozenset, ...]   # what it makes instead for any other spell and for an ability, one a mana
+
+
+class Limit(NamedTuple):
+    """What limits one mana for one kind of spell (OneKind)."""
+    spells: frozenset[str]  # the spells it pays for as all that it can be
+    others: frozenset       # what it is for anything else; nothing where it is not made then
+    activation: int         # the one of all the mana that its card makes at once
+
+
+def one_kind_mana(deck_id: str, declared: GoldfishDeclaration, profiles: dict,
+                  metadata: dict) -> tuple[dict[str, OneKind], dict[str, OneKind]]:
+    """The cards of a deck that make mana for one kind of spell: those that its
+    mana declaration states, and those of ONE_KIND_MANA. The one place that
+    reads either; the pool pays by it (permanent_mana, PayingPool)."""
+    facts = mana_engine_lib.CardFacts(metadata, set())
+
+    def spells(holds, words) -> tuple[frozenset[str], frozenset[str]]:
+        """The spells of which ``holds`` (all, any) of the ``words`` are true,
+        and those with every creature spell every creature type."""
+        return tuple(frozenset(name for name in profiles if name in metadata and holds(
+            facts.is_a(name, word) or every_type and word not in mana_engine_lib.CARD_TYPES
+            and facts.is_a(name, "Creature") for word in words)) for every_type in (False, True))
+
+    def made(words: str) -> tuple[frozenset, ...]:
+        return tuple(frozenset(word) for word in words.split())
+
+    stated, by_hand = {}, {}
+    for card, mana in {**declared.lands, **declared.creatures}.items():
+        match mana:
+            case Land(only_for=OnlyFor(kind=kind)) | Creature(only_for=OnlyFor(kind=kind)):
+                others = made(mana.makes)
+            case Creature(spent_on=kind) if kind:
+                others = ()
+            case _:
+                continue
+        if card in profiles:
+            stated[card] = OneKind(kind, *spells(all, kind.split()), others)
+    for card, kind in ONE_KIND_MANA.get(deck_id, {}).items():
+        if card in profiles:
+            by_hand[card] = OneKind(kind.kind, *spells(any, kind.types), made(kind.others))
+    return stated, by_hand
+
+
 class ManaAtom(frozenset):
     """One mana from one permanent: its colours, the permanent's record
     (``source``), whether it is one-shot mana (``once``), its spend order
@@ -7649,7 +7832,8 @@ class ManaAtom(frozenset):
     (``taps``: an ability with {T}, an extra a {T} ability fires) and, for
     mana that is all one colour as it is made (Lotus Field, Nykthos, a
     source that makes {C} or a colour beside Forsaken Monument), its
-    activation (``group``). GoldfishManaPool.rank reads them: a turn taps a
+    activation (``group``), and for mana for one kind of spell what it is for
+    any other (``limit``). GoldfishManaPool.rank reads them: a turn taps a
     creature for mana only when its spending needs it."""
     source = None
     order = 0
@@ -7657,6 +7841,7 @@ class ManaAtom(frozenset):
     group = None
     reserve = False
     taps = False
+    limit: Limit | None = None
 
 
 def tag_atoms(atoms, source: dict, order: int, once: bool = False, group=None,
@@ -7723,13 +7908,12 @@ def paid_atoms(card: dict, atoms: list | None = None) -> list:
     return [frozenset().union(*atoms, *makes)] * max(len(atoms), len(makes) - 1)
 
 
-def pays_conversion(converts: Conversion, atom, profiles: dict) -> bool:
+def pays_conversion(converts: Conversion, atom) -> bool:
     """Whether one mana pays what a conversion takes: any mana {1}, one that
-    may be of either colour a hybrid symbol; but mana for spells of a kind
-    (``manaForSpells``: Cavern of Souls' colours) pays for no ability."""
-    source = getattr(atom, "source", None)
-    if source and (for_spells := profiles.get(source["name"], {}).get("manaForSpells")):
-        atom = atom - for_spells
+    may be of either colour a hybrid symbol; but mana for one kind of spell
+    (``limit``: Cavern of Souls' colours) pays for no ability."""
+    if limit := getattr(atom, "limit", None):
+        atom = limit.others
     return bool(atom) if converts.takes == "{1}" else not atom.isdisjoint(converts.takes)
 
 
@@ -7746,6 +7930,21 @@ class Turned(NamedTuple):
     mana: "ManaAtom"
 
 
+def mana_to_turn(mana: list, converts: Conversion, colours=lambda atom: atom) -> int | None:
+    """The place of the one mana that an ability with no {T} turns: of those
+    that pay for it the one of the fewest colours, as ``colours`` reads it,
+    then of the fewest in all, the first."""
+    return min((i for i, atom in enumerate(mana) if pays_conversion(converts, atom)),
+               key=lambda i: (len(colours(mana[i])), len(mana[i])), default=None)
+
+
+def turned_mana(atom, converts: Conversion) -> Turned:
+    """One mana and what an ability with no {T} makes of it."""
+    limit, makes = atom.limit, frozenset().union(*converts.makes.split())
+    return Turned(atom, retag(atom, atom | makes, group=None,
+                              limit=limit and limit._replace(others=limit.others | makes)))
+
+
 class Conversions(NamedTuple):
     """What the turn's pool last read of a board with a card that turns a mana
     into others, each source by the id of its record. Replaced, never changed."""
@@ -7753,10 +7952,9 @@ class Conversions(NamedTuple):
     converters: dict    # {id: Converter} of those
     payers: dict        # conversion_payers
     turned: dict        # for each converter with no {T}, the mana it turns (Turned); None once that was spent
-    profiles: dict
 
 
-def conversion_payers(made: dict, converters: dict, profiles: dict, floating=(), before: dict | None = None,
+def conversion_payers(made: dict, converters: dict, floating=(), before: dict | None = None,
                       used=frozenset()) -> dict:
     """For each converter with {T}, the sources with a mana that pays for it
     (pays_conversion), each with whether it does as it is or only once it is
@@ -7770,14 +7968,14 @@ def conversion_payers(made: dict, converters: dict, profiles: dict, floating=(),
     for card, (converts, _) in converters.items():
         if converts.taps:
             by = payers.setdefault(card, {})
-            if any(pays_conversion(converts, atom, profiles) for atom in floating):
+            if any(pays_conversion(converts, atom) for atom in floating):
                 by[None] = True
             for source, atoms in made.items():
                 if source != card:
-                    if any(pays_conversion(converts, atom, profiles) for atom in atoms):
+                    if any(pays_conversion(converts, atom) for atom in atoms):
                         by[source] = True
                     elif source in converters and any(
-                            pays_conversion(converts, atom, profiles) for atom in converters[source].mana):
+                            pays_conversion(converts, atom) for atom in converters[source].mana):
                         by[source] = False
     return payers
 
@@ -7877,8 +8075,9 @@ def permanent_mana(permanent: dict, permanents: list[dict], profiles: dict, turn
                    extras: list, urza: frozenset, granted: set, grant: frozenset, paid: bool = False) -> list:
     """One untapped permanent's mana for the pool, tagged: its lasting mana
     (record_atoms; one activation's mana shares a group when it is all one
-    colour; ``paid``: with what it makes of another permanent's, paid_atoms),
-    its one-shot mana unless spent, the {U} Urza gives it, and the
+    colour; mana for one kind of spell, ``oneKind``, has its limit, and what an
+    extra adds has none; ``paid``: with what it makes of another permanent's,
+    paid_atoms), its one-shot mana unless spent, the {U} Urza gives it, and the
     extras the active triggers add for it (``extras``: (term, owner)). An
     extra that fires only on the colourless choice of an activation joins
     that activation's group, so it is made only when the activation makes
@@ -7910,6 +8109,12 @@ def permanent_mana(permanent: dict, permanents: list[dict], profiles: dict, turn
             if fires_once == "colourless":
                 once_group = once_group or id(permanent)
     tagged = tag_atoms(lasting + lasting_extra, permanent, order, group=group, reserve=reserve, taps=taps)
+    if kind := profile.get("oneKind"):
+        others = record_atoms({**permanent, "manaAtoms": kind.others}, permanents, profiles, turn, grant)
+        every_type = any(profiles[p["name"]].get("everyCreatureType") for p in permanents)
+        spells = kind.if_every_type if every_type else kind.spells
+        for atom, other in itertools.zip_longest(tagged[:len(lasting)], others[:len(lasting)], fillvalue=frozenset()):
+            atom.limit = Limit(spells, other, id(permanent))
     tagged += tag_atoms(once + once_extra, permanent, max(order, 1), once=True, group=once_group,
                         taps=taps)
     if permanent.get("tapped"):
@@ -7927,7 +8132,7 @@ def board_mana(permanents: list[dict], turn: int, profiles: dict, used=frozenset
     """The mana the goldfish battlefield offers (board_sources), a converter's
     as it is paid for (converted_mana) with nothing spent or floating."""
     made, converters = board_sources(permanents, turn, profiles, used)
-    payers = conversion_payers(made, converters, profiles)
+    payers = conversion_payers(made, converters)
     return [atom for atoms in converted_mana(made, converters, payers).values() for atom in atoms]
 
 
@@ -7977,9 +8182,9 @@ def board_key(permanents: list[dict], used) -> tuple:
     are on the battlefield, which are tapped or spent other than by this
     turn's spending, their imprinted mana, readiness, combat and online
     turn."""
-    return tuple((id(p), bool(p.get("tapped")) and id(p) not in used,
-                  bool(p.get("onceSpent")) and id(p) not in used, id(p["manaAtoms"]),
-                  p.get("combatReadyTurn"), p.get("combat"), p["manaActiveTurn"]) for p in permanents)
+    return tuple([(id(p), bool(p.get("tapped")) and id(p) not in used,
+                   bool(p.get("onceSpent")) and id(p) not in used, id(p["manaAtoms"]),
+                   p.get("combatReadyTurn"), p.get("combat"), p["manaActiveTurn"]) for p in permanents])
 
 
 def refresh_pool(pool: "GoldfishManaPool", permanents: list[dict], profiles: dict,
@@ -7999,12 +8204,12 @@ def refresh_pool(pool: "GoldfishManaPool", permanents: list[dict], profiles: dic
     made, converters = board_sources(permanents, turn, profiles, pool.tapped)
     if pool.lasting_only:
         made = {source: [atom for atom in atoms if not atom.once] for source, atoms in made.items()}
-    pool.convert(made, converters, profiles)
+    pool.convert(made, converters)
     pool.board_key = key
     # Every record the pool has read stays alive for the turn (records): the
     # ids board_key, tapped and tapping hold stay unique, a source that
     # sacrificed itself included.
-    pool.records.update((id(p), p) for p in permanents)
+    pool.records.update({id(p): p for p in permanents})
     return pool
 
 
@@ -8663,7 +8868,7 @@ def land_engine_body(engine: dict, hand: list[str], counters: int, pool: "Goldfi
     (of two at one cost, the one with more power); if none does, the one
     with the most power. Ties go by name."""
     bodies = engine["bodies"]
-    payable = [name for name in sorted(set(hand) & set(bodies)) if pool.can_cast(bodies[name]["cost"])]
+    payable = [name for name in sorted(set(hand) & set(bodies)) if pool.paying_for(name).can_cast(bodies[name]["cost"])]
     reaching = [name for name in payable if counters + bodies[name]["power"] >= engine["stationTarget"]]
     if reaching:
         return min(reaching, key=lambda name: (bodies[name]["cost"]["total"], -bodies[name]["power"], name))
@@ -9569,8 +9774,10 @@ def settle_tapped(pool: "GoldfishManaPool", before: "GoldfishManaPool", permanen
 
 
 def find_payment(pool: "GoldfishManaPool", cost: dict, keep=(), strict: bool = True,
-                 taps: dict | None = None) -> "GoldfishManaPool | None":
-    """The pool a payment of ``cost`` leaves (GoldfishManaPool.pay), or None.
+                 taps: dict | None = None, spell: str | None = None) -> "GoldfishManaPool | None":
+    """The pool a payment of ``cost`` leaves (GoldfishManaPool.pay), or None:
+    of ``spell``, or of an ability (None), for which mana for one kind of spell
+    is what its card makes for any (GoldfishManaPool.paying_for).
 
     ``keep``: the requirements the payment must leave payable (the turn's
     held activation and reachable gates, checked jointly with it); with
@@ -9584,15 +9791,17 @@ def find_payment(pool: "GoldfishManaPool", cost: dict, keep=(), strict: bool = T
         if taps.get("tapped"):
             return None
         pool = pool.without(lambda atom: getattr(atom, "source", None) is not taps)
+    pool = pool.paying_for(spell)
     paid = pool.pay(cost, keep)
     if paid is None and keep and not strict:
         paid = pool.pay(cost)
     return paid
 
 
-def max_x_payment(pool: "GoldfishManaPool", cost: dict, keep, reduction: dict, taps=None) -> tuple | None:
-    """(X, the payment, the tap way) for an X spell cast now: the largest X
-    >= X_SPELL_MIN_X whose cost, less ``reduction`` (spell_cost_reduction's
+def max_x_payment(pool: "GoldfishManaPool", spell: str, cost: dict, keep, reduction: dict,
+                  taps=None) -> tuple | None:
+    """(X, the payment, the tap way) for ``spell``, an X spell cast now: the
+    largest X >= X_SPELL_MIN_X whose cost, less ``reduction`` (spell_cost_reduction's
     mapping, taken after X is chosen: CR 601.2f) and less what the
     permanents convoke or improvise tap pay (``taps``: a cost -> tap_payments
     function, None for none), the pool pays while keeping ``keep``; or
@@ -9608,7 +9817,7 @@ def max_x_payment(pool: "GoldfishManaPool", cost: dict, keep, reduction: dict, t
     for x in range(top, X_SPELL_MIN_X - 1, -1):
         left = reduced_cost(x_spell_cost(cost, x), reduction)
         for rest, records, tokens in ([(left, [], 0)] if taps is None else taps(left)):
-            paid = find_payment(pool, rest, keep)
+            paid = find_payment(pool, rest, keep, spell=spell)
             if paid is not None:
                 return x, paid, (records, tokens, rest)
     return None
@@ -9619,8 +9828,9 @@ def spend_mana(pool: "GoldfishManaPool", cost: dict, permanents: list[dict],
                taps: dict | None = None,
                paid: "GoldfishManaPool | None" = None) -> "GoldfishManaPool | None":
     """Every spend of the turn's mana (casts, X, activations, the end of the
-    turn's untaps and land fetches): finds the payment (find_payment, or
-    ``paid``, the payment find_payment already found for this same cost),
+    turn's untaps and land fetches): finds the payment (find_payment, as of an
+    ability, or ``paid``, the payment find_payment already found for this same
+    cost, as for every spell),
     commits that same payment and settles it before the next one
     (settle_tapped: exactly the permanents whose own {T} paid are tapped;
     ``taps`` is tapped for its ability). Returns the pool left, or None
@@ -10328,7 +10538,8 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
             hull = next((p for p in permanents if p["name"] == commander_name), None)
             if hull is not None and hull.get("chargeCounters", 0) < land_engine["stationTarget"]:
                 body = land_engine_body(land_engine, hand, hull.get("chargeCounters", 0), pool)
-                if body is not None and spend(land_engine["bodies"][body]["cost"]):
+                if body is not None and spend(
+                        cost := land_engine["bodies"][body]["cost"], paid=find_payment(pool, cost, spell=body)):
                     hand.remove(body)
                     resolve_cast_effects(body, profiles[body], turn, pool, library, hand, permanents,
                                          battlefield_lands, profiles, commander_colors)
@@ -10411,7 +10622,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         X_SPELL_MIN_X the pool pays while keeping the DEC-944 holds, the
         cost less the SPELL_COST_REDUCERS reduction on the battlefield now
         and what convoke or improvise taps pay (tap_ways), or None."""
-        return max_x_payment(pool, profile["manaCost"], keep, reduction(profile),
+        return max_x_payment(pool, profile["name"], profile["manaCost"], keep, reduction(profile),
                              lambda cost: tap_ways(profile, cost))
 
     def tap_ways(profile: dict, cost: dict) -> list[tuple]:
@@ -10428,7 +10639,8 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
     def payable(profile: dict, cost: dict) -> bool:
         """Whether the pool pays ``cost`` (the reduced cost) for this spell
         now, with what convoke or improvise taps pay (tap_ways)."""
-        return any(pool.can_cast(rest) for rest, _, _ in tap_ways(profile, cost))
+        paying = pool.paying_for(profile["name"])
+        return any(paying.can_cast(rest) for rest, _, _ in tap_ways(profile, cost))
 
     def reduction(profile: dict) -> dict:
         """SPELL_COST_REDUCERS: the mana taken off this spell, cast now, by
@@ -10452,7 +10664,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         never_held = name == commander_name or name in line_members or is_mana_source(profile)
         for rest, records, tokens in tap_ways(profile, cost):
             paid = find_payment(pool, rest, holds(pool, held, cast=name) if name in line_members else keep,
-                                strict=not never_held)
+                                strict=not never_held, spell=name)
             if paid is not None:
                 return paid, (records, tokens, rest)
         return None
@@ -10537,7 +10749,7 @@ def simulate_goldfish_game(decklist: list[str], context: dict,
         else:
             found = next(((paid, (records, tokens, rest))
                           for rest, records, tokens in tap_ways(profile, cast_cost(profile))
-                          for paid in (find_payment(pool, rest),) if paid is not None), None)
+                          for paid in (find_payment(pool, rest, spell=name),) if paid is not None), None)
             if found is None:
                 return None
             paid, tapped = found
@@ -11793,7 +12005,12 @@ GOLDFISH_MANA_METHODOLOGY_END = (
     "are every basic land type in addition to their other types\" (Prismatic Omen, Dryad of the "
     "Ilysian Grove), not applied to the goldfish's own lands; an Aura that makes "
     "another permanent a colourless land (Imprisoned in the Moon). Dryad Arbor is a land and never "
-    "attacks. Restricted mana (\"Spend this mana only ...\") counts in full, an over-credit."
+    "attacks. Mana for one kind of spell (\"Spend this mana only ...\") pays for a spell of that "
+    "kind, and for any other spell or an ability is what its card makes for any. Where the spend order goes by "
+    "colours it counts with all that it can be, whatever it pays for, and goes before other mana of as many; but a "
+    "card that makes some of its mana for its kind alone goes last of its rank for anything else. Such mana "
+    "counts in full in the available mana and in the summed cost of a combo line (reads high), and in what mana held back for an "
+    "activation could pay (either way: the activation itself is paid without it)."
 )
 
 # card_mana_model verdicts that name a floor in this deck's own words
@@ -11842,16 +12059,67 @@ def goldfish_land_drops_methodology(context: dict, deck_id: str) -> str:
         f" Placed as a land that makes no colour, as in the mana simulation: {placed}." if placed else "")
 
 
-# What a deck's reading of the cards that turn a mana into others moves
-# against a payment found exactly, card by card, where that was measured: of
-# those that conversion_paid reads, and of the lands kept at {C} alone.
-CONVERSION_READINGS = {
+# What the games read otherwise than a deck's own cards, by hand, where the
+# paragraph above does not say it. For the cards that turn a mana into others:
+# what the reading moves against a payment found exactly, card by card, where
+# that was measured (of those that conversion_paid reads, and of the lands
+# kept at {C} alone).
+MANA_READINGS = {
+    "perpetual-bloom": " Within one payment the rest of a source already in use (a Lotus, Somberwald Sage) goes before "
+                       "another source, the {C} of Plaza of Heroes too, though the next spell may need it (reads low).",
     "exponential-growth": " Flooded Grove, Overflowing Basin and Simic Signet, read as above and not off a payment "
                           "found exactly, card by card, move no share of games by turn by more than 0.1 points "
                           "(100,000 games of each, 2026-12-31). Opal Palace and Hall of Oracles, kept at {C} alone, "
                           "read low against such a payment: up to 1.0 points on the commander cast by a turn and 0.7 "
                           "on lethal by turn 8 (a trial of 100,000 games, 2026-12-31).",
+    "hidden-legion": " Hatchery Sliver's replicate is not modelled (reads low).",
+    "tidal-legion": " Hydro-Channeler's other ability, {1} and its {T} for one mana of any color for the same spells, "
+                    "is not read and would pay for nothing more: every cost of the deck is paid with {U}, which the "
+                    "first ability makes for no mana.",
+    "titan-convergence": " The second {C} of Shrine of the Forsaken Gods, for colorless spells alone, pays for an "
+                         "ability too (reads high).",
 }
+
+# In how many of its 10,000 published games the order of payment left a spell
+# of the hand unpaid, for each deck with mana for one kind of spell
+# (one_kind_mana). A measurement of 2027-01-01, not computed here: a counter
+# played each deck's published games and, after each payment for a spell from
+# a pool with such mana, looked for a spell of the hand that what was left did
+# not pay for, that another payment of the same cost would have left payable,
+# and that was not cast later that turn. Counter and output, in the owner's
+# private notes: ~/.claude/plans/mtg-mana-engine-fleet-2026-12-27/wave7-rest/
+# evidence/g8-payment-order-2027-01-01/.
+PAYMENT_ORDER_GAMES = {
+    "chain-ignition": 139,
+    "creeping-corruption": 289,
+    "hidden-legion": 222,
+    "perpetual-bloom": 765,
+    "stampede-acres": 390,
+    "tidal-legion": 219,
+    "titan-convergence": 0,
+    "verdant-tide": 256,
+    "zada-hedron-grinder": 512,
+}
+
+
+def payment_order_methodology(deck_id: str) -> str:
+    """What the order of payment costs a deck of PAYMENT_ORDER_GAMES."""
+    games = PAYMENT_ORDER_GAMES.get(deck_id)
+    if games is None:
+        return ""
+    return (" A payment follows the spend order and does not look at the rest of the hand, so it can leave unpaid a "
+            "spell that another payment of the same cost, legal by the cards' text, would have left payable (low on "
+            "what can be cast; which way each figure reads is not known). For payments made while mana for one kind "
+            f"of spell was there, and a spell not cast later that turn, that was so in {games or 'none'} of this "
+            "deck's 10,000 published games (counted 2027-01-01, over the turns alone, not the mulligan's tests of an "
+            "opening hand). The count reads high, since it does not ask whether the goldfish would have cast that "
+            "spell, and low, since it changes one payment at a time and misses a gain that needs two; it is not a "
+            "number of points on any figure.")
+
+
+def symbols(atoms: Iterable[frozenset]) -> str:
+    """The mana of ``atoms`` as a method text writes it."""
+    return "".join(f"{{{colour}}}" for atom in atoms for colour in sorted(atom)) or "no mana"
 
 
 def goldfish_mana_methodology(context: dict, decklist: list[str], deck_id: str = "") -> str:
@@ -11908,7 +12176,8 @@ def goldfish_mana_methodology(context: dict, decklist: list[str], deck_id: str =
          "they are not one of each)",
          having(lambda p: p["manaConverts"] and p["manaConverts"].takes == "{1}" and p["manaConverts"].taps)),
         ("a mana turned into one of any colour once each turn, with no {T}: one mana of the permanent whose mana has "
-         "the fewest colours, or one left floating, counts as any of the commander's colours: once a turn, the mana "
+         "the fewest colours (for the spell paid for), or one left floating, counts as any of the commander's "
+         "colours: once a turn, the mana "
          "it turns is fixed once it is spent, and pays for other such cards in its own colours alone (reads low)",
          having(lambda p: p["manaConverts"] and not p["manaConverts"].taps)),
         ("lands that make {C} alone, their colour for a mana not credited (reads low)", having(
@@ -11935,6 +12204,10 @@ def goldfish_mana_methodology(context: dict, decklist: list[str], deck_id: str =
     # A life-gain engine's Lotus maker (LIFE_GAIN_ENGINE): its Lotus, the
     # token its text grants (a grant floor here), is credited there.
     life_gain = context.get("lifeGainEngine")
+    one_kind = [f"{name} ({mana.kind}; for anything else {symbols(mana.others)}"
+                + (" or a colour of a legendary permanent out" if any(
+                    term[0] == "legendColors" for term in profiles[name]["manaBoard"]) else "") + ")"
+                for name in names if (mana := profiles[name].get("oneKind"))]
     floors = []
     for name in names:
         verdicts = sorted({verdict for _, verdict in profiles[name]["manaVerdicts"]
@@ -11943,6 +12216,8 @@ def goldfish_mana_methodology(context: dict, decklist: list[str], deck_id: str =
         if verdicts:
             floors.append(f"{name} ({', '.join(verdicts)})")
     parts = [f"{label}: {cards}" for label, cards in classes if cards]
+    if one_kind:
+        parts.append("mana for one kind of spell, as above: " + ", ".join(one_kind))
     if floors:
         parts.append("abilities not credited: " + ", ".join(floors))
     end = GOLDFISH_MANA_METHODOLOGY_END
@@ -11961,7 +12236,8 @@ def goldfish_mana_methodology(context: dict, decklist: list[str], deck_id: str =
             + rest
             + (" (the life-gain engine's Lotus is credited, below)" if life_gain else "")
             + end
-            + (" In this deck, " + "; ".join(parts) + "." if parts else "") + CONVERSION_READINGS.get(deck_id, ""))
+            + (" In this deck, " + "; ".join(parts) + "." if parts else "") + payment_order_methodology(deck_id)
+            + MANA_READINGS.get(deck_id, ""))
 
 
 # What the mulligan reads otherwise than the card, or than the deck's mana
@@ -11980,13 +12256,14 @@ MULLIGAN_READINGS = {
     "hoard-and-bleed": "The Mycosynth Gardens makes {C} alone here, where the card and the mana simulation can also "
                        "turn a mana into one of any colour: no source of the deck costs a coloured mana, so no hand "
                        "reads otherwise for it.",
-    "tidal-legion": "Hydro-Channeler's mana, for instants and sorceries alone, pays for any source (reads high).",
+    "tidal-legion": "Hydro-Channeler's mana, for instants and sorceries alone, pays for any source here (reads high), "
+                    "unlike in the games.",
     "titan-convergence": "Beside Eye of Ugin and one other land Scorched Ruins makes four mana on turn 3, and is "
                          "still no source (reads low, as in the mana simulation). Eldrazi Temple's second {C}, for "
-                         "colorless Eldrazi alone, pays for any source here (reads high) and for none in the mana "
-                         "simulation (low beside its games). Ugin's Labyrinth makes {C}{C} here only where the hand "
-                         "has a card it can exile, and Urza's Workshop one {C} for each Urza's land only with three "
-                         "artifacts out, as the cards do; the mana simulation asks for neither (it reads high). The "
+                         "colorless Eldrazi alone, pays for any source here (reads high), unlike in the games, and "
+                         "for none in the mana simulation (low beside its games). Ugin's Labyrinth makes {C}{C} "
+                         "here only where the hand has a card it can exile, and Urza's Workshop one {C} for each "
+                         "Urza's land only with three artifacts out, as the cards do; the mana simulation asks for neither (it reads high). The "
                          "card the Labyrinth exiles here can be Ugin, Eye of the Storms, who is then no source "
                          "(reads low where the mana is enough without the exile). Both play the hand's lands, and "
                          "rank the one that a paid mulligan bottoms, in one order: first the land with which all the "
@@ -12021,15 +12298,10 @@ def goldfish_mulligan_methodology(context: dict, deck_id: str) -> str:
                 own.append(text.format(", ".join(sorted(names))))
         there = declared.counted_sources & profiles.keys()
         takes = {name: profiles[name]["landEntryCost"] for name in lands if profiles[name]["landEntryCost"]}
-        made = {card: atoms for shut in context["mulliganShut"].values() for card, atoms in shut.items()
-                if card in profiles}
-        for card, atoms in sorted(made.items()):
-            land = declared.lands.get(card)
-            kind = land.only_for.kind if land else (
-                declared.creatures[card].only_for.kind if atoms else declared.creatures[card].spent_on)
-            own.append(f"{card} makes "
-                       + ("".join(f"{{{colour}}}" for atom in atoms for colour in sorted(atom)) or "no mana")
-                       + f" for a source that is not a {kind} card, as in the mana simulation.")
+        for card, profile in sorted(context["mulliganProfiles"].items()):
+            if (mana := profile.get("oneKind")) and sources - mana.spells:
+                own.append(f"{card} makes {symbols(mana.others)} for a source that is not a {mana.kind} card, as in "
+                           "the mana simulation.")
         named("Never counted: {}.", [f"{name} ({reason})" for name, reason in declared.never_counted.items()
                                      if name in profiles])
         named("No land for the mulligan, though the goldfish plays it: {}.",

@@ -380,7 +380,8 @@ import type { DeckTierBLoops } from './tierB';
 // v280 -> v281 (2026-12-31): the goldfish plays a Pathway as the face whose colour fewer lands of the hand make where the lands out settle nothing (owner decision 2026-12-31): eternal-harvest commander by turn 4 69.7% to 70.1%, eternal-agony lethal by turn 9 64.6% to 65.0%, chain-ignition commander by turn 3 81.4% to 81.6%
 // v281 -> v282 (2026-12-31): the goldfish's filter lands, {1} lands, Signets and Three Tree Mascot make their colours only while another permanent makes a mana that pays for them (owner decision 2026-12-31): stampede-acres first threat by turn 2 15.6% to 14.4%, hidden-legion lethal by turn 8 53.1% to 54.0%, exponential-growth commander by turn 3 66.7% to 67.2%
 // v282 -> v283 (2026-12-31): the goldfish's Gathering Place makes {G} or {W} on the turn it enters, and Elven Passage beholds an Elf card of the hand that is played as a land (owner decision 2026-12-31): perpetual-bloom first threat by turn 3 57.1% to 57.5%, lethal by turn 6 24.4% to 24.6%
-const STORAGE_PREFIX = 'gv1-deck-data-v283:';
+// v283 -> v284 (2027-01-01): in the goldfish's games mana for one kind of spell (Cavern of Souls, Delighted Halfling, Eldrazi Temple and four more cards) pays for spells of that kind alone (owner decision 2027-01-01): titan-convergence first threat by turn 3 35.9% to 34.0%, lethal by turn 7 17.3% to 15.8%, tidal-legion commander by turn 3 72.9% to 71.5%, creeping-corruption first threat by turn 3 44.8% to 43.4%, hidden-legion lethal by turn 8 54.0% to 52.8%
+const STORAGE_PREFIX = 'gv1-deck-data-v284:';
 /**
  * Every version this loader has ever used. A prefix bump alone only orphans the
  * old keys — it does not free their bytes — so returning users would carry the
