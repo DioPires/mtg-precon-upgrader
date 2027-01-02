@@ -203,6 +203,75 @@ EDITS = {
             ("library", "    passed.append_copy(library.cards)\n",
              "    passed.reverse()\n    passed.append_copy(library.cards)\n"),),
     },
+    "sets-1": {
+        "no edit": (),
+        "a piece that is out need not be cast": (
+            ("lines", "        if line.from_hand.meets(zones.out_as_spell) { continue }\n", ""),),
+        "the pieces that are out are paid for too": (
+            ("lines", "line.cards.among(zones.hand).without(zones.out_as_spell)", "line.cards.among(zones.hand)"),),
+        "no piece in the hand is paid for": (
+            ("lines", "        if to_cast.contains(piece.card) { cost = cost.plus(piece.cost) }\n", ""),),
+        "a land is a piece that is there": (
+            ("lines", "line.cards.without(zones.out_as_spell).without(zones.hand)",
+             "line.cards.without(zones.out).without(zones.hand)"),),
+        "the pieces in the hand are missing": (
+            ("lines", "line.cards.without(zones.out_as_spell).without(zones.hand)",
+             "line.cards.without(zones.out_as_spell)"),),
+        "the missing are not counted": (("lines", "    trace.searches.zones += missing.len()\n", ""),),
+        "the missing are counted after the library's": (
+            ("lines", "    trace.searches.zones += missing.len()\n    let in_library = missing.among(library.held())\n",
+             "    let in_library = missing.among(library.held())\n"
+             "    trace.searches.zones += missing.without(in_library).len()\n"),),
+        "a card in the library is in the graveyard too": (
+            ("lines", "in_library.contains(piece.card) {\n            (goldfish.wire.Role.Tutor",
+             "false {\n            (goldfish.wire.Role.Tutor"),
+            ("lines", "missing.without(in_library).without(zones.out)", "missing.without(zones.out)")),
+        "a land that is out is in the graveyard": (
+            ("lines", "missing.without(in_library).without(zones.out)", "missing.without(in_library)"),),
+        "the commander is in the graveyard": (("lines", "    gone.remove(tables.commander)\n", ""),),
+        "a piece that nothing brings is left out": (
+            ("lines", "        } else {\n            return false\n", "        } else {\n            continue\n"),),
+        "a piece that no card in the hand brings is left out": (
+            ("lines", "if !suppliers.meets(zones.hand) { return false }",
+             "if !suppliers.meets(zones.hand) { continue }"),),
+        "a tutor that is in the hand is passed over": (
+            ("lines", "if !suppliers.meets(zones.hand) { return false }",
+             "if suppliers.meets(zones.hand) { return false }"),),
+        "a tutor returns cards, and the other way round": (
+            ("lines", "(goldfish.wire.Role.Tutor, piece.tutors)",
+             "(goldfish.wire.Role.Recursion, piece.recursions)"),),
+        "a supply does what the other role does": (
+            ("lines", "if supply.role == role && zones.hand", "if zones.hand"),),
+        "a supply need not be in the hand": (
+            ("lines", "if supply.role == role && zones.hand.contains(supply.card) {", "if supply.role == role {"),),
+        "the last supply of a piece first": (
+            ("lines", "        for supply in piece.supplies {\n",
+             "        for back in 1..=piece.supplies.len() {\n"
+             "            let supply = piece.supplies[piece.supplies.len() - back]\n"),),
+        "a slot is filled from the hand alone": (
+            ("lines", "if !members.meets(zones.hand) && !members.meets(zones.out) {",
+             "if !members.meets(zones.hand) {"),),
+        "a slot is filled from the battlefield alone": (
+            ("lines", "if !members.meets(zones.hand) && !members.meets(zones.out) {",
+             "if !members.meets(zones.out) {"),),
+        "a slot whose tutors are not in the hand is left out": (
+            ("lines", "if !slot.tutors.meets(zones.hand) { return }",
+             "if !slot.tutors.meets(zones.hand) { continue }"),),
+        "the tutors are those of the slot of that number": (
+            ("lines", "let slot = line.slots[lacking.open[index]]", "let slot = line.slots[index]"),),
+        "a slot has its last tutor alone": (
+            ("tables", "slots[place].tutors.insert(tutor)", "slots[place].tutors = goldfish.ids.CardSet.of(tutor)"),),
+        "a piece has its last tutor alone": (
+            ("tables", ".Tutor => tutors.insert(card)", ".Tutor => tutors = goldfish.ids.CardSet.of(card)"),),
+        "a piece has its last returner alone": (
+            ("tables", "recursions.insert(card)", "recursions = goldfish.ids.CardSet.of(card)"),),
+        "every piece is to be cast from the hand": (
+            ("tables", "if piece.cast_from_hand { from_hand.insert(card) }", "from_hand.insert(card)"),),
+        "half of the cards are not met": (
+            ("ids", "for word in 0..4 { common |= set.words[word]", "for word in 0..1 { common |= set.words[word]"),),
+        "the others are taken out of the first half alone": (
+            ("ids", "for word in 0..4 { left.words[word] &= ~", "for word in 0..1 { left.words[word] &= ~"),),
+    },
 }
 RUNNER = """
 import sys

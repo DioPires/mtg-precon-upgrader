@@ -179,8 +179,10 @@ pub struct AssemblyLine {
 
 /// It is filled by a member in the hand or out, or by one of the fetches.
 pub struct Slot {
-    pub members: Vec<goldfish.ids.CardId>
+    pub members: goldfish.ids.CardSet
     pub fetches: Vec<Fetch>
+    /// Of those, the tutors.
+    pub tutors: goldfish.ids.CardSet
 }
 
 /// The tutor, in the hand, takes the member from the library.
@@ -195,6 +197,9 @@ pub struct Fetch {
 /// `ComboLine`, whose comments say what each field is).
 pub struct ComboLine {
     pub pieces: Vec<Piece>
+    /// Their cards, and those of them that have to be cast from the hand.
+    pub cards: goldfish.ids.CardSet
+    pub from_hand: goldfish.ids.CardSet
     pub ready: Vec<goldfish.ids.CardId>
     pub haste_static: Vec<goldfish.ids.CardId>
     pub haste_equip: Vec<Haste>
@@ -204,8 +209,10 @@ pub struct ComboLine {
 pub struct Piece {
     pub card: goldfish.ids.CardId
     pub cost: Cost
-    pub cast_from_hand: bool
     pub supplies: Vec<Supply>
+    /// The cards of those, by what each does.
+    pub tutors: goldfish.ids.CardSet
+    pub recursions: goldfish.ids.CardSet
 }
 
 @derive(Copy)
@@ -663,7 +670,7 @@ priv fn assembly_line_of(
 ) -> AssemblyLine fails { Refusal } {
     let slots: Vec<Slot> = []
     for members in given.slots {
-        slots.push(Slot { members: cards_at(numbers, members)?, fetches: [] })
+        slots.push(Slot { members: card_set(numbers, members)?, fetches: [], tutors: goldfish.ids.CardSet.new() })
     }
     if given.fetches is .Some(by_slot) {
         if by_slot.len() != slots.len() {
@@ -671,8 +678,10 @@ priv fn assembly_line_of(
         }
         for place in 0..slots.len() {
             for fetch in by_slot[place] {
+                let tutor = card_at(numbers, fetch.tutor)?
+                slots[place].tutors.insert(tutor)
                 slots[place].fetches.push(Fetch {
-                    tutor: card_at(numbers, fetch.tutor)?,
+                    tutor,
                     member: card_at(numbers, fetch.member)?,
                     cost: cost_of(fetch.cost, "a tutor's use")?,
                 })
@@ -684,9 +693,21 @@ priv fn assembly_line_of(
 
 priv fn combo_line_of(numbers: goldfish.ids.Numbers, given: goldfish.wire.ComboLine) -> ComboLine fails { Refusal } {
     let pieces: Vec<Piece> = []
+    let cards = goldfish.ids.CardSet.new()
+    let from_hand = goldfish.ids.CardSet.new()
     for piece in given.pieces {
+        let card = card_at(numbers, piece.card)?
+        cards.insert(card)
+        if piece.cast_from_hand { from_hand.insert(card) }
         let supplies: Vec<Supply> = []
+        let tutors = goldfish.ids.CardSet.new()
+        let recursions = goldfish.ids.CardSet.new()
         for supply in piece.supplies {
+            let card = card_at(numbers, supply.card)?
+            match goldfish.wire.Role.of(supply.role)? {
+                .Tutor => tutors.insert(card),
+                .Recursion => recursions.insert(card),
+            }
             supplies.push(Supply {
                 card: card_at(numbers, supply.card)?,
                 role: goldfish.wire.Role.of(supply.role)?,
@@ -694,16 +715,19 @@ priv fn combo_line_of(numbers: goldfish.ids.Numbers, given: goldfish.wire.ComboL
             })
         }
         pieces.push(Piece {
-            card: card_at(numbers, piece.card)?,
+            card,
             cost: cost_of(piece.cost, "a piece")?,
-            cast_from_hand: piece.cast_from_hand,
             supplies,
+            tutors,
+            recursions,
         })
     }
     let haste_equip: Vec<Haste> = []
     if given.haste_equip is .Some(equipment) { haste_equip = hastes_of(numbers, equipment)? }
     ComboLine {
         pieces,
+        cards,
+        from_hand,
         ready: cards_at(numbers, given.ready)?,
         haste_static: cards_at(numbers, given.haste_static)?,
         haste_equip,

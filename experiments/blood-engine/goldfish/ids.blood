@@ -137,6 +137,22 @@ pub fn CardSet.contains(set: CardSet, card: CardId) -> bool {
     set.words[(card.raw >> 6).to_u64()] >> (card.raw & 63) & 1 == 1
 }
 
+pub fn CardSet.len(set: CardSet) -> u64 {
+    set.common(set)
+}
+
+pub fn CardSet.among(set: CardSet, others: CardSet) -> CardSet {
+    let both = set
+    for word in 0..4 { both.words[word] &= others.words[word] }
+    both
+}
+
+pub fn CardSet.without(set: CardSet, others: CardSet) -> CardSet {
+    let left = set
+    for word in 0..4 { left.words[word] &= ~others.words[word] }
+    left
+}
+
 /// How many of them are among the others.
 pub fn CardSet.common(set: CardSet, others: CardSet) -> u64 {
     let common: u64 = 0
@@ -145,7 +161,9 @@ pub fn CardSet.common(set: CardSet, others: CardSet) -> u64 {
 }
 
 pub fn CardSet.meets(set: CardSet, others: CardSet) -> bool {
-    set.common(others) > 0
+    let common: u64 = 0
+    for word in 0..4 { common |= set.words[word] & others.words[word] }
+    common != 0
 }
 
 pub fn CardSet.remove(mut set: CardSet, card: CardId) {

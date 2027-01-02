@@ -15,7 +15,7 @@ from goldfish_wire import Answer, FiguresAnswer, Game, Request, decoded, sent
 # ``folder`` by ``blood build FLAGS -o BINARY``.
 ANVIL, ZADA, BROODFIRE, FIGURES, STRICT = "anvil-2", "zada-3", "broodfire-2", "figures-1", "strict-1"
 INSERT, PASSES, TRIES, PAYABLE = "insert-1", "passes-1", "tries-1", "payable-1"
-FETCHES, ZONES, LIBRARY = "fetches-1", "zones-1", "library-1"
+FETCHES, ZONES, LIBRARY, SETS = "fetches-1", "zones-1", "library-1", "sets-1"
 STAGES = {
     # anvil-chorus, the whole game. Its first binary, "anvil", did
     # less than Python at five places (results-stage2.md, "Step 1, after its first review"); its source has no commit.
@@ -69,6 +69,10 @@ STAGES = {
     LIBRARY: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                        run.EXPERIMENT / "goldfish" / "build" / "library-1" / "goldfish",
                        "dbcaa338cd7e9cd3548c871f9e8047274ed2e91b"),
+    # The same; a line's cards are sets, held against those of the hand, the battlefield and the library.
+    SETS: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+                    run.EXPERIMENT / "goldfish" / "build" / "sets-1" / "goldfish",
+                    "15227df3a7597c6f27ccad90d8fea44cb13675c2"),
 }
 # The decks whose tables each reads: a binary refuses the fields that came after it.
 PLAYS = {ANVIL: ("anvil-chorus",), ZADA: ("anvil-chorus", "zada-hedron-grinder"),
@@ -81,7 +85,8 @@ PLAYS = {ANVIL: ("anvil-chorus",), ZADA: ("anvil-chorus", "zada-hedron-grinder")
          PAYABLE: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery"),
          FETCHES: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery"),
          ZONES: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery"),
-         LIBRARY: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery")}
+         LIBRARY: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery"),
+         SETS: ("anvil-chorus", "zada-hedron-grinder", "broodfire-hatchery")}
 
 
 def playing(deck_id: str) -> list[str]:

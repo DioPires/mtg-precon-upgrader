@@ -1,0 +1,10 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_label.py sets-1 'the pieces that are out are paid for too'
+Settings: 320 games, 2 random decks a draw; untimed; the form that runs 1 and 2 let stand, with its test asking for another cost
+Fri Jan  1 15:24:31 UTC 2027
+15:24  up 15 days,  6:25, 13 users, load averages: 11.79 21.69 24.33
+the pieces that are out are paid for too: fails at an assertion
+      1 failed, 524 passed, 6680 deselected in 94.68s (0:01:34)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_second_copy_of_a_piece_that_is_out_is_not_paid_for[sets-1]: AssertionError: assert ['can 1:m:W0t...0 30 no', ...] == ['can 1:m:W0t...0 30 no', ...] At index 6 diff: 'can 1:m::0:0 0WW no' != 'can 1:m::0:0 0 yes' Left contains 3 more items, first extra item: 'can 8:m:W0t:: 30 n
+Exit code: 0
+Fri Jan  1 15:26:09 UTC 2027
+15:26  up 15 days,  6:26, 13 users, load averages: 9.65 18.02 22.60

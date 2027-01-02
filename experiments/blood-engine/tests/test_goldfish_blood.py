@@ -584,6 +584,16 @@ def test_a_piece_that_is_out_and_has_to_be_cast(with_lines, cast_from_hand):
     assert [turn[TURN_FIELDS.index("comboLethal")] for turn in game.turns] == [int(not cast_from_hand)] * 10
 
 
+def test_a_second_copy_of_a_piece_that_is_out_is_not_paid_for(with_lines):
+    # Two copies for {W} each, and one Plains: turn 1 casts the one and keeps the other. The combo is there at once,
+    # though the line has the copy in the hand for {W}{W}, more than the Plains ever makes.
+    piece = OTHERS[0]
+    game = game_of_a_hand(with_lines, [PLAINS, piece, piece], {
+        PLAINS: dict(makes=["W"]), piece: CREATURE | dict(cost=replace(FREE, W=1)),
+        TABLES.commander: dict(cost=replace(FREE, generic=30))}, **line_of(piece, replace(FREE, W=2)))
+    assert [turn[TURN_FIELDS.index("comboLethal")] for turn in game.turns] == [1] * 10
+
+
 def test_a_way_to_complete_a_line_that_a_later_one_betters_is_left_out(with_lines):
     # Two cards lack, and three tutors in the hand find them: the first by {W} or {1}{W}, the second by {1} or {5}, the
     # cheapest of each being one card. {W} with {5} is found first; {1}{W} with {1}, found next, is less of it; {1}{W}
@@ -1252,21 +1262,17 @@ def times_named(name: str) -> dict[str, int]:
 
 
 EXITS = run.EXPERIMENT / "bench/results/goldfish_step2_scripts/exits.py"
-# Two searches, each fused into one loop where Python has two, with every exit line as it stands. They are not the
-# functions that the port once had: ablations.py has those, which made the library's set once and not at each open slot.
-# And a count that it once left out.
+# A search that ends before what Python counts of it; one fused into one loop where Python has two, with every exit line
+# as it stands; and a count that the port once left out.
 EARLY_STOPS = {
     "none": ("lines", "", ""),
-    "at a piece with no supply": (
-        "lines", "        lacking.missing.push((place, whereabouts(piece, tables, zones, library)))\n    }\n"
-        "    for index in 0..lacking.missing.len() {\n        let (place, there) = lacking.missing[index]\n",
-        "        let there = whereabouts(piece, tables, zones, library)\n"),
+    "at a piece that nothing brings": (
+        "lines", "    trace.searches.zones += missing.len()\n",
+        "    if missing.meets(zones.out) { return false }\n    trace.searches.zones += missing.len()\n"),
     "at an open slot with no tutor": (
         "lines", "            lacking.open.push(place)\n        }\n    }\n"
-        "    // The library is asked only for a tutor that is in the hand.\n"
-        "    for index in 0..lacking.open.len() {\n"
-        "        for fetch in line.slots[lacking.open[index]].fetches {\n",
-        "            for fetch in line.slots[place].fetches {\n"),
+        "    for index in 0..lacking.open.len() {\n        let slot = line.slots[lacking.open[index]]\n",
+        "            let slot = line.slots[place]\n"),
     "at a spell that is not copied": ("game", "|| !copying.is_spell { return 0 }",
                                       "|| !copying.is_copied { return 0 }")}
 
@@ -1305,7 +1311,7 @@ def test_a_number_becomes_an_id_in_one_place():
     assert times_named("Numbers") == {"ids": 10, "tables": 14}
     # Free functions that make ids of numbers: `priv` keeps them in the namespace, not in the file. Each one's
     # declaration and calls, and every use of a `Numbers`, without which none of them can be called.
-    assert times_named("card_at") == {"tables": 20}
-    assert times_named("cards_at") == {"tables": 11}
-    assert times_named("card_set") == {"tables": 20}
-    assert times_named("numbers") == {"deals": 3, "ids": 6, "tables": 86, "trace": 6}     # trace: its own list
+    assert times_named("card_at") == {"tables": 21}
+    assert times_named("cards_at") == {"tables": 10}
+    assert times_named("card_set") == {"tables": 21}
+    assert times_named("numbers") == {"deals": 3, "ids": 6, "tables": 87, "trace": 6}     # trace: its own list

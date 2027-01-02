@@ -3908,3 +3908,43 @@ The binary is `dbcaa338...`, `--lto thin`, the same from three builds (`goldfish
 - **Kept: fewer cycles on zada-hedron-grinder, 9.9%, 1.11x, and on broodfire-hatchery, 0.9%, 1.01x**, the interval of each wholly below the control's; anvil-chorus within the noise. Its 0.2% more instructions are the keeping of the set, which is asked for nothing there: no line of that deck has a tutor.
 - *The edit that nothing shows*, a card that hatches still held to be in the library: a card that hatches stays on the battlefield for the rest of the game, and a line looks there first. So no answer can tell in these decks, and no test was written.
 - The two tests are `test_a_line_s_card_that_is_cast_is_looked_for_in_the_library`, a card of a line that is cast and out of every zone: dealt in the hand, drawn, drawn with a second copy left, and not drawn yet. The expected turns are worked out by hand, and Python gives them too. They say what each label holds, so each runs them.
+
+#### `sets-1`: a line's cards as sets, held against those of the zones
+
+**Stated before it is measured. This label is of both kinds.** *The same work faster*: the members of an assembly slot, and the pieces of a combo line, are sets in the tables (`Slot.members`, `ComboLine.cards`, `from_hand`), so whether a slot is open, which pieces lack and where each of them is are found for all of them at once, by words of 64 cards, where the port went through them card by card. Each slot and each piece is found out as before and counted as often (`open_slot`, `card_zone`). The sum of the pieces in the hand is made once the rest of a line is found, as Python makes it (7339, 7637); the port had made it before. *Less work than Python*, in something that nothing counts: a slot or a piece is passed over at once where none of the cards that could bring it is in the hand (`Slot.tutors`, `Piece.tutors`, `Piece.recursions`); Python looks at each of its fetches or supplies for that (7697, 7603 to 7611). Its own search ends there too, so no way is tried more or less.
+
+It asks that a combo line names a card once, which the adapter holds (`goldfish_tables.py`, `"pieces"`): a request made by hand with a card twice in a line would be counted once in `card_zone`.
+
+The binary is `15227df3...`, `--lto thin`, the same from three builds (`goldfish_builds_step5_sets-1_run1.txt`).
+
+| Held | Result | Raw |
+|---|---|---|
+| Parity, questions and the counters, and the figures, the export's 10,000 games and 100,000 further ones, a deck | equal in every game of the three decks, the 47 counters; the tries 1 to Python's | `goldfish_parity_step5_sets-1_{deck}_run1.json`, `.txt` |
+| The same answers as `library-1`, 100,000 games a deck off the binary's own shuffles, records and figures | the same bytes, 6 of 6 | `goldfish_same_answers_step5_sets-1_run1.txt` |
+| The tests of the binary, 10,000 games and 40 random decks a draw; each trace, both kinds of deal and the audit, byte for byte as `library-1`'s, the tries included | 1,276 passed | `goldfish_acceptance_step5_sets-1_run1.txt` |
+| 27 edits, the same | each fails at an assertion, one of them on a test written for it | `mutations_goldfish_step5_sets-1_run1.txt`, `_run2.txt`, `_run3.txt` |
+
+**Against `library-1`**, 2027-01-01, 16:18 to 16:33 UTC, the first sample at a load of 7.2: 40 pairs of each kind a deck, answers of figures, as settled before. `goldfish_pairs_step5_library-1_sets-1_run1.json`, `.txt`.
+
+|  | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Load before a sample | 6 to 8 | 5 to 8 | 5 to 17 |
+| **Cycles** | **+0.05%** (-0.33 to +0.96) | **-11.08%** (-11.61 to -10.19) | **-1.92%** (-2.55 to -1.29) |
+| control | -0.08% (-0.57 to +0.61) | -0.77% (-1.37 to +0.20) | +0.60% (-0.57 to +1.22) |
+| **Verdict, by cycles; by CPU time** | **within the noise**; within the noise | **gain**; gain | **gain**; gain |
+| Instructions | -0.14% (-0.16 to -0.13) | -14.71% (-14.74 to -14.68) | -1.90% (-1.93 to -1.89) |
+| control | 0.00% (-0.01 to +0.02) | -0.02% (-0.06 to +0.02) | +0.02% (-0.03 to +0.05) |
+| CPU time | +0.22% (-0.40 to +0.87) | -11.03% (-11.92 to -9.74) | -1.85% (-2.65 to -1.24) |
+| control | +0.08% (-0.86 to +0.75) | -0.79% (-1.86 to -0.04) | +0.77% (-0.49 to +1.52) |
+| Wall time | +0.02% (-0.63 to +1.14) | -10.88% (-12.18 to -9.33) | -1.70% (-3.21 to -0.63) |
+| control | +0.22% (-1.12 to +0.93) | -1.21% (-2.45 to +0.06) | +1.22% (-0.73 to +2.63) |
+| Peak memory | +0.14% (-0.19 to +9.02) | +0.20% (-5.14 to +10.08) | 0.00% (-4.50 to +1.19) |
+| control | +0.14% (-0.13 to +4.23) | 0.00% (-9.10 to +2.74) | -0.77% (-3.22 to +3.44) |
+| Medians, before and now: cycles, billion | 4.13 and 4.18 | 7.07 and 6.30 | 9.63 and 9.45 |
+| instructions, billion | 15.03 and 15.02 | 29.66 and 25.30 | 31.63 and 31.02 |
+| CPU time, s; peak, MiB | 0.98 and 0.99; 12.7 and 13.3 | 1.67 and 1.48; 13.1 and 12.8 | 2.28 and 2.25; 18.7 and 17.5 |
+| Allocations a game, after a chunk's first; their kB | 9.61 and 9.61; 2.9 and 2.9 | 13.98 and 13.98; 3.3 and 3.3 | 78.50 and 78.50; 10.5 and 10.5 |
+
+- **Kept: fewer cycles on zada-hedron-grinder, 11.1%, 1.12x, and on broodfire-hatchery, 1.9%, 1.02x**, the interval of each wholly below the control's; anvil-chorus within the noise.
+- **How much of it is the passing over**, by a count of instructions (`lines-f`, a screen of 100,000 games, no pairs): without it zada-hedron-grinder takes 26.65 billion and with it 25.31, of `library-1`'s 29.58; broodfire-hatchery 31.23 and 31.00, of 31.67. So about a third of the label's fall is work that Python does and the port leaves out, and two thirds the same work done faster.
+- The test written for the edit that let run 1 stand is `test_a_second_copy_of_a_piece_that_is_out_is_not_paid_for`. Its first form asked for a cost that the pool could pay in both cases, so run 2 let the edit stand too; run 3 has the cost that it cannot.

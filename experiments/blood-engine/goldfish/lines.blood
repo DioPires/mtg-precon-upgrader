@@ -71,35 +71,12 @@ pub struct Lacking {
     priv ways: Vec<Way>
     /// Where each thing's end.
     priv ends: Vec<u64>
-    /// The pieces of the line that lack, and where each is.
-    priv missing: Vec<(u64, Whereabouts)>
     /// The slots of the line that nothing fills.
     priv open: Vec<u64>
 }
 
-/// Where a piece is that is neither in the hand nor out as a spell (`card_zone`).
-@derive(Copy, Eq)
-priv enum Whereabouts {
-    Library
-    Graveyard
-    /// Out as a land, or the commander in the command zone: nothing brings it.
-    Elsewhere
-}
-
-/// A card in no zone that the game tracks is taken for one in the graveyard.
-priv fn whereabouts(
-    piece: goldfish.ids.CardId,
-    tables: Tables,
-    zones: Zones,
-    library: Library,
-) -> Whereabouts {
-    if library.held().contains(piece) { return .Library }
-    if zones.out.contains(piece) || piece == tables.commander { return .Elsewhere }
-    .Graveyard
-}
-
 pub fn Lacking.new() -> Lacking {
-    Lacking { ways: [], ends: [], missing: [], open: [] }
+    Lacking { ways: [], ends: [], open: [] }
 }
 
 priv fn Lacking.clear(mut lacking: Lacking) {
@@ -185,26 +162,23 @@ pub fn combo_costs(
     mut trace: Trace,
 ) {
     for line in tables.combo_lines {
-        if fixed_cost(line, zones) is .Some(fixed) {
-            lacking.clear()
-            if line.add_haste(zones, mut lacking) && line.add_supplies(tables, zones, library, mut lacking, mut trace) {
-                lacking.cheapest(fixed, mut costs, mut trace)
-            }
+        // One is out that has to be cast.
+        if line.from_hand.meets(zones.out_as_spell) { continue }
+        lacking.clear()
+        if line.add_haste(zones, mut lacking) && line.add_supplies(tables, zones, library, mut lacking, mut trace) {
+            lacking.cheapest(line.in_hand(zones), mut costs, mut trace)
         }
     }
 }
 
-/// What the pieces in the hand cost, or `.None` where one is out that has to be cast.
-priv fn fixed_cost(line: ComboLine, zones: Zones) -> Option<Cost> {
-    let fixed = Cost.nothing()
+/// What the pieces in the hand cost that are not out.
+priv fn ComboLine.in_hand(line: ComboLine, zones: Zones) -> Cost {
+    let to_cast = line.cards.among(zones.hand).without(zones.out_as_spell)
+    let cost = Cost.nothing()
     for piece in line.pieces {
-        if zones.out_as_spell.contains(piece.card) {
-            if piece.cast_from_hand { return .None }
-        } else if zones.hand.contains(piece.card) {
-            fixed = fixed.plus(piece.cost)
-        }
+        if to_cast.contains(piece.card) { cost = cost.plus(piece.cost) }
     }
-    .Some(fixed)
+    cost
 }
 
 /// A haste source for each piece that has to be ready and is not: false where there is
@@ -239,22 +213,27 @@ priv fn ComboLine.add_supplies(
     mut lacking: Lacking,
     mut trace: Trace,
 ) -> bool {
-    // Python finds out where every one of them is, and then looks for ways to have each.
-    lacking.missing.clear()
-    for place in 0..line.pieces.len() {
-        let piece = line.pieces[place].card
-        if zones.out_as_spell.contains(piece) || zones.hand.contains(piece) { continue }
-        trace.searches.zones += 1
-        lacking.missing.push((place, whereabouts(piece, tables, zones, library)))
-    }
-    for index in 0..lacking.missing.len() {
-        let (place, there) = lacking.missing[index]
-        for supply in line.pieces[place].supplies {
-            let reaches = match supply.role {
-                .Tutor => there == .Library,
-                .Recursion => there == .Graveyard,
-            }
-            if reaches && zones.hand.contains(supply.card) {
+    // Where every one of them is (`card_zone`), before any is looked for: in the library;
+    // out as a land, or the commander in the command zone, and nothing brings it; and in
+    // no zone that the game tracks, which is taken for the graveyard.
+    let missing = line.cards.without(zones.out_as_spell).without(zones.hand)
+    trace.searches.zones += missing.len()
+    let in_library = missing.among(library.held())
+    let gone = missing.without(in_library).without(zones.out)
+    gone.remove(tables.commander)
+    for piece in line.pieces {
+        if !missing.contains(piece.card) { continue }
+        let (role, suppliers) = if in_library.contains(piece.card) {
+            (goldfish.wire.Role.Tutor, piece.tutors)
+        } else if gone.contains(piece.card) {
+            (goldfish.wire.Role.Recursion, piece.recursions)
+        } else {
+            return false
+        }
+        // For most pieces none is in the hand: then no supply is looked at.
+        if !suppliers.meets(zones.hand) { return false }
+        for supply in piece.supplies {
+            if supply.role == role && zones.hand.contains(supply.card) {
                 lacking.ways.push(Way { cost: supply.cost, card: .Some(supply.card) })
             }
         }
@@ -278,13 +257,15 @@ pub fn assembly_costs(
     lacking.open.clear()
     for place in 0..line.slots.len() {
         trace.searches.slots += 1
-        if !line.slots[place].members.any({ card => zones.hand.contains(card) || zones.out.contains(card) }) {
+        let members = line.slots[place].members
+        if !members.meets(zones.hand) && !members.meets(zones.out) {
             lacking.open.push(place)
         }
     }
-    // The library is asked only for a tutor that is in the hand.
     for index in 0..lacking.open.len() {
-        for fetch in line.slots[lacking.open[index]].fetches {
+        let slot = line.slots[lacking.open[index]]
+        if !slot.tutors.meets(zones.hand) { return }
+        for fetch in slot.fetches {
             if zones.hand.contains(fetch.tutor) && library.held().contains(fetch.member) {
                 lacking.ways.push(Way { cost: fetch.cost, card: .Some(fetch.tutor) })
             }
