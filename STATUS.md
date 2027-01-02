@@ -8,7 +8,7 @@ Last updated: 2027-01-01.
 
 ## In progress
 
-- A port of three decks' simulations (anvil-chorus, zada-hedron-grinder, broodfire-hatchery) to the Blood language, for a shorter run time: since 2026-12-28, on the branch `worktree-blood-engine` (`experiments/blood-engine/` there), not merged. The owner asked on 2026-12-27 for shorter simulation runs, after the mana-engine migration, which is done.
+- A port of three decks' simulations (anvil-chorus, zada-hedron-grinder, broodfire-hatchery) to the Blood language, for a shorter run time: since 2026-12-28, not merged. From 2027-01-02 on the branch `worktree-blood-engine-2` (`experiments/blood-engine/` there; its state is in that folder's `roadmap.md`), which is being brought up to main's goldfish rules; the branch `worktree-blood-engine` is kept as the record of the work up to then. The owner asked on 2026-12-27 for shorter simulation runs, after the mana-engine migration, which is done.
 
 ## Waiting on the owner
 
