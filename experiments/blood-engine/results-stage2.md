@@ -3830,3 +3830,41 @@ The binary is `0ab5f4da...`, `--lto thin`, the same from three builds (`goldfish
 - Cycles fall about twice as much as instructions do. Why was not looked into.
 - It is the largest gain of a label in step 5's changes C, and all of it is work that Python does and could leave out as well: see "What of the gain is less work than Python's".
 - The run was begun once before, at 15:23 UTC, and stopped after 39 seconds, before it had written a sample, because a test had been started beside it. Nothing was measured by it and nothing of it is kept.
+
+#### `zones-1`: the zones read once for the lines that are priced together
+
+**Stated before it is measured. This label does less work than Python**, in something that nothing counts. Python reads the hand and the battlefield into sets anew for each assembly line and for the combo lines (exporter 7523, 7524, 7686, 7691), though nothing moves between them: in `gate_costs` all lines are priced one after another, and at the end of a turn only the pool is asked between them. The port did the same (`Zones.of` in `Game.price_combos` and `Game.price_assembly`). Now `Game.find_holds` and `Game.play_turn` read them once and hand them on. Each line is still priced, in the same order; no answer, question or counter can change. It rests on decisions 5 and 8, and Python could do the same.
+
+On anvil-chorus, with one assembly line and no combo, nothing is expected: its zones were read once before too.
+
+The binary is `a7077519...`, `--lto thin`, the same from three builds (`goldfish_builds_step5_zones-1_run1.txt`).
+
+| Held | Result | Raw |
+|---|---|---|
+| Parity, questions and the counters, and the figures, the export's 10,000 games and 100,000 further ones, a deck | equal in every game of the three decks, the 47 counters; the tries 1 to Python's | `goldfish_parity_step5_zones-1_{deck}_run1.json`, `.txt` |
+| The same answers as `fetches-1`, 100,000 games a deck off the binary's own shuffles, records and figures | the same bytes, 6 of 6 | `goldfish_same_answers_step5_zones-1_run1.txt` |
+| The tests of the binary, 10,000 games and 40 random decks a draw; each trace, both kinds of deal and the audit, byte for byte as `fetches-1`'s, the tries included | 1,288 passed | `goldfish_acceptance_step5_zones-1_run1.txt` |
+| 7 edits, the same | each fails at an assertion | `mutations_goldfish_step5_zones-1_run1.txt` |
+
+**Against `fetches-1`**, 2027-01-01, 15:48 to 16:04 UTC, the first sample at a load of 10.4: 40 pairs of each kind a deck, answers of figures, as settled before. `goldfish_pairs_step5_fetches-1_zones-1_run1.json`, `.txt`.
+
+|  | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Load before a sample | 6 to 10 | 6 to 10 | 7 to 11 |
+| **Cycles** | **-0.09%** (-1.10 to +0.74) | **-8.00%** (-9.07 to -7.34) | **-5.71%** (-6.55 to -4.42) |
+| control | -0.16% (-0.58 to +0.22) | -0.52% (-1.13 to +0.80) | -0.03% (-0.54 to +1.01) |
+| **Verdict, by cycles; by CPU time** | **within the noise**; within the noise | **gain**; gain | **gain**; gain |
+| Instructions | +0.06% (+0.02 to +0.08) | -3.28% (-3.31 to -3.25) | -3.91% (-3.94 to -3.86) |
+| control | -0.01% (-0.03 to +0.02) | -0.02% (-0.05 to +0.01) | 0.00% (-0.04 to +0.03) |
+| CPU time | -0.45% (-1.17 to +0.95) | -8.06% (-8.73 to -7.04) | -5.55% (-6.73 to -4.25) |
+| control | -0.27% (-0.91 to +0.52) | -0.68% (-1.49 to +0.84) | -0.10% (-0.53 to +1.19) |
+| Wall time | -0.20% (-1.58 to +1.34) | -7.97% (-9.41 to -6.71) | -5.45% (-6.73 to -3.79) |
+| control | -0.30% (-1.24 to +0.73) | -0.85% (-1.91 to +1.13) | -0.03% (-1.01 to +1.84) |
+| Peak memory | +0.56% (-8.35 to +4.39) | +0.11% (-2.03 to +5.37) | +3.00% (0.00 to +7.57) |
+| control | -0.05% (-4.00 to +0.24) | -1.58% (-6.01 to +1.02) | -0.43% (-3.38 to +1.57) |
+| Medians, before and now: cycles, billion | 4.18 and 4.21 | 8.88 and 8.16 | 10.28 and 9.73 |
+| instructions, billion | 15.02 and 15.03 | 33.80 and 32.70 | 33.08 and 31.78 |
+| CPU time, s; peak, MiB | 1.00 and 1.00; 13.3 and 13.4 | 2.13 and 1.97; 15.1 and 15.0 | 2.44 and 2.32; 17.5 and 17.8 |
+| Allocations a game, after a chunk's first; their kB | 9.61 and 9.61; 2.9 and 2.9 | 13.98 and 13.98; 3.3 and 3.3 | 78.50 and 78.50; 10.5 and 10.5 |
+
+- **Kept: fewer cycles on zada-hedron-grinder and broodfire-hatchery, each interval wholly below the control's**, 8.0% and 5.7%, that is 1.09x and 1.06x; anvil-chorus within the noise, as was expected.

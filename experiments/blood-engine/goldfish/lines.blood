@@ -5,7 +5,8 @@
 namespace goldfish
 
 /// The zones of a game as a check reads them. With a spell being cast, as they will
-/// stand once it is on the battlefield (`gate_costs`).
+/// stand once it is on the battlefield (`gate_costs`). Read once for all the lines that
+/// are priced together.
 pub struct Zones {
     priv hand: goldfish.ids.CardSet
     /// Every permanent's card, and the lands left out.

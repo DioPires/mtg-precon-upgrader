@@ -145,8 +145,9 @@ def no_more_than_the_games(figures: Figures, *_) -> Iterator[str]:
 
 
 # game.blood: `cast_one` has "game.commander_out = true", `play_turn` "game.combo_ready = game.pays_one()" under
-# "!game.combo_ready", and "game.assembled[index] = turn" after "game.assembled[index] != 0 { continue }"; nothing but
-# `Game.play`, as a game begins, puts one back. `meaningful_board` is of the pressure, the threats and the commander
+# "if combo_open", which asks for "!game.combo_ready", and "game.assembled[index] = turn" after
+# "game.assembled[index] != 0 { continue }"; nothing but `Game.play`, as a game begins, puts one back.
+# `meaningful_board` is of the pressure, the threats and the commander
 # ("pressure >= least || threats >= 2 || game.commander_out && pressure + 1 >= least"), none of which falls
 # (`never_behind_the_turn_before`).
 def what_stays_true(figures: Figures, *_) -> Iterator[str]:
@@ -158,7 +159,8 @@ def what_stays_true(figures: Figures, *_) -> Iterator[str]:
                 yield f"{field} of turn {turn}: {games}, after {before} the turn before"
 
 
-# game.blood, `play_turn`: "if !tables.combo_lines.is_empty() && !game.combo_ready".
+# game.blood, `play_turn`: "if combo_open", by `Game.combo_is_open`:
+# "!tables.combo_lines.is_empty() && !game.combo_ready".
 def no_combo_without_a_line(figures: Figures, tables: Tables, _: int) -> Iterator[str]:
     if not tables.combo_lines and any(figures.combo_lethal):
         yield f"combo_lethal: {figures.combo_lethal}, of a deck with no combo line"

@@ -141,6 +141,43 @@ EDITS = {
              "        let fetches: view Vec<Fetch> = line.slots[lacking.open[index]].fetches\n"
              "        for back in 1..=fetches.len() {\n            let fetch = fetches[fetches.len() - back]\n"),),
     },
+    "zones-1": {
+        "no edit": (),
+        "the zones before the turn's attack": (
+            ("game", "    game.attack(tables, turn)\n", ""),
+            ("game", "game.hand, .None, turn, combo_open)\n",
+             "game.hand, .None, turn, combo_open)\n    game.attack(tables, turn)\n")),
+        "the zones without the spell being cast": (
+            ("game", "game.hand, cast, game.pool.turn, combo_open", "game.hand, .None, game.pool.turn, combo_open"),),
+        "the holds' zones as an assembly line reads them": (
+            ("game", "game.hand, cast, game.pool.turn, combo_open", "game.hand, cast, game.pool.turn, false"),),
+        "the turn's zones as an assembly line reads them": (
+            ("game", "game.hand, .None, turn, combo_open", "game.hand, .None, turn, false"),),
+        "the zones of the turn before": (
+            ("game", "game.hand, .None, turn, combo_open", "game.hand, .None, turn - 1, combo_open"),),
+        "a combo is asked for once it was ready": (
+            ("game", "!tables.combo_lines.is_empty() && !game.combo_ready", "!tables.combo_lines.is_empty()"),),
+        "the assembly lines before the combo": (
+            ("game", """    if combo_open {
+        game.price_combos(tables, zones)
+        game.gates.add(game.costs)
+    }
+    for line in 0..tables.lines.len() {
+        if game.assembled[line] != 0 { continue }
+        game.price_assembly(tables, line, zones)
+        game.gates.add(game.costs)
+    }
+""", """    for line in 0..tables.lines.len() {
+        if game.assembled[line] != 0 { continue }
+        game.price_assembly(tables, line, zones)
+        game.gates.add(game.costs)
+    }
+    if combo_open {
+        game.price_combos(tables, zones)
+        game.gates.add(game.costs)
+    }
+"""),),
+    },
 }
 RUNNER = """
 import sys
