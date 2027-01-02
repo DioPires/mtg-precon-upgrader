@@ -604,6 +604,23 @@ def test_a_way_to_complete_a_line_that_a_later_one_betters_is_left_out(with_line
         "30", "2W", "2W"]
 
 
+@pytest.mark.parametrize("hand, library, turns", [(1, [], set()), (0, [1], set()), (0, [1, 1], {1}), (0, [0, 1], {1})],
+                         ids=["dealt", "drawn", "drawn with a second copy left", "left"])
+def test_a_line_s_card_that_is_cast_is_looked_for_in_the_library(with_lines, hand, library, turns):
+    # The line's one card is a spell for nothing, no permanent: it is cast the turn it is in the hand, and is out of
+    # every zone that the line looks in. The tutor for it, {W}, is never paid: no land. The pool is asked for it in
+    # each turn that ends with a copy left to find.
+    card, tutor, blank, _ = OTHERS
+    game = game_of_a_hand(
+        with_lines, [card] * hand + [tutor], {
+            card: dict(cost=FREE, search=None, is_permanent=False, is_creature=False), tutor: dict(reserved=True),
+            **{number: dict(cost=replace(FREE, generic=30)) for number in (blank, TABLES.commander)}},
+        library=[blank] * 10 + [card if each else blank for each in reversed(library)], assembly_lines=[AssemblyLine(
+            slots=[[card]], fetches=[[Fetch(tutor=tutor, member=card, cost=replace(FREE, W=1))]])])
+    assert {int(question.split(" ")[1][0]) for question in game.work.questions
+            if question.startswith("can") and question.split(" ")[2] == "0W"} == turns
+
+
 def test_no_payment_keeps_each_of_two_lines(with_lines):
     # Turn 1: {W} and {U} are there, a tutor in the hand completes one line for {W} and another the other for {U}. The
     # {1} spell can be paid beside either, but every payment of it takes one of the two: it is not cast. At the turn's
@@ -1290,5 +1307,5 @@ def test_a_number_becomes_an_id_in_one_place():
     # declaration and calls, and every use of a `Numbers`, without which none of them can be called.
     assert times_named("card_at") == {"tables": 20}
     assert times_named("cards_at") == {"tables": 11}
-    assert times_named("card_set") == {"tables": 19}
-    assert times_named("numbers") == {"deals": 5, "ids": 6, "tables": 83, "trace": 6}     # trace: its own list
+    assert times_named("card_set") == {"tables": 20}
+    assert times_named("numbers") == {"deals": 3, "ids": 6, "tables": 86, "trace": 6}     # trace: its own list

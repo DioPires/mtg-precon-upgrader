@@ -64,7 +64,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
 /// The games of one chunk.
 priv fn play(tables: Tables, deals: goldfish.wire.Deals, trace: goldfish.wire.Trace) -> Records fails { Refusal } {
     let dealer = Dealer.new(deals, tables)?
-    let game = Game.new(trace)
+    let game = Game.new(tables, trace)
     let records = Records.new()
     for _ in 0..deals.games() {
         game.play(tables, deals, mut dealer, mut records)?

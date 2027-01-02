@@ -3868,3 +3868,43 @@ The binary is `a7077519...`, `--lto thin`, the same from three builds (`goldfish
 | Allocations a game, after a chunk's first; their kB | 9.61 and 9.61; 2.9 and 2.9 | 13.98 and 13.98; 3.3 and 3.3 | 78.50 and 78.50; 10.5 and 10.5 |
 
 - **Kept: fewer cycles on zada-hedron-grinder and broodfire-hatchery, each interval wholly below the control's**, 8.0% and 5.7%, that is 1.09x and 1.06x; anvil-chorus within the noise, as was expected.
+
+#### `library-1`: which cards the library holds, kept as they leave it
+
+**Stated before it is measured. This label does the same counted work faster.** For each piece that a combo line lacks Python goes through the library until it finds it (`card_zone`, exporter 6002), and so did the port: 734 times a game on zada-hedron-grinder. Each piece is still looked for, and counted, as often; but the question is put to a set, which is kept up to date as cards are drawn, taken, hatched or put under the library. What is kept is a count of each card's copies and the set of those with any, so a basic land of many copies is gone with its last. That is a running state in place of a search, as decision 7 has it for sums, over a look-up of the kind of decision 8.
+
+**A new abstraction, `Library` (`library.blood`)**: the cards and that set in one type, whose six functions (`begin`, `draw`, `take`, `dig`, `put_under`, and `leaves` under them) are all that changes either. `Game.library` was a list that three files changed. The copies of each card in the deck were counted by `Dealer` for each chunk; `Tables` has them now, and both read them there. The order in which a request's faults are refused stays as it was.
+
+The binary is `dbcaa338...`, `--lto thin`, the same from three builds (`goldfish_builds_step5_library-1_run1.txt`).
+
+| Held | Result | Raw |
+|---|---|---|
+| Parity, questions and the counters, and the figures, the export's 10,000 games and 100,000 further ones, a deck | equal in every game of the three decks, the 47 counters; the tries 1 to Python's | `goldfish_parity_step5_library-1_{deck}_run1.json`, `.txt` |
+| The same answers as `zones-1`, 100,000 games a deck off the binary's own shuffles, records and figures | the same bytes, 6 of 6 | `goldfish_same_answers_step5_library-1_run1.txt` |
+| The tests of the binary, 10,000 games and 40 random decks a draw; each trace, both kinds of deal and the audit, byte for byte as `zones-1`'s, the tries included | 1,288 passed | `goldfish_acceptance_step5_library-1_run1.txt` |
+| 13 edits, the same | 11 fail at an assertion, two of them on a test written for them; one stops the binary (a count of copies under nothing) and is not counted; one changes nothing that can be seen | `mutations_goldfish_step5_library-1_run1.txt`, `_run2.txt` |
+
+**Against `zones-1`**, 2027-01-01, 16:04 to 16:18 UTC, the first sample at a load of 9.6: 40 pairs of each kind a deck, answers of figures, as settled before. `goldfish_pairs_step5_zones-1_library-1_run1.json`, `.txt`.
+
+|  | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Load before a sample | 8 to 13 | 7 to 13 | 6 to 19 |
+| **Cycles** | **+0.86%** (-0.35 to +2.09) | **-9.88%** (-10.76 to -9.02) | **-0.90%** (-1.25 to -0.23) |
+| control | +0.41% (-0.21 to +1.43) | -0.30% (-1.87 to +1.31) | +0.40% (-0.08 to +1.34) |
+| **Verdict, by cycles; by CPU time** | **within the noise**; within the noise | **gain**; gain | **gain**; gain |
+| Instructions | +0.18% (+0.14 to +0.22) | -9.07% (-9.12 to -9.03) | -0.43% (-0.48 to -0.42) |
+| control | 0.00% (-0.04 to +0.01) | 0.00% (-0.08 to +0.03) | +0.01% (-0.01 to +0.06) |
+| CPU time | +0.88% (-0.34 to +2.33) | -9.63% (-10.67 to -8.69) | -0.76% (-1.41 to -0.24) |
+| control | +0.83% (-0.60 to +1.84) | -0.32% (-2.26 to +1.34) | +0.67% (-0.19 to +1.59) |
+| Wall time | +0.90% (-0.83 to +2.77) | -9.63% (-11.26 to -7.09) | -0.71% (-2.02 to -0.07) |
+| control | +1.01% (-0.38 to +2.53) | -0.95% (-3.61 to +1.60) | +1.11% (-0.14 to +2.45) |
+| Peak memory | +0.37% (-4.29 to +9.89) | -0.37% (-12.04 to +5.50) | +2.03% (0.00 to +4.03) |
+| control | -2.50% (-9.11 to +5.85) | -3.01% (-9.18 to 0.00) | -0.33% (-3.30 to +4.68) |
+| Medians, before and now: cycles, billion | 4.16 and 4.18 | 8.02 and 7.20 | 9.49 and 9.38 |
+| instructions, billion | 15.01 and 15.04 | 32.66 and 29.69 | 31.74 and 31.59 |
+| CPU time, s; peak, MiB | 0.99 and 1.00; 13.3 and 13.3 | 1.91 and 1.71; 14.8 and 13.3 | 2.24 and 2.21; 17.4 and 17.5 |
+| Allocations a game, after a chunk's first; their kB | 9.61 and 9.61; 2.9 and 2.9 | 13.98 and 13.98; 3.3 and 3.3 | 78.50 and 78.50; 10.5 and 10.5 |
+
+- **Kept: fewer cycles on zada-hedron-grinder, 9.9%, 1.11x, and on broodfire-hatchery, 0.9%, 1.01x**, the interval of each wholly below the control's; anvil-chorus within the noise. Its 0.2% more instructions are the keeping of the set, which is asked for nothing there: no line of that deck has a tutor.
+- *The edit that nothing shows*, a card that hatches still held to be in the library: a card that hatches stays on the battlefield for the rest of the game, and a line looks there first. So no answer can tell in these decks, and no test was written.
+- The two tests are `test_a_line_s_card_that_is_cast_is_looked_for_in_the_library`, a card of a line that is cast and out of every zone: dealt in the hand, drawn, drawn with a second copy left, and not drawn yet. The expected turns are worked out by hand, and Python gives them too. They say what each label holds, so each runs them.

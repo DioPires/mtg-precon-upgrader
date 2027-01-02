@@ -6,8 +6,7 @@
 namespace goldfish
 
 pub struct Game {
-    /// Drawn from the end.
-    pub library: Vec<goldfish.ids.CardId>
+    pub library: Library
     priv hand: Vec<goldfish.ids.CardId>
     pub board: Board
     pub pool: Pool
@@ -33,6 +32,8 @@ pub struct Game {
     priv candidates: Vec<CastOrder>
     priv ways: Vec<TapWay>
     priv found: Vec<goldfish.ids.CardId>
+    /// A library as it is dealt, before it is the game's.
+    priv dealt: Vec<goldfish.ids.CardId>
     priv lacking: Lacking
     /// What each line still open costs, whether or not the pool can pay it.
     priv gates: Holds
@@ -46,9 +47,9 @@ pub struct Game {
     priv costs: Vec<Cost>
 }
 
-pub fn Game.new(level: goldfish.wire.Trace) -> Game {
+pub fn Game.new(tables: Tables, level: goldfish.wire.Trace) -> Game {
     Game {
-        library: [],
+        library: Library.new(tables),
         hand: [],
         board: Board.new(),
         pool: Pool.new(),
@@ -65,6 +66,7 @@ pub fn Game.new(level: goldfish.wire.Trace) -> Game {
         candidates: [],
         ways: [],
         found: [],
+        dealt: [],
         lacking: Lacking.new(),
         gates: Holds.new(),
         reached: Holds.new(),
@@ -94,8 +96,10 @@ pub fn Game.play(
     game.trace.begin()
     dealer.next_game()
     game.hand.clear()
-    game.library.clear()
-    if !dealer.dealt(deals, tables, mut game.hand, mut game.library)? {
+    game.dealt.clear()
+    if dealer.dealt(deals, tables, mut game.hand, mut game.dealt)? {
+        game.library.begin(tables, mut game.dealt, game.hand)
+    } else {
         game.mulligan(tables, deals, mut dealer)?
         dealer.check_used(deals)?
     }
@@ -118,9 +122,10 @@ priv fn Game.mulligan(
 ) fails { Refusal } {
     let mulligans: u64 = 0
     loop {
-        game.library.clear()
         game.hand.clear()
-        dealer.shuffled(deals, tables, mut game.library)?
+        game.dealt.clear()
+        dealer.shuffled(deals, tables, mut game.dealt)?
+        game.library.begin(tables, mut game.dealt, game.hand)
         for _ in 0..SEVEN { game.draw() }
         let wanted = game.should_mulligan(tables)       // asked of the third hand too
         if !wanted || mulligans == 2 { break }
@@ -129,8 +134,7 @@ priv fn Game.mulligan(
     if mulligans == 2 {
         let card = game.card_to_bottom(tables)
         game.discard(card)
-        let bottomed = game.library.insert_copy(0, card) catch { NotFound => assert false }
-        bottomed
+        game.library.put_under(card)
     }
 }
 
@@ -180,7 +184,7 @@ priv fn Game.card_to_bottom(mut game: Game, tables: Tables) -> goldfish.ids.Card
 
 /// Draws a card while there is one.
 pub fn Game.draw(mut game: Game) {
-    if game.library.try_pop() is .Some(card) {
+    if game.library.draw() is .Some(card) {
         game.hand.push(card)
     }
 }
@@ -246,7 +250,7 @@ priv fn Game.play_land(mut game: Game, tables: Tables, turn: u32) fails { Refusa
         let found = game.crack(tables, search)
         let fetch_land = game.board.put_land(tables, land, false, turn)
         if found is .Some(target) {
-            let _ = game.library.try_remove(target.place)
+            game.library.take(target.place)
             game.board.leave_last(fetch_land)?
             let _ = game.board.put_land(tables, target.land, target.tapped, turn)
         }
@@ -511,7 +515,7 @@ pub fn Game.trigger_times(mut game: Game, doubler: goldfish.ids.CardSet) -> u32 
 /// or none where there is none (`select_ramp_targets`).
 priv fn Game.take_land(mut game: Game, tables: Tables, search: LandSearch, to_battlefield: bool) {
     let .Some(best) = game.best_land(tables, search, to_battlefield) else { return }
-    let _ = game.library.try_remove(best.1)
+    game.library.take(best.1)
     game.found.push(best.0.land)
 }
 
@@ -528,8 +532,8 @@ priv fn Game.best_land(
     let best: Option<LandScore> = .None
     let at: u64 = 0
     let present: Option<Colours> = .None        // what our lands make, once there is a land to find
-    for place in 0..game.library.len() {
-        let id = game.library[place]
+    for place in 0..game.library.cards().len() {
+        let id = game.library.cards()[place]
         let card = tables.cards.at(id)
         if !card.library_land || search.basic_only && !card.library_basic { continue }
         if !search.types.is_empty() && !search.types.meets(card.library_types) { continue }

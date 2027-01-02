@@ -76,6 +76,12 @@ pub fn CardTable.set<T>(mut table: CardTable<T>, card: CardId, move row: T) {
     table.rows[card.raw.to_u64()] = move row
 }
 
+/// Its rows are those of the other, a table of as many.
+pub fn CardTable.become<T: std.Copy>(mut table: CardTable<T>, other: CardTable<T>) {
+    table.rows.clear()
+    table.rows.append_copy(other.rows)
+}
+
 /// A row for each permanent of a game, `blank` until it is set.
 pub struct PermanentTable<T: std.Copy> {
     priv rows: Vec<T>

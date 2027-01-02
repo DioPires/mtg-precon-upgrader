@@ -178,6 +178,31 @@ EDITS = {
     }
 """),),
     },
+    "library-1": {
+        "no edit": (),
+        "a card drawn is held on": (
+            ("library", "else { return .None }\n    library.leaves(card)\n", "else { return .None }\n"),),
+        "a card taken is held on": (("library", "is .Some(card) { library.leaves(card) }", "is .Some(card) {}"),),
+        "a card that hatches is held on": (
+            ("library", "            library.leaves(card)\n            break\n", "            break\n"),),
+        "a card put under it is not held": (("library", "    library.held.insert(card)\n", ""),),
+        "a card put under it is not counted": (
+            ("library", "    library.copies.set(card, library.copies.at(card).to_owned() + 1)\n", ""),),
+        "a card is gone with its first copy": (("library", "if left == 0 { library.held", "if true { library.held"),),
+        "a card is never gone": (("library", "if left == 0 { library.held", "if false { library.held"),),
+        "another library holds what the one before did": (("library", "    library.held = tables.deck\n", ""),),
+        "another library counts on from the one before": (
+            ("library", "    library.copies.become(tables.copies)\n", ""),),
+        "the hand that is dealt is held": (("library", "    for card in out { library.leaves(card) }\n", ""),),
+        "the cards passed over by a hatch are lost": (
+            ("library", "    passed.append_copy(library.cards)\n    library.cards = move passed\n", ""),),
+        "the cards passed over by a hatch are put back on top": (
+            ("library", "    passed.append_copy(library.cards)\n    library.cards = move passed\n",
+             "    for back in 1..=passed.len() { library.cards.push(passed[passed.len() - back]) }\n"),),
+        "the topmost card passed over lies highest": (
+            ("library", "    passed.append_copy(library.cards)\n",
+             "    passed.reverse()\n    passed.append_copy(library.cards)\n"),),
+    },
 }
 RUNNER = """
 import sys

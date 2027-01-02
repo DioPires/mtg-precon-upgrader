@@ -1,0 +1,46 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_label.py library-1
+Settings: 320 games, 2 random decks a draw; untimed
+Fri Jan  1 14:32:30 UTC 2027
+14:32  up 15 days,  5:33, 12 users, load averages: 40.08 31.73 27.59
+no edit: SURVIVES
+      631 passed, 6613 deselected in 272.73s (0:04:32)
+a card drawn is held on: fails at an assertion
+      1 failed, 28 passed, 6613 deselected in 29.55s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_deck_drawn_at_random[library-1-zada-hedron-grinder-with_lines-0]: AssertionError: chunk 0 assert "dict{'lands'...ssembled':[]}" == "dict{'lands'...ssembled':[]}" Skipping 3186 identical leading characters in diff, use -v to show Skipping 37 identical trailing characters in diff, us
+a card taken is held on: fails at an assertion
+      1 failed, 34 passed, 6613 deselected in 32.17s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_deck_drawn_at_random[library-1-broodfire-hatchery-with_lines-0]: AssertionError: chunk 0 assert "dict{'lands'...1,9:2,10:4}]}" == "dict{'lands'...1,9:2,10:4}]}" Skipping 2743 identical leading characters in diff, use -v to show Skipping 83 identical trailing characters in diff, us
+a card that hatches is held on: SURVIVES
+      631 passed, 6613 deselected in 161.37s (0:02:41)
+a card put under it is not held: fails at an assertion
+      1 failed, 203 passed, 6613 deselected in 215.94s (0:03:35)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_without_one_field[library-1-zada-hedron-grinder-cards.mulligan_keep]: AssertionError: assert False + where False = answers(Request(version=1, trace='digest', tables=Tables(turns=10, lethal_damage=40, meaningful_pressure=6, commander=75, comm...1, 68, 19, 47, 39, 56, 43, 47, 57, 50, 26,
+a card put under it is not counted: RAISES, no assertion fails
+      45 failed, 586 passed, 6613 deselected in 212.86s (0:03:32)
+      RAISED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[library-1-broodfire-hatchery]: CalledProcessError: Command '[PosixPath('$TMP/tmp.X/5/goldfish')]' returned non-zero exit status 101.
+a card is gone with its first copy: SURVIVES
+      631 passed, 6613 deselected in 119.34s (0:01:59)
+a card is never gone: fails at an assertion
+      1 failed, 28 passed, 6613 deselected in 20.17s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_deck_drawn_at_random[library-1-zada-hedron-grinder-with_lines-0]: AssertionError: chunk 0 assert "dict{'lands'...ssembled':[]}" == "dict{'lands'...ssembled':[]}" Skipping 3186 identical leading characters in diff, use -v to show Skipping 37 identical trailing characters in diff, us
+another library holds what the one before did: fails at an assertion
+      1 failed, 8 passed, 6613 deselected in 5.36s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[library-1-zada-hedron-grinder]: AssertionError: chunk 0 assert {'lands': [{'...]}, ...], ...} == {} Left contains 9 more items: {'assembled': [[0, 0, 0, 1, 1, 1, 2, 2, 4, 4], [0, 0, 0, 0, 0, 1, 2, 2, 3, 4]], 'available_mana': [{'counts': [2, 49, 9]
+another library counts on from the one before: fails at an assertion
+      41 failed, 41 passed, 6613 deselected in 18.03s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_small_answer_as_it_is_written[library-1]: AssertionError: blood trap: integer_overflow in goldfish:goldfish.Library.leaves at library.blood:80 backtrace: #0 0x100b2b330 #1 0x100afe7a0 #2 0x100b23080 #3 0x100b0a88c #4 main (0x100b6bd38) #5 0x189954f8c assert
+the hand that is dealt is held: SURVIVES
+      631 passed, 6613 deselected in 152.52s (0:02:32)
+the cards passed over by a hatch are lost: fails at an assertion
+      1 failed, 16 passed, 6613 deselected in 10.21s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[library-1-broodfire-hatchery]: AssertionError: chunk 0 assert {'lands': [{'...]}, ...], ...} == {} Left contains 8 more items: {'assembled': [[0, 0, 0, 0, 0, 0, 1, 2, 3, 3], [0, 0, 0, 0, 0, 0, 0, 0, 2, 2]], 'available_mana': [{'counts': [52, 7, 1]
+the cards passed over by a hatch are put back on top: fails at an assertion
+      1 failed, 16 passed, 6613 deselected in 11.22s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[library-1-broodfire-hatchery]: AssertionError: chunk 0 assert {'lands': [{'...]}, ...], ...} == {} Left contains 10 more items: {'assembled': [[0, 0, 0, 0, 0, 1, 3, 4, 6, 7], [0, 0, 0, 0, 0, 0, 0, 1, 2, 2]], 'available_mana': [{'counts': [52, 7, 1
+the topmost card passed over lies highest: fails at an assertion
+      1 failed, 16 passed, 6613 deselected in 11.52s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[library-1-broodfire-hatchery]: AssertionError: chunk 0 assert {'lands': [{'...]}, ...], ...} == {} Left contains 7 more items: {'assembled': [[0, 0, 0, 0, 0, 0, 1, 2, 3, 3], [0, 0, 0, 0, 0, 0, 0, 0, 2, 2]], 'available_mana': [{'counts': [52, 7, 1]
+Exit code: 0
+Fri Jan  1 14:54:52 UTC 2027
+14:54  up 15 days,  5:55, 13 users, load averages: 10.67 18.47 25.04
+Afterwards: names of the host and of temporary files masked.

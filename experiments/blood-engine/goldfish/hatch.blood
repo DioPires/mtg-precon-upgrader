@@ -310,18 +310,7 @@ priv fn Game.hatch_one(
     ready_from: Option<u32>,
 ) -> Option<goldfish.ids.CardId> {
     game.trace.searches.hatches += 1
-    let passed: Vec<goldfish.ids.CardId> = []
-    let hit: Option<goldfish.ids.CardId> = .None
-    while game.library.try_pop() is .Some(card) {
-        if engine.creatures.contains(card) {
-            hit = .Some(card)
-            break
-        }
-        passed.push(card)
-    }
-    passed.append_copy(game.library)
-    game.library = move passed
-    let .Some(card) = hit else { return .None }
+    let .Some(card) = game.library.dig(engine.creatures) else { return .None }
     game.resolve(tables, card)
     if ready_from is .Some(turn) { game.board.make_ready(card, turn, mut game.trace) }
     .Some(card)

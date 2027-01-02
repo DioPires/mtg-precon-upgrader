@@ -28,7 +28,7 @@ from collections import Counter
 from pathlib import Path
 
 SOURCE = Path(sys.argv[1] if sys.argv[1:] else "experiments/blood-engine/goldfish")
-FILES = "game hatch combat casts holds lines payments pool board mana deals".split()
+FILES = "game hatch combat library casts holds lines payments pool board mana deals".split()
 EXIT = re.compile(r"\b(return|break|continue)\b|\.any\(|&&|\|\|")
 LOOP = re.compile(r"(^|= )(for|loop|while)\b")       # not the word in a message
 VERDICTS = [
@@ -112,7 +112,7 @@ VERDICTS = [
     ('game', 2, 'for _ in 0..each.draws * times { game.draw() }', 0, 'loop', ''),
     ('game', 1, 'let .Some(best) = game.best_land(tables, search, to_battlefield) else { return }',
      4744, 'stops', 'no land to find'),
-    ('game', 1, 'for place in 0..game.library.len() {', 0, 'loop', ''),
+    ('game', 1, 'for place in 0..game.library.cards().len() {', 0, 'loop', ''),
     ('game', 2, 'if !card.library_land || search.basic_only && !card.library_basic { continue }',
      4736, 'stops', 'fits'),
     ('game', 2, 'if !search.types.is_empty() && !search.types.meets(card.library_types) { continue }',
@@ -198,9 +198,7 @@ VERDICTS = [
     ('hatch', 1, 'for _ in 0..count {', 0, 'loop', ''),
     ('hatch', 2, 'if game.eggs.hatches_left == 0 { return }', 9301, 'stops', "the turn's most"),
     ('hatch', 2, 'let .Some(card) = hatched else { return }', 9307, 'stops', 'no creature left'),
-    ('hatch', 1, 'while game.library.try_pop() is .Some(card) {', 0, 'loop', ''),
-    ('hatch', 3, 'break', 8771, 'stops', 'the first creature'),
-    ('hatch', 1, 'let .Some(card) = hit else { return .None }', 8774, 'stops', 'no creature in the library'),
+    ('hatch', 1, 'let .Some(card) = game.library.dig(engine.creatures) else { return .None }', 8774, 'stops', 'no creature in the library'),
     ('hatch', 1, 'for card in engine.combat_hatches {', 0, 'loop', ''),
     ('hatch', 2, 'if !out.contains(card) { continue }',
      9338, 'otherwise', 'the names that are out: a list gone through'),
@@ -264,6 +262,10 @@ VERDICTS = [
     ('combat', 1, 'for id in attackers {', 0, 'loop', ''),
     ('combat', 2, 'if !card.vigilance && card.taps_for_mana { spent.push(id) }',
      10531, 'form', 'the fields of a filter'),
+    ('library', 1, 'for card in out { library.leaves(card) }', 0, 'loop', ''),
+    ('library', 1, 'let .Some(card) = library.cards.try_pop() else { return .None }', 8355, 'stops', 'none is left'),
+    ('library', 1, 'while library.cards.try_pop() is .Some(card) {', 0, 'loop', ''),
+    ('library', 3, 'break', 8771, 'stops', 'the first creature'),
     ('casts', 1, 'for reducer in tables.reducers {', 0, 'loop', ''),
     ('casts', 2, 'if copies > 0 && matched.contains(spell) {', 5548, 'stops', 'no copy out: the next reducer'),
     ('casts', 1, 'if tappers.is_empty() || cost.total == 0 {', 5638, 'stops', 'no units, or a total of 0'),
@@ -316,7 +318,7 @@ VERDICTS = [
     ('lines', 1, 'for permanent in board.permanents {', 0, 'loop', ''),
     ('lines', 2, 'if permanent.kind is .Land || !for_combo { continue }',
      7523, 'otherwise', 'the sets are filled in one pass; an assembly line reads two of them'),
-    ('lines', 1, 'if library.contains(piece) { return .Library }', 6002, 'stops', 'card_zone, in its order'),
+    ('lines', 1, 'if library.held().contains(piece) { return .Library }', 6002, 'stops', 'card_zone, in its order'),
     ('lines', 1, 'if zones.out.contains(piece) || piece == tables.commander { return .Elsewhere }',
      6006, 'otherwise', 'card_zone; exile and the command zone supply nothing'),
     ('lines', 1, 'if from == lacking.ways.len() { return false }', 7630, 'stops', 'no way for it'),
@@ -354,8 +356,7 @@ VERDICTS = [
      7688, 'stops', 'any'),
     ('lines', 1, 'for index in 0..lacking.open.len() {', 0, 'loop', ''),
     ('lines', 2, 'for fetch in line.slots[lacking.open[index]].fetches {', 0, 'loop', ''),
-    ('lines', 3, 'if zones.hand.contains(fetch.tutor) && library.contains(fetch.member) {',
-     7697, 'otherwise', 'and, in this order; the library gone through, where Python has made a set of it (7690)'),
+    ('lines', 3, 'if zones.hand.contains(fetch.tutor) && library.held().contains(fetch.member) {', 7697, 'stops', 'and'),
     ('lines', 2, 'if !lacking.close() { return }', 7698, 'stops', 'no tutor for the slot'),
     ('payments', 1, 'for number in 0..payments.found.len() / need {', 0, 'loop', ''),
     ('payments', 1, 'for mana in pool.mana {', 0, 'loop', ''),
@@ -538,7 +539,6 @@ VERDICTS = [
     ('mana', 2, 'if cost.pips[pip] > other.pips[pip] { return false }', 7336, 'stops', 'all'),
     ('deals', 1, 'if !(deals is .Dealt { .. }) && tables.decklist.len() < SEVEN {',
      0, 'form', 'which deals a request has'),
-    ('deals', 1, 'for card in tables.decklist {', 0, 'loop', ''),
     ('deals', 1, 'let .Dealt { games } = deals else { return false }', 0, 'form', 'which deals a request has'),
     ('deals', 1, 'let .Orders { games } = deals else { return }', 0, 'form', 'which deals a request has'),
     ('deals', 1, 'for number in numbers {', 0, 'loop', ''),

@@ -91,9 +91,9 @@ priv fn whereabouts(
     piece: goldfish.ids.CardId,
     tables: Tables,
     zones: Zones,
-    library: Vec<goldfish.ids.CardId>,
+    library: Library,
 ) -> Whereabouts {
-    if library.contains(piece) { return .Library }
+    if library.held().contains(piece) { return .Library }
     if zones.out.contains(piece) || piece == tables.commander { return .Elsewhere }
     .Graveyard
 }
@@ -179,7 +179,7 @@ priv fn Lacking.try_from(
 pub fn combo_costs(
     tables: Tables,
     zones: Zones,
-    library: Vec<goldfish.ids.CardId>,
+    library: Library,
     mut lacking: Lacking,
     mut costs: Vec<Cost>,
     mut trace: Trace,
@@ -235,7 +235,7 @@ priv fn ComboLine.add_supplies(
     line: ComboLine,
     tables: Tables,
     zones: Zones,
-    library: Vec<goldfish.ids.CardId>,
+    library: Library,
     mut lacking: Lacking,
     mut trace: Trace,
 ) -> bool {
@@ -268,7 +268,7 @@ priv fn ComboLine.add_supplies(
 pub fn assembly_costs(
     line: AssemblyLine,
     zones: Zones,
-    library: Vec<goldfish.ids.CardId>,
+    library: Library,
     mut lacking: Lacking,
     mut costs: Vec<Cost>,
     mut trace: Trace,
@@ -285,7 +285,7 @@ pub fn assembly_costs(
     // The library is asked only for a tutor that is in the hand.
     for index in 0..lacking.open.len() {
         for fetch in line.slots[lacking.open[index]].fetches {
-            if zones.hand.contains(fetch.tutor) && library.contains(fetch.member) {
+            if zones.hand.contains(fetch.tutor) && library.held().contains(fetch.member) {
                 lacking.ways.push(Way { cost: fetch.cost, card: .Some(fetch.tutor) })
             }
         }

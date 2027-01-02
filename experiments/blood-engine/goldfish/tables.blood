@@ -300,6 +300,9 @@ pub struct Tables {
     pub numbers: goldfish.ids.Numbers
     /// Every copy, in the decklist's order.
     pub decklist: Vec<goldfish.ids.CardId>
+    /// Of those, by card, its copies; and the cards that there are any of.
+    pub copies: goldfish.ids.CardTable<u32>
+    pub deck: goldfish.ids.CardSet
     /// By card.
     pub reducers: Vec<Reducer>
     pub every_type: goldfish.ids.CardSet
@@ -363,15 +366,23 @@ pub fn Tables.of(given: goldfish.wire.Tables) -> Tables fails { Refusal } {
     if given.combo_lines is .Some(combos) {
         for combo in combos { combo_lines.push(combo_line_of(numbers, combo)?) }
     }
+    // In the request's order, which decides what is refused first.
+    let commander = card_at(numbers, given.commander)?
+    let commander_colours = colours_of(given.commander_colours)?
+    let decklist = cards_at(numbers, given.decklist)?
+    let copies = numbers.table(Vec.filled(numbers.len(), 0u32))
+    for card in decklist { copies.set(card, copies.at(card).to_owned() + 1) }
     let tables = Tables {
         turns: given.turns,
         lethal_damage: given.lethal_damage,
         meaningful_pressure: given.meaningful_pressure,
-        commander: card_at(numbers, given.commander)?,
-        commander_colours: colours_of(given.commander_colours)?,
+        commander,
+        commander_colours,
         cards,
         numbers,
-        decklist: cards_at(numbers, given.decklist)?,
+        decklist,
+        copies,
+        deck: card_set(numbers, given.decklist)?,
         reducers,
         every_type: card_set(numbers, given.every_type_cards)?,
         lines,
