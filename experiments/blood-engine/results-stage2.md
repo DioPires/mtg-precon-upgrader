@@ -3748,3 +3748,85 @@ The search had 24.5%, 20.0% and 41.8% in `strict-1`, before the three functions 
 | Rebuilds from the commits, 10:27 to 10:28 UTC: `goldfish/` of `6bb0c4b2`, `b34d8916`, `6f68b42a` and `6103e827`, each unpacked by `git archive` into an empty folder and built with `--lto thin` into a file named `goldfish` | the sha1s of `strict-1`, `insert-1`, `passes-1` and `tries-1` as listed and measured, each in full | | 14 at 10:27 | not kept |
 | `test_goldfish_blood.py`, `test_goldfish_same_answers.py`, `test_goldfish_bench.py`, `test_goldfish_pairs.py`, `test_compare_stages.py`, `test_stages.py`, `test_goldfish_figures_blood.py` and `test_goldfish_wire.py` at 320 games, every label, on the source and tests as committed (the documents' last wording was edited after it began), 11:34 to 11:54 UTC | 9,182 passed, none failed | 1,197.31 s | 4 before, 14 after | not kept |
 | Rebuild from the commit, 11:54 UTC: `goldfish/` of `eacd794c`, in the same way | sha1 `ee9535ea83bc6379a93f12ac36675e0c20af2f6b`, `payable-1`'s as measured; the five entries' commits are then written in | | 14 at 11:54 | not kept |
+
+### Change C, second group: the lines and the assembly's costs
+
+2027-01-01, on commit `4b086b2b`. The largest item of the ranking above. One label a change, each built on the last one kept, the first on `payable-1`. It ends after at most four candidates, or where the next item could give under 2% end to end by arithmetic.
+
+**The method, settled before the first paired run**, is the first group's: `goldfish_pairs.py --answer figures`, 100,000 games a sample off the binary's own shuffles, one thread, **40 change pairs and 40 control pairs a deck**, the median of the pairs' ratios and its 95% interval, the verdict by cycles (kept with a gain on at least one deck, its interval wholly below the control's, and a loss on none), the first sample at a one-minute load under 25, one run whatever it says. Instructions, CPU time, peak memory and allocations are told beside it.
+
+**What is added to it: each label says before it is timed which kind it is.** Either *the same work done faster*, or *less work than Python does*. None of them changes a counter: the 47 that are held to Python's stay equal, and the tries are `payable-1`'s. So each label's answers, its traces too, are compared with the label before byte for byte, the count of tries in them included (`test_each_trace_each_deal_and_an_answer_that_is_named`, which allows fewer tries to `tries-1` and `payable-1` alone).
+
+**How much there is to do for the lines, a game**, off Python's own games, the export's 10,000 of each deck (`line_work.py`, `goldfish_line_work_step5_run1.txt`):
+
+| | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| the combo lines priced | 0.0 | 33.0 | 35.0 |
+| an assembly line priced | 29.7 | 65.0 | 68.7 |
+| slots asked whether they are open | 89.0 | 228.0 | 137.3 |
+| pieces looked for in the zones | 0.0 | 734.0 | 41.0 |
+| ways tried to have what lacks | 0.0 | 93.2 | 0.0 |
+| an assembly line with an open slot | 29.7 | 64.8 | 68.1 |
+| and with a tutor for one in the hand | 0.0 | 11.9 | 0.0 |
+| cards in the library, each time; in the hand; out | 86.1 / 4.0 / 9.4 | 84.2 / 5.4 / 8.6 | 82.5 / 5.4 / 10.9 |
+| an assembly line priced as once before in the chunk | 10.5 | 24.3 | 28.6 |
+| the combo lines so | 0.0 | 12.3 | 14.6 |
+
+- On anvil-chorus and broodfire-hatchery no tutor can fill an assembly line's slot, so at each pricing with an open slot, which is nearly every one, a set of the library was made and nothing asked of it.
+- The last two rows are pricings that Python makes again for the same zones. They are counted searches: what leaving them out would give is under "What was not built" below.
+
+**The forms that were tried**, each with its patch, its sha1 in full and every sample (`line_trial.py`, `goldfish_step5_trials/lines-*.patch`, `goldfish_line_trial_step5_lines-*_run*.txt`): instructions of 100,000 games, billion, the least of three runs, anvil-chorus / zada-hedron-grinder / broodfire-hatchery. Each was built on the one before it and gives `payable-1`'s records and figures.
+
+| Form | What it adds | Instructions | |
+|---|---|---|---|
+| `payable-1`, beside `lines-a` | | 17.17 / 38.16 / 37.74 | |
+| `lines-a` | the library is asked for an open slot only once its tutor is in the hand | 15.03 / 33.78 / 33.13 | `fetches-1` |
+| `lines-b` | the zones read once for the lines priced together | 15.06 / 32.74 / 31.87 | `zones-1` |
+| `lines-c` | which cards the library holds kept as they leave it | 15.07 / 29.58 / 31.67 | `library-1` |
+| `lines-d` | the members of an assembly slot as a set | 15.13 / 29.47 / 31.44 | with the next one `sets-1`: by itself it takes 0.4% and 0.7% off |
+| `lines-e` | the same of a combo line's pieces; a piece passed over where no card that brings it is in the hand | 15.12 / 25.58 / 31.24 | an earlier state of `sets-1` |
+| `lines-f` | `sets-1` without its passing over, of pieces and of slots | 15.08 / 26.65 / 31.23 | not taken; it tells the two kinds in `sets-1` apart |
+| `lines-g` | `lines-e`, and a slot passed over too | 15.03 / 25.31 / 31.00 | `sets-1` as listed |
+
+`lines-d`'s first run was stopped from outside before its third deck; its figures here are of the second, whole one. Cycles are in the files and are no measure: other programs ran beside them. A few variants were only counted by a script outside the repository, and no output of them was kept: the library's copies counted anew at each deal (more instructions on anvil-chorus, so the deck's counts are copied), a loop over a set's words written out, and one more set of the hand and the battlefield together (no gain, or a small one).
+
+#### `fetches-1`: the library asked for a slot only once its tutor is in the hand
+
+**Stated before it is measured. This label does less work than Python**, in something that nothing counts. To fill the open slots of an assembly line Python makes a set of the whole library, at each pricing with an open slot (exporter 7691), and then asks for each fetch whether its tutor is in the hand and its card in that set (7697). The port made the same set with it. Now no set is made: where the tutor is in the hand, and only there, the library is gone through for the card. Every slot is still asked whether it is open, in the same order, and every way is still tried; no answer, no question of a payment and no counter can change. It is one loop of `assembly_costs` in `lines.blood`, and `set_of` is gone. It rests on decisions 5 and 8 (a pass that keeps a container, a look-up that nothing counts), and the Python exporter could leave the set out as well.
+
+The comment of `payments` in `trace.blood` names `Pool.is_payable` now, which counts it since `payable-1`; no code changed there.
+
+The binary is `0ab5f4da...`, `--lto thin`, the same from three builds (`goldfish_builds_step5_fetches-1_run1.txt`).
+
+| Held | Result | Raw |
+|---|---|---|
+| Parity, questions and the counters, and the figures, the export's 10,000 games and 100,000 further ones, a deck | equal in every game of the three decks, the 47 counters; the tries 1 to Python's | `goldfish_parity_step5_fetches-1_{deck}_run1.json`, `.txt` |
+| The same answers as `payable-1`, 100,000 games a deck off the binary's own shuffles, records and figures | the same bytes, 6 of 6 | `goldfish_same_answers_step5_fetches-1_run1.txt` |
+| The tests of the binary, 10,000 games and 40 random decks a draw; each trace, both kinds of deal and the audit, byte for byte as `payable-1`'s, the tries included | 1,288 passed | `goldfish_acceptance_step5_fetches-1_run1.txt` |
+| 6 edits of the lines whose order or reach decides, each by itself | each fails at an assertion | `mutations_goldfish_step5_fetches-1_run1.txt` |
+
+**Against `payable-1`**, 2027-01-01, 15:26 to 15:48 UTC, the first sample at a load of 12.8: 40 pairs of each kind a deck, answers of figures, as settled before. `goldfish_pairs_step5_payable-1_fetches-1_run1.json`, `.txt`.
+
+|  | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Load before a sample | 7 to 13 | 7 to 23 | 10 to 17 |
+| **Cycles** | **-25.82%** (-26.11 to -25.52) | **-25.43%** (-26.64 to -24.65) | **-22.35%** (-22.82 to -21.77) |
+| control | +0.28% (-0.22 to +0.53) | +0.86% (+0.14 to +1.45) | -0.09% (-1.34 to +0.64) |
+| **Verdict, by cycles; by CPU time** | **gain**; gain | **gain**; gain | **gain**; gain |
+| Instructions | -12.38% (-12.42 to -12.36) | -11.49% (-11.51 to -11.46) | -12.39% (-12.41 to -12.37) |
+| control | -0.01% (-0.02 to +0.02) | +0.01% (-0.02 to +0.04) | -0.04% (-0.09 to +0.04) |
+| CPU time | -25.74% (-26.22 to -25.34) | -25.26% (-26.45 to -24.52) | -22.24% (-22.86 to -21.77) |
+| control | +0.40% (-0.32 to +0.68) | +0.84% (-0.24 to +1.91) | -0.11% (-1.37 to +0.48) |
+| Wall time | -25.68% (-26.23 to -25.38) | -25.23% (-26.76 to -23.62) | -21.99% (-22.98 to -20.96) |
+| control | +0.47% (-0.42 to +1.22) | +1.07% (+0.09 to +2.25) | -0.51% (-1.72 to +0.82) |
+| Peak memory | -3.65% (-4.98 to +0.29) | -0.02% (-3.05 to +5.47) | +2.20% (-4.10 to +5.19) |
+| control | +0.06% (-4.27 to +6.47) | +1.09% (-2.75 to +3.89) | +0.70% (-3.83 to +6.64) |
+| Medians, before and now: cycles, billion | 5.70 and 4.22 | 12.45 and 9.24 | 14.44 and 11.27 |
+| instructions, billion | 17.15 and 15.03 | 38.18 and 33.80 | 37.84 and 33.14 |
+| CPU time, s; peak, MiB | 1.36 and 1.01; 14.7 and 13.8 | 2.97 and 2.21; 15.5 and 15.9 | 3.44 and 2.68; 18.3 and 19.0 |
+| Allocations a game, after a chunk's first; their kB | 9.61 and 9.61; 2.9 and 2.9 | 13.98 and 13.98; 3.3 and 3.3 | 78.50 and 78.50; 10.5 and 10.5 |
+
+- **Kept: fewer cycles on each deck, each interval wholly below the control's**: 25.8%, 25.4% and 22.4%, that is 1.35x, 1.34x and 1.29x.
+- Cycles fall about twice as much as instructions do. Why was not looked into.
+- It is the largest gain of a label in step 5's changes C, and all of it is work that Python does and could leave out as well: see "What of the gain is less work than Python's".
+- The run was begun once before, at 15:23 UTC, and stopped after 39 seconds, before it had written a sample, because a test had been started beside it. Nothing was measured by it and nothing of it is kept.

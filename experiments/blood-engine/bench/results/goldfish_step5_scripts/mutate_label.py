@@ -122,6 +122,25 @@ EDITS = {
             ("pool", "                pool.take(mut search, cost)\n                return true",
              "                return true"),),
     },
+    "fetches-1": {
+        "no edit": (),
+        "a tutor brings what the library does not hold": (
+            ("lines", "zones.hand.contains(fetch.tutor) && library.contains(fetch.member)",
+             "zones.hand.contains(fetch.tutor)"),),
+        "a tutor need not be in the hand": (
+            ("lines", "zones.hand.contains(fetch.tutor) && library.contains(fetch.member)",
+             "library.contains(fetch.member)"),),
+        "a slot without a tutor is left out": (
+            ("lines", "        if !lacking.close() { return }\n", "        let _ = lacking.close()\n"),),
+        "a slot without a tutor ends the slots": (
+            ("lines", "        if !lacking.close() { return }\n", "        if !lacking.close() { break }\n"),),
+        "the fetches are those of the slot of that number": (
+            ("lines", "line.slots[lacking.open[index]].fetches", "line.slots[index].fetches"),),
+        "the last tutor of a slot first": (
+            ("lines", "        for fetch in line.slots[lacking.open[index]].fetches {\n",
+             "        let fetches: view Vec<Fetch> = line.slots[lacking.open[index]].fetches\n"
+             "        for back in 1..=fetches.len() {\n            let fetch = fetches[fetches.len() - back]\n"),),
+    },
 }
 RUNNER = """
 import sys

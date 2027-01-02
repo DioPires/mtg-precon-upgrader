@@ -180,15 +180,13 @@ def test_each_question_and_each_kind_of_deal(plays):
     assert {game.shuffles for game in games} == {1, 2, 3} and all(game.work.questions for game in games)
 
 
-# Who looks on for the preferred payment once the first try has paid, of the labels that leave out tries.
-LOOKS_ON = {"tries-1": ("can_cast", "pay"), "payable-1": ("pay",)}
-
-
 @pytest.mark.parametrize("plays", [each for each in PLAYS if each.label in goldfish_run.FEWER_TRIES],
                          ids=lambda plays: f"{plays.label}-{plays.deck.deck_id}")
 def test_how_many_tries_a_search_makes(plays, monkeypatch):
     """As many as its answer hangs on, worked out off Python's own: the mana that each was allowed, and whether it
     paid. Elsewhere the count is held only to be no more than Python's."""
+    # Who looks on for the preferred payment once the first try has paid.
+    looks_on = ("can_cast", "pay") if plays.label == goldfish_run.TRIES else ("pay",)
     pool = goldfish_reference.exporter.GoldfishManaPool
     allocate, payment = pool._allocate, pool._payment
     searches = []                       # of each, who asks, and its tries
@@ -206,7 +204,7 @@ def test_how_many_tries_a_search_makes(plays, monkeypatch):
         if not tries:
             return 0
         [(every, pays), *rest] = tries
-        if not pays or rest[0][0] == every or asks not in LOOKS_ON[plays.label]:
+        if not pays or rest[0][0] == every or asks not in looks_on:
             return 1                    # it pays by no try; no creature is there to choose; or that it pays is all
         return 1 + [pays for _, pays in rest].index(True) + 1
     monkeypatch.setattr(pool, "_allocate", searched)
@@ -1247,10 +1245,11 @@ EARLY_STOPS = {
         "    for index in 0..lacking.missing.len() {\n        let (place, there) = lacking.missing[index]\n",
         "        let there = whereabouts(piece, tables, zones, library)\n"),
     "at an open slot with no tutor": (
-        "lines", "            lacking.open.push(place)\n        }\n    }\n    if !lacking.open.is_empty() {\n"
-        "        let there = set_of(library)\n        for index in 0..lacking.open.len() {\n"
-        "            for fetch in line.slots[lacking.open[index]].fetches {\n",
-        "            let there = set_of(library)\n            for fetch in line.slots[place].fetches {\n"),
+        "lines", "            lacking.open.push(place)\n        }\n    }\n"
+        "    // The library is asked only for a tutor that is in the hand.\n"
+        "    for index in 0..lacking.open.len() {\n"
+        "        for fetch in line.slots[lacking.open[index]].fetches {\n",
+        "            for fetch in line.slots[place].fetches {\n"),
     "at a spell that is not copied": ("game", "|| !copying.is_spell { return 0 }",
                                       "|| !copying.is_copied { return 0 }")}
 

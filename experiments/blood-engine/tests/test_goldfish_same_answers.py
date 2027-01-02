@@ -98,8 +98,8 @@ def test_a_binary_sends_the_figures_of_the_one_before_it(before, now, deck_id):
 @pytest.mark.parametrize("before, now, deck_id", PAIRS)
 def test_each_trace_each_deal_and_an_answer_that_is_named(before, now, deck_id):
     """Of four chunks of 40 games. The binaries from before the searches were counted answer a trace with fewer counts,
-    so theirs are compared with the trace off alone; one that leaves out tries of a search makes fewer, and answers
-    the same beside their count."""
+    so theirs are compared with the trace off alone; one that leaves out tries that the one before it made has
+    fewer, and answers the same beside their count."""
     deck = goldfish_reference.load(deck_id)
     tables = tables_of(deck.decklist, deck.context, deck.threshold)
     seeded = [Seeded(seed=seed, games=40) for seed in range(11, 15)]
@@ -111,7 +111,7 @@ def test_each_trace_each_deal_and_an_answer_that_is_named(before, now, deck_id):
         for kind, chunks in deals.items():
             request = request_of(tables, chunks, trace=trace)
             expected, found = answer(before, request), answer(now, request)
-            fewer = trace != "off" and now in goldfish_run.FEWER_TRIES
+            fewer = trace != "off" and now in (goldfish_run.TRIES, goldfish_run.PAYABLE)
             same = found == expected if not fewer else without_tries(found) == without_tries(expected)
             assert same, f"{kind}, trace {trace}: {now} answers otherwise than {before}"
             if fewer:           # or as many: a deck whose creatures make no mana has none to leave out after tries-1
