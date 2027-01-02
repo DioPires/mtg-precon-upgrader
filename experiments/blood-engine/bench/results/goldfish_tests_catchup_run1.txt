@@ -1,0 +1,90 @@
+Command, zsh, from the repository root: the three lines under "Coverage of the adapter and the benchmark's Python" in README.md, the first with -p no:cacheprovider. Left out here: 11 warnings of data files that could not be read, which name folders of the machine.
+Settings: BLOOD_PARITY_GAMES=320
+Sat Jan  2 03:26:13 UTC 2027
+ 3:26  up  4:44, 14 users, load averages: 10.60 6.24 5.53
+........................................................................ [  8%]
+........................................................................ [ 16%]
+........................................................................ [ 24%]
+........................................................................ [ 32%]
+................F....................................................... [ 40%]
+........................................................................ [ 48%]
+........................................................................ [ 56%]
+........................................................................ [ 65%]
+........................................................................ [ 73%]
+........................................................................ [ 81%]
+........................................................................ [ 89%]
+........................................................................ [ 97%]
+.....................                                                    [100%]
+=================================== FAILURES ===================================
+___ test_the_command_line_reports_every_deck_that_both_play_with_its_control ___
+
+tmp_path = PosixPath('TMP/pytest-of-USER/pytest-86/test_the_command_line_reports_0')
+keeping = PosixPath('TMP/pytest-of-USER/pytest-86/keeping0/keeping')
+
+    def test_the_command_line_reports_every_deck_that_both_play_with_its_control(tmp_path, keeping):
+        bench = bench_with(tmp_path, "goldfish_pairs", one=keeping, other=keeping)
+        for asked, decks in (([], DECKS), (["--decks", "broodfire-hatchery"], ["broodfire-hatchery"])):
+            out, before, now = tmp_path / str(len(asked)) / "pairs.json", "one", "other"
+            done = subprocess.run([sys.executable, bench, "--before", before, "--now", now, *asked,
+                                   "--games", "320", "--pairs", "2", "--json", str(out)], capture_output=True, text=True)
+            assert done.returncode == 0, done.stderr
+            report = json.loads(out.read_text())
+            assert (report["before"], report["now"], report["games"], report["pairs"], report["threads"]) == (
+                before, now, 320, 2, 1)
+            assert report["binaries"] == {label: {
+                "commit": "0" * 8, "flags": [], "sha1": run.sha1(keeping.read_bytes())} for label in (before, now)}
+            assert [each["deck"] for each in report["decks"]] == decks
+            for deck in report["decks"]:
+                assert [(each["pair"], each["warm_up"], each["kind"], each["side"], each["label"])
+                        for each in deck["samples"]] == [
+                    (0, True, "change", "before", before), (0, True, "change", "now", now),
+                    (0, True, "control", "before", before), (0, True, "control", "again", before),
+                    (1, False, "change", "now", now), (1, False, "change", "before", before),
+                    (1, False, "control", "again", before), (1, False, "control", "before", before),
+                    (2, False, "control", "before", before), (2, False, "control", "again", before),
+                    (2, False, "change", "before", before), (2, False, "change", "now", now)]
+                for each in deck["samples"]:
+                    assert len(each["loadavg_before"]) == len(each["loadavg_after"]) == 3
+>                   assert 0.001 < each["cpu_s"] < 1 and 0.001 < each["wall_s"] < 60
+E                   assert (1.661858 < 1)
+
+experiments/blood-engine/tests/test_goldfish_pairs.py:70: AssertionError
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_goldfish_pairs.py::test_the_command_line_reports_every_deck_that_both_play_with_its_control
+1 failed, 884 passed in 1037.78s (0:17:17)
+pytest: exit code 1
+Sat Jan  2 03:43:32 UTC 2027
+ 3:43  up  5:02, 14 users, load averages: 10.74 9.29 7.50
+Combined 115 files, skipped 1057, 11 files errored
+Combined 0 files, 11 files errored
+Name                                                        Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------------------------------
+experiments/blood-engine/adapter/goldfish_figures.py          126      0   100%
+experiments/blood-engine/adapter/goldfish_merge.py             48      0   100%
+experiments/blood-engine/adapter/goldfish_reference.py         80      0   100%
+experiments/blood-engine/adapter/goldfish_run.py               39      0   100%
+experiments/blood-engine/adapter/goldfish_schema.py           210      0   100%
+experiments/blood-engine/adapter/goldfish_tables.py           681      0   100%
+experiments/blood-engine/adapter/goldfish_trace.py            237      6    97%   335, 413, 416-419
+experiments/blood-engine/adapter/goldfish_wire.py             171      0   100%
+experiments/blood-engine/adapter/run.py                       160     75    53%   129, 140, 146-147, 153-172, 183, 188, 192, 197, 202, 239-244, 263-274, 279-291, 296-297, 304-311, 317-319, 327-331
+experiments/blood-engine/adapter/wire.py                      183     58    68%   288-298, 302-304, 308-311, 315-316, 320-323, 339-343, 352-361, 366, 376-395, 399
+experiments/blood-engine/bench/compare.py                     291    107    63%   159, 164-173, 177-181, 185, 189-198, 202-204, 214-221, 225-239, 253-263, 380-403, 409-430, 434, 499-507, 538-542
+experiments/blood-engine/bench/compare_layouts.py             125     61    51%   109-132, 169-172, 192, 197-215, 222-235, 239-248, 276-281
+experiments/blood-engine/bench/compare_stages.py              142     16    89%   77-80, 154-158, 253-258, 262
+experiments/blood-engine/bench/goldfish_answers.py             68      1    99%   125
+experiments/blood-engine/bench/goldfish_baseline.py            68      0   100%
+experiments/blood-engine/bench/goldfish_compare.py            205      0   100%
+experiments/blood-engine/bench/goldfish_fields.py             193      0   100%
+experiments/blood-engine/bench/goldfish_pairs.py               39      1    97%   78
+experiments/blood-engine/bench/goldfish_parity.py             106      0   100%
+experiments/blood-engine/bench/goldfish_reach.py              149      0   100%
+experiments/blood-engine/bench/goldfish_recorded.py           104      1    99%   198
+experiments/blood-engine/bench/goldfish_test_inventory.py     142      0   100%
+experiments/blood-engine/bench/held_memory.py                  66      0   100%
+experiments/blood-engine/bench/old_suite.py                    96      1    99%   93
+experiments/blood-engine/bench/python_baseline.py             130     64    51%   38, 98-100, 116-150, 164-175, 180-205, 209-216, 220
+experiments/blood-engine/bench/recompute_memory.py             44     44     0%   13-79
+experiments/blood-engine/bench/shuffle_share.py                47     47     0%   15-80
+-----------------------------------------------------------------------------------------
+TOTAL                                                        3950    482    88%

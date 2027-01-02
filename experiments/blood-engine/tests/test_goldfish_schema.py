@@ -89,7 +89,8 @@ def changed(value, keys: tuple, change: Callable):
         clone = copy.copy(value)
         object.__setattr__(clone, key, changed(getattr(value, key), rest, change))
         return clone
-    return type(value)([changed(each, rest, change) if index == key else each for index, each in enumerate(value)])
+    made = type(value)._make if hasattr(value, "_make") else type(value)        # a named tuple is made so
+    return made([changed(each, rest, change) if index == key else each for index, each in enumerate(value)])
 
 
 # --- The wrong values ---
@@ -144,9 +145,10 @@ def wrong_values(value, kind) -> Iterator[tuple[str, Callable]]:
         yield "1 for a bool", lambda _: 1
     if type(value) is str:
         yield "a subclass of text", OtherText
-    if isinstance(value, (str, list, tuple, set, frozenset, dict)) and value:
+    if isinstance(value, (str, list, tuple, set, frozenset, dict)) and value and not hasattr(value, "_make"):
         yield "an empty one", lambda each: type(each)()
-    if isinstance(value, (list, tuple, set, frozenset, dict)) and any(type(each) is str for each in value):
+    if isinstance(value, (list, tuple, set, frozenset, dict)) and any(type(each) is str for each in value) and (
+            not hasattr(value, "_make")):       # whose one text is not carried
         yield "a subclass of text in it", of_other_text
     if isinstance(value, (list, tuple, set, frozenset)):
         for said, other in {"a tuple": tuple, "a list, as it is": list, "a set": set, "a frozenset": frozenset,
@@ -217,22 +219,25 @@ def engines(names: list[str]) -> dict:
                    "powerGatedCombatNames")}}
 
 
-def set_up() -> dict:
+def set_up(tutor: bool = False) -> dict:
     """zada-hedron-grinder's, with what it lacks: a value for each key that may be
     missing, a land search, a card that makes every creature every type, a land that
     a legendary creature lets in untapped, convoke, a card's reducer for which the
     deck has no card; and what broodfire-hatchery's has: a fetch land, a hybrid symbol,
     a creature by devotion, a trigger as a creature enters, a spell that the greatest
-    power makes cheaper, haste from an Equipment, and three engines."""
+    power makes cheaper, haste from an Equipment, and three engines. Of two pairs that no
+    deck may have together it has the one, its own, and with ``tutor`` the other: a mana
+    for one kind of spell and a commander who copies spells, or a card that makes every
+    creature every type and a tutor for the next draw."""
     context = copy.deepcopy(ZADA.context)
     first, *_, last = context["profiles"].values()
     last["landRamp"] = {"count": 1, "toHand": 1, "basicOnly": True, "allowedSubtypes": {"Mountain"},
                         "entersTapped": True, "perType": [], "sharedType": False}
-    context["spellCostReducers"]["allCreatureTypes"] = (last["name"],)
+    context["spellCostReducers"]["allCreatureTypes"] = (last["name"] if tutor else "Absent",)
     context["profiles"]["Mountain"]["landEntry"] = ("legendaryCreature",)
     for card in (first, last):
         card.update(tapUsed=False, manaReserve=card is last, landEngineHeld=False, stationBody=False, xPaid=0,
-                    urzaKeep=True)
+                    urzaKeep=True, everyCreatureType=tutor and card is last)
     context["spellCostReducers"]["reducers"].update({
         "Absent": {"amount": 1, "spells": "creature", "creatureType": "Elf"},
         "Absent too": {"amount": "convoke", "self": True}, first["name"]: {"amount": "convoke", "self": True},
@@ -244,22 +249,29 @@ def set_up() -> dict:
     context["comboLines"][0]["readyHaste"]["equip"] = {"Skullclamp": last["manaCost"]}
     hybrid(context)
     context.update(engines(sorted(context["profiles"])))
+    if tutor:
+        context["profiles"]["Cavern of Souls"]["oneKind"] = context["copyEngine"] = context["hatchEngine"] = None
+        context["topTutors"] = {"Expedite": frozenset({"Impact Tremors", "Goblin Recruiter"})}
     return {"decklist": ZADA.decklist, "context": context, "meaningful_threshold": ZADA.threshold,
+            "the mana engine": goldfish_tables.engine_values(),
             "the exporter": {name: vars(exporter)[name] for name in goldfish_tables.MODULE.keys} | {
                 "CREATURE_ENTRY_TRIGGERS": {first["name"]: {"counters": 1, "draws": 1}},
                 "ENTRY_TRIGGER_DOUBLER": last["name"]}}
 
 
 def tables_of(whole: dict):
-    with patch.dict(vars(exporter), whole["the exporter"]):
+    with patch.dict(vars(exporter), whole["the exporter"]), patch.dict(vars(exporter.mana_engine_lib),
+                                                                       whole["the mana engine"]):
         return goldfish_tables.tables_of(whole["decklist"], whole["context"], whole["meaningful_threshold"])
 
 
 TABLES = tables_of(set_up())
 DECK = TABLES.decklist
-SEEDED = Seeded(seed=5, games=2)
+SEEDED = Seeded(seed=94, games=2)      # whose first mulligan asks a question
 CHUNKS = [SEEDED, goldfish_reference.play(ZADA, SEEDED)[1], Dealt(games=[Start(hand=DECK[:7], library=DECK[7:])] * 2)]
 REQUEST = goldfish_wire.request_of(TABLES, CHUNKS, "full")
+WITH_TUTOR = tables_of(set_up(tutor=True))
+OTHER_REQUEST = goldfish_wire.request_of(WITH_TUTOR, CHUNKS, "full")
 GAMES = [goldfish_reference.play(ZADA, deals, "full")[0] for deals in CHUNKS]
 
 
@@ -272,8 +284,8 @@ def answer_of(whole):
 
 
 FOR_FIGURES = goldfish_wire.request_of(TABLES, CHUNKS, answer="figures", audit=1)
-UNTRACED = [[replace(game, work=None) for game in games] for games in GAMES]
-FIGURES = {"version": 1, "chunks": [figures_of(list(map(asdict, games))) for games in UNTRACED],
+UNTRACED = [[replace(game, mulligan=None, work=None) for game in games] for games in GAMES]
+FIGURES = {"version": 2, "chunks": [figures_of(list(map(asdict, games))) for games in UNTRACED],
            "audit": {"chunk": 1, "games": list(map(asdict, UNTRACED[1]))}}
 
 
@@ -281,11 +293,12 @@ def figures_answer_of(whole):
     return goldfish_wire.decoded(json.dumps(whole), FOR_FIGURES)
 
 
+# Each with the right values that wrong ones are put into: together they have every path that is declared.
 TREES = {
-    "the set-up": (set_up(), goldfish_tables.SET_UP, tables_of),
-    "the request": (REQUEST, goldfish_wire.REQUEST, request_of),
-    "the answer": (asdict(Answer(chunks=GAMES)), goldfish_wire.ANSWER, answer_of),
-    "the answer of figures": (FIGURES, goldfish_wire.FIGURES_ANSWERS[True], figures_answer_of),
+    "the set-up": ([set_up(), set_up(tutor=True)], goldfish_tables.SET_UP, tables_of),
+    "the request": ([REQUEST, OTHER_REQUEST], goldfish_wire.REQUEST, request_of),
+    "the answer": ([asdict(Answer(chunks=GAMES))], goldfish_wire.ANSWER, answer_of),
+    "the answer of figures": ([FIGURES], goldfish_wire.FIGURES_ANSWERS[True], figures_answer_of),
 }
 ON_WIRE = ("the answer", "the answer of figures")
 
@@ -299,13 +312,14 @@ FLAGS = {
         "isLand", "isPermanent", "isThreat", "isDraw", "isInteraction", "manaTapsSelf", "vigilance", "entersTapped",
         "drawTapsSelf", "libraryLand", "libraryBasic", "changeling", "isColorless", "targetsOnlyCreature", "tapUsed",
         "landRamp|1.basicOnly", "landRamp|1.entersTapped", "landCrack|1.basicOnly", "manaReserve",
-        "conditionalCreature")} | {
+        "conditionalCreature", "placedAsColourless", "paysLife", "everyCreatureType")} | {
             ".context.spellCostReducers|1.reducers.*|1.self", f"{FETCH}.use.frontPermanent",
             f"{DELIVERY}.use.frontPermanent"},
     "the request": {f".tables.cards.*.{key}" for key in (
         "is_land", "is_permanent", "is_creature", "is_legendary", "is_interaction", "is_threat", "is_draw",
         "taps_for_mana", "vigilance", "enters_tapped", "library_land", "library_basic", "tap_used", "reserved",
-        "mulligan_keep", "line_member", "early", "search|0.basic_only", "search|0.enters_tapped")} | {
+        "mulligan_keep", "line_member", "early", "placed_as_colourless", "pays_life", "mulligan_source",
+        "search|0.basic_only", "search|0.enters_tapped")} | {
             ".tables.combo_lines.*.pieces.*.cast_from_hand", ".tables.cracks.*.basic_only"},
     "the answer": set(),
     "the answer of figures": set(),
@@ -334,7 +348,8 @@ TEXTS = {
                    ".context.hasteSources|1.staticPairs.*.0", ".context.hasteSources|1.staticPairs.*.1",
                    ".the exporter.ENTRY_TRIGGER_DOUBLER",
                    *(f".context.{key}.*" for key in ("mulliganKeep", "reservedPieces", "lineMembers", "earlyCasts",
-                                                     "handOnlyPieces"))},
+                                                     "handOnlyPieces", "mulliganSources")),
+                   ".the exporter.DRAW_STOPPERS.*"},
     "the request": {".tables.cards.*.name"},
     "the answer": set(),
     "the answer of figures": set(),
@@ -344,7 +359,8 @@ NONE = {
                    f"{PROFILE}.landEntry",      # of a card that is no land: a rule of its own for the others
                    *(f"{PROFILE}.{key}" for key in (
                        "onceRearm", "manaTurns", "imprint", "landEntryCost", "landFaces", "landFetch", "landCrack",
-                       "eachLandIs", "landGrant", "enchantsLandType", "creatureDevotion", "landCrack|1.untapIf")),
+                       "eachLandIs", "landGrant", "enchantsLandType", "creatureDevotion", "landCrack|1.untapIf",
+                       "manaConverts", "oneKind")), ".context.manaDeclaration",
                    *(f".context.{key}" for key in (
                        "cascade", "copyEngine", "tokenEngine", "deployEngine", "drawEngines", "amassEngine",
                        "hatchEngine", "tokenMakers", "lifeGainEngine", "hasteSources", "combatModifiers",
@@ -357,8 +373,8 @@ NONE = {
                         "sorcery_outlet", "entry_doubler", "legendary_doubler", "untapper", "untapper_requires",
                         "untap_step")),
                     ".tables.combat_modifiers|0.legendary_doubler", ".tables.combat_modifiers|0.paid_combat"},
-    "the answer": {".chunks.*.*.assembly.*", ".chunks.*.*.work|0.searches"},
-    "the answer of figures": {".audit.games.*.assembly.*", ".audit.games.*.work"},
+    "the answer": {".chunks.*.*.assembly.*"},
+    "the answer of figures": {".audit.games.*.assembly.*", ".audit.games.*.work", ".audit.games.*.mulligan"},
 }
 EMPTY = {       # what may hold nothing
     "the set-up": {".decklist", ".context.commanderColors", ".context.assemblyLines", f"{PROFILE}.typeLine",
@@ -371,7 +387,9 @@ EMPTY = {       # what may hold nothing
                    *(f".context.{engine}|1.{key}" for engine, keys in SETS.items() for key in keys),
                    ".context.hatchEngine|1.entryEggNames", ".context.hasteSources|1.staticPairs", *ABILITY_COSTS,
                    *(f".context.{key}" for key in ("mulliganKeep", "reservedPieces", "lineMembers", "earlyCasts",
-                                                   "handOnlyPieces")),
+                                                   "handOnlyPieces", "mulliganSources", "mulliganSourceLands",
+                                                   "topTutors")), ".the exporter.DRAW_STOPPERS",
+                   f"{PROFILE}.oneKind|1.1",
                    *(f"{PROFILE}.{key}" for key in ("typeWords", "colors", "manaAtoms", "manaOnCast", "landTypes",
                                                     "librarySubtypes", "landRamp|1.allowedSubtypes",
                                                     "landCrack|1.allowedSubtypes", "devotionSymbols"))},
@@ -380,7 +398,9 @@ EMPTY = {       # what may hold nothing
                     ".tables.assembly_lines.*.slots.*", ".tables.assembly_lines.*.fetches.*",
                     ".tables.assembly_lines.*.fetches",     # a line that no tutor fills
                     *(f".tables.{field}" for field in ("combo_lines", "mana_on_cast", "cracks", "reserves",
-                                                       "symbols", "greatest_power")), ".tables.cracks.*.types",
+                                                       "symbols", "greatest_power", "mulligan_source_lands",
+                                                       "limited_mana", "top_tutors")), ".tables.cracks.*.types",
+                    ".tables.limited_mana.*.spells",
                     *(f".tables.hatch_engine|0.{key}" for key in (
                         "instant_outlets", "limited_outlets", "combat_outlets", "entry_eggs", "landfall_eggs",
                         "token_doublers", "extra_hatches", "combat_hatches")),
@@ -396,22 +416,31 @@ EMPTY = {       # what may hold nothing
     "the answer of figures": set(),
 }
 MAY_LACK = {(PROFILE, f"no {key}") for key in (
-    "tapUsed", "manaReserve", "landEngineHeld", "stationBody", "xPaid", "urzaKeep")} | {
+    "tapUsed", "manaReserve", "landEngineHeld", "stationBody", "xPaid", "urzaKeep", "placedAsColourless", "paysLife",
+    "oneKind", "everyCreatureType")} | {
     (cost, "no hybrid") for cost in (f"{FETCH}.use.useCost",)} | {        # the fetch's own is what is read
     (".context.spellCostReducers", "no allCreatureTypes"), (".context.spellCostReducers", "no notModeled"),
     (".context.spellCostReducers|1.reducers.*", "no creatureType"),
     (".context.hatchEngine|1.entryEggNames", "a dict"),         # {"a": 1}: a card that the deck has not
-    (".chunks.*.*.work", "no searches")} | {(cost, f"no {mana}") for cost in ABILITY_COSTS for mana in EVERY_MANA} | {
-    (".the exporter.CAST_TURN_ACTIVATION_DRAW", "a dict")}          # {"a": 1}: a card that draws one
+    } | {(cost, f"no {mana}") for cost in ABILITY_COSTS for mana in EVERY_MANA} | {
+    (".the exporter.CAST_TURN_ACTIVATION_DRAW", "a dict"),          # {"a": 1}: a card that draws one
+    *((".context.manaDeclaration", said) for said in ("a subclass", "a field more"))}      # read by the set-up alone
 # Of the kind declared, and refused by a rule between parts: with the path to the part that misses it,
-ELSEWHERE = {"the set-up": {(".context.profiles", "an empty one"): ("the set-up", "the decklist and the commander")},
+ELSEWHERE = {"the set-up": {(".context.profiles", "an empty one"): ("the set-up", "the decklist and the commander"),
+                            # The lists of the mulligan's lands, and its profiles, the game's own.
+                            (".context.mulliganLands", "an empty one"): (
+                                "the set-up's tables", "mulligan_source_lands", 0),
+                            **{(".context.mulliganProfiles", said): ("the set-up", "context", "mulliganProfiles")
+                               for said in ("an empty one", "a dict", "a name that is not the key")}},
              "the request": {(".tables.cards", "an empty one"): ("the request", "tables", "commander"),
-                             (".tables.gods", "an empty one"): ("the request", "tables", "symbols")},
+                             (".tables.gods", "an empty one"): ("the request", "tables", "symbols"),
+                             (".tables.mulligan_lands", "an empty one"): (
+                                 "the request", "tables", "mulligan_source_lands", 0)},
              "the answer": {}, "the answer of figures": {}}
 # or in the rule's own words, with no path: how they begin, "{N}" for the key N of the place.
 PERMUTATION = "deal: game {3} is not a permutation of the decklist: too many of [], too few of ["
 NO_GAME = "the answer does not hold a game for each game of the request"
-OTHER_QUESTIONS = "chunk {1}, game {2}: work's questions, which are not those of its count and digest"
+OTHER_QUESTIONS = "'s questions, which are not those of its count and digest"
 ANOTHER_RULE = {
     "the set-up": {
         (".the exporter.SPELL_COST_REDUCER_COLOURS", "an empty one"):
@@ -424,10 +453,11 @@ ANOTHER_RULE = {
         (".chunks", "an empty one"): NO_GAME, (".chunks.*", "an empty one"): NO_GAME,
         (".chunks.*.*.turns", "an empty one"): "chunk {1}, game {2}: 0 turns",
         (".chunks.*.*.assembly", "an empty one"): "chunk {1}, game {2}: assembly: []",
-        (".chunks.*.*.work", "None"): "chunk {1}, game {2}: work, with the trace 'full'",
-        (".chunks.*.*.work|0.questions", "None"): "chunk {1}, game {2}: work's questions, with the trace 'full'",
-        (".chunks.*.*.work|0.questions", "an empty one"): OTHER_QUESTIONS,
-        (".chunks.*.*.work|0.questions|0.*", "an empty one"): OTHER_QUESTIONS},
+        **{(f".chunks.*.*.{part}{path}", said): f"chunk {{1}}, game {{2}}: {part}{words}"
+           for part in ("mulligan", "work") for path, said, words in (
+               ("", "None", ", with the trace 'full'"), ("|0.questions", "None", "'s questions, with the trace 'full'"),
+               ("|0.questions", "an empty one", OTHER_QUESTIONS),
+               ("|0.questions|0.*", "an empty one", OTHER_QUESTIONS))}},
     "the answer of figures": {(path, "an empty one"): words for path, words in {
         ".chunks": "the answer: the figures of 0 chunks, not of 3",
         **{f".chunks.*.{field}": "chunk {1}: {2}: 0 turns, not 10" for field in HISTOGRAMS + COUNTS},
@@ -441,7 +471,9 @@ ANOTHER_RULE = {
 
 # What the set-up holds and the tables do not, read off the exporter: goldfish_tables.py says why for each.
 NOT_CARRIED = {
-    *(f".context.{key}" for key in ("imprintKeep", "heldAlternatives", "castSubstitutes", "earlyMoved")),
+    *(f".context.{key}" for key in ("imprintKeep", "heldAlternatives", "castSubstitutes", "earlyMoved",
+                                    "mulliganProfiles.*")),
+    f"{PROFILE}.oneKind|1.0", f"{PROFILE}.oneKind|1.2",
     *(f"{PROFILE}.{key}" for key in (
         "landOutputs", "subtypes", "isBasic", "libraryTypeWords", "wastedAhead",
         "tapAbility", "libraryColors", "libraryChangeling", "manaVerdicts", "urzaKeep")),
@@ -459,11 +491,13 @@ NOT_CARRIED = {
 # The paths at which nothing can be put, and why.
 UNBREAKABLE = {
     "the set-up": {"": "the adapter makes it of its arguments",
-                   ".the exporter": "the adapter makes it of the module"},
+                   ".the exporter": "the adapter makes it of the module",
+                   ".the mana engine": "the adapter makes it of that module"},
     "the request": {"": "the adapter makes it", ".version": "the adapter writes it"},
     "the answer": {},
     "the answer of figures": {path: "an audited game has no work" for path, _ in declared(
-        goldfish_wire.FIGURES_ANSWERS[True]) if path.startswith(".audit.games.*.work|0")},
+        goldfish_wire.FIGURES_ANSWERS[True]) if path.startswith((".audit.games.*.work|0",
+                                                                 ".audit.games.*.mulligan|0"))},
 }
 # On the wire a tuple is a list, a Counter an object, and these are nothing.
 NOT_JSON = {"a complex number", "a list", "a tuple", "a set", "a frozenset", "a subclass of list", "a list, as it is",
@@ -487,10 +521,15 @@ def at(value, keys: tuple):
 
 
 def outcomes(tree: str) -> Iterator[tuple[Spot, str, str]]:
-    """What came of each wrong value at the first and the last place that has each
-    declared path, and at the first that holds something: "refused", or what is
-    wrong with that."""
-    whole, kind, check = TREES[tree]
+    """What came of each wrong value in each of the tree's right ones."""
+    wholes, kind, check = TREES[tree]
+    for whole in wholes:
+        yield from outcomes_in(tree, whole, kind, check)
+
+
+def outcomes_in(tree: str, whole, kind, check) -> Iterator[tuple[Spot, str, str]]:
+    """Of the first and the last place that has each declared path, and of the first that holds something: "refused",
+    or what is wrong with that."""
     places = {}
     for spot in spots(whole, kind):
         places.setdefault(spot.path, []).append(spot)
@@ -501,7 +540,8 @@ def outcomes(tree: str) -> Iterator[tuple[Spot, str, str]]:
         for spot in [found[index] for index in sorted({0, holding, len(found) - 1})]:
             value = at(whole, spot.keys)
             for said, change in wrong_values(value, spot.kind):
-                if right(tree, spot, said) or said in (NOT_JSON if tree in ON_WIRE else ON_NO_WIRE):
+                if value is None and said == "None" or right(tree, spot, said) or said in (
+                        NOT_JSON if tree in ON_WIRE else ON_NO_WIRE):
                     continue
                 try:
                     wrong = changed(whole, spot.keys, change)
@@ -572,17 +612,21 @@ def test_every_declared_path_refuses_every_wrong_value(tree):
 @pytest.mark.parametrize("tree", TREES)
 def test_what_is_right_is_taken(tree):
     # The control: the values that the wrong ones are put into.
-    whole, _, check = TREES[tree]
-    assert check(whole) == {
-        "the set-up": TABLES, "the request": REQUEST, "the answer": Answer(chunks=GAMES),
-        "the answer of figures": FiguresAnswer(chunks=list(map(figures_from, FIGURES["chunks"])),
-                                               audit=Audit(chunk=1, games=UNTRACED[1]))}[tree]
+    wholes, _, check = TREES[tree]
+    assert list(map(check, wholes)) == {
+        "the set-up": [TABLES, WITH_TUTOR], "the request": [REQUEST, OTHER_REQUEST],
+        "the answer": [Answer(chunks=GAMES)],
+        "the answer of figures": [FiguresAnswer(chunks=list(map(figures_from, FIGURES["chunks"])),
+                                                audit=Audit(chunk=1, games=UNTRACED[1]))]}[tree]
 
 
 def test_what_is_not_carried_changes_nothing():
-    whole, kind, check = TREES["the set-up"]
+    [whole, _], kind, check = TREES["the set-up"]
     found = {spot.path: spot for spot in spots(whole, kind) if isinstance(spot.kind, Unread)}
     assert found.keys() == NOT_CARRIED
+    # But for the mulligan's profiles, which are to be the game's.
+    with pytest.raises(Refused, match="is not an empty list of cards that the mulligan reads otherwise"):
+        check(changed(whole, found.pop(".context.mulliganProfiles.*").keys, lambda _: "Ｗñ"))
     for spot in found.values():
         assert check(changed(whole, spot.keys, lambda _: "Ｗñ")) == TABLES, spot
 
@@ -596,7 +640,7 @@ def test_a_hint_with_no_kind_is_no_schema():
 
 def test_a_refusal_with_another_path_is_told():
     # Not reached end to end: the control of the check above, whose refusals all have their path.
-    whole, _, _ = TREES["the request"]
+    whole = REQUEST
     spot = next(spot for spot in spots(whole, goldfish_wire.REQUEST) if spot.keys == ("tables", "decklist", 1))
     paths = path_to("the request", whole, spot, "a float", 7)
     assert paths == [("the request", "tables", "decklist", 1)]

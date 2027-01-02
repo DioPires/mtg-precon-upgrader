@@ -1,0 +1,27 @@
+trial anvil-chorus: exit 0, answer equal to the unchanged binary's True, games 100, with a copy unlike the one alone 0, with another line changed 0, with a parent changed 0, with the game changed 0
+trial broodfire-hatchery: exit 0, answer equal to the unchanged binary's True, games 100, with a copy unlike the one alone 0, with another line changed 0, with a parent changed 0, with the game changed 0
+== hand_not_lent: build exit 0
+hand_not_lent anvil-chorus: exit 0, answer equal to the unchanged binary's True, games 100, with a copy unlike the one alone 100, with another line changed 0, with a parent changed 0, with the game changed 0
+hand_not_lent broodfire-hatchery: exit 0, answer equal to the unchanged binary's True, games 100, with a copy unlike the one alone 97, with another line changed 0, with a parent changed 0, with the game changed 0
+== library_not_lent: build exit 0
+library_not_lent anvil-chorus: exit 0, answer equal to the unchanged binary's True, games 100, with a copy unlike the one alone 1, with another line changed 0, with a parent changed 0, with the game changed 0
+library_not_lent broodfire-hatchery: exit 0, answer equal to the unchanged binary's True, games 100, with a copy unlike the one alone 37, with another line changed 0, with a parent changed 0, with the game changed 0
+== board_not_lent: build exit 0
+board_not_lent anvil-chorus: exit 101, answer equal to the unchanged binary's False, games 0, with a copy unlike the one alone 0, with another line changed 0, with a parent changed 0, with the game changed 0 |   #8 0x199d5cf8c
+board_not_lent broodfire-hatchery: exit 101, answer equal to the unchanged binary's False, games 0, with a copy unlike the one alone 0, with another line changed 0, with a parent changed 0, with the game changed 0 |   #8 0x199d5cf8c
+== pool_not_lent: build exit 0
+pool_not_lent anvil-chorus: exit 0, answer equal to the unchanged binary's True, games 100, with a copy unlike the one alone 100, with another line changed 0, with a parent changed 0, with the game changed 0
+pool_not_lent broodfire-hatchery: exit 0, answer equal to the unchanged binary's True, games 100, with a copy unlike the one alone 100, with another line changed 0, with a parent changed 0, with the game changed 0
+== step_touches_the_next_line: build exit 0
+step_touches_the_next_line anvil-chorus: exit 0, answer equal to the unchanged binary's True, games 100, with a copy unlike the one alone 0, with another line changed 100, with a parent changed 100, with the game changed 0
+step_touches_the_next_line broodfire-hatchery: exit 0, answer equal to the unchanged binary's True, games 100, with a copy unlike the one alone 0, with another line changed 100, with a parent changed 100, with the game changed 0
+== plays_on_the_game_itself: build exit 1
+[check] rejected cannot_mutate_immutable_borrow: this argument is a read borrow, so it cannot be passed `mut`: declare that parameter `mut p: T` in the signature, or pass an owned `p.clone()` here (goldfish.Trial.run) at trial.blood:55:13 (expr 25)
+  --> trial.blood:55:13
+   |
+55 |     let _ = game.open_turn(tables, 1, play)?
+error: 1 definition(s) refused
+
+== plays_on_the_game_itself_by_mut: build exit 0
+plays_on_the_game_itself_by_mut anvil-chorus: exit 0, answer equal to the unchanged binary's False, games 100, with a copy unlike the one alone 0, with another line changed 0, with a parent changed 0, with the game changed 100
+plays_on_the_game_itself_by_mut broodfire-hatchery: exit 0, answer equal to the unchanged binary's False, games 100, with a copy unlike the one alone 0, with another line changed 0, with a parent changed 0, with the game changed 100

@@ -19,17 +19,17 @@ The request (``Request``)
 - ``version`` is ``VERSION``. The binary refuses any other, whatever else the
   request holds, and says both numbers. ``VERSION`` goes up with a change after
   which the two sides would misread each other: another encoding, or another
-  meaning of what is written the same. ``answer`` and ``audit`` did not raise it: a
-  request without them means what it did, and a binary from before them refuses the
-  key (exit 2, the key in the message) and plays nothing, so no side misreads.
-- ``trace``: "off"; "digest", each game's ``Work`` with no ``questions``; "full",
-  with them.
+  meaning of what is written the same. Version 2 came with other rules of the game:
+  tables with more in them (goldfish_tables.py), a trace that says who is paid for and
+  what limits a mana, other counters, and the mulligan's work apart from the game's
+  (goldfish_trace.py). The binaries that read version 1 are ``goldfish_run.OF_VERSION_1``.
+- ``trace``: "off"; "digest", the ``Work`` of each part of a game with no
+  ``questions``; "full", with them.
 - ``tables``: goldfish_tables.py. All chunks are games of the one deck. Its fields
   of which that file says ``LEFT_OUT`` are not there when they say nothing.
 - ``answer``: "records" or "figures", what stdout holds ("The answer", below). Not
-  there, it is "records", and a binary that knows the key takes the text "records" as
-  the same. The adapter leaves it out then, so that its request for records is one
-  that every binary reads. Any other value is refused, null too.
+  there, it is "records", and the text "records" is taken as the same. The adapter
+  leaves it out then. Any other value is refused, null too.
 - ``audit``: of an answer of figures, the number of one chunk, its place in
   ``chunks`` from 0, whose records are sent as well. Not there when none is asked
   for, and never null. Off by default; where nothing else chooses the chunk,
@@ -97,7 +97,7 @@ No object of it holds a key twice, or one that is not named here; the order of a
 object's keys says nothing.
 
 The answer of records (``Answer``)
-    {"version": 1, "chunks": [[GAME, ...], ...]}
+    {"version": 2, "chunks": [[GAME, ...], ...]}
 One array a chunk, in the request's order, a GAME a game, in play order:
 - ``shuffles``: the libraries that the game drew a hand from: 1 to 3, or 0 for a
   game of ``Dealt``;
@@ -107,14 +107,15 @@ One array a chunk, in the request's order, a GAME a game, in play order:
   floats with whole values in Python;
 - ``assembly``: for each of ``tables.assembly_lines``, the turn it was first
   assembled in, or null (``assembly_turn``);
-- ``work``: null when ``trace`` is "off", else ``Work`` (goldfish_trace.py). Its
-  ``searches`` are not there in the answer of a binary from before they were counted
-  (``goldfish_run.as_counted_by``), which then says nothing of them.
+- ``mulligan``: the ``Work`` (goldfish_trace.py) of the game's mulligan; null when
+  ``trace`` is "off", and for a game of ``Dealt``, which has none;
+- ``work``: null when ``trace`` is "off", else the ``Work`` of the game from after its
+  mulligan, which is that of the same game of ``Dealt``.
 
 The answer of figures (``FiguresAnswer``)
-    {"version": 1, "chunks": [FIGURES, ...]}
+    {"version": 2, "chunks": [FIGURES, ...]}
 or, of a request with ``audit``,
-    {"version": 1, "chunks": [FIGURES, ...], "audit": {"chunk": INDEX, "games": [GAME, ...]}}
+    {"version": 2, "chunks": [FIGURES, ...], "audit": {"chunk": INDEX, "games": [GAME, ...]}}
 One FIGURES a chunk, in the request's order. What a chunk's games gave, game by game
 summed up: which game gave what is not in it. T below is ``tables.turns``; an array
 "by turn" has T members, turn 1's first, and is empty for a T of 0. FIGURES is an
@@ -142,7 +143,7 @@ Of a chunk of 3 games, two turns and one assembly line:
 ``audit`` is there if and only if the request has it: ``chunk`` is the number that
 the request gives, and ``games`` the records of that chunk's games, each a GAME as it
 is in the answer to the same request with both ``answer`` and ``audit`` taken out (its
-``work`` null). It is one object, so that no second chunk's can be there.
+``work`` and ``mulligan`` null). It is one object, so that no second chunk's can be there.
 """
 
 import json
@@ -157,7 +158,7 @@ from goldfish_schema import LEFT_OUT, Each, Keys, Whole, below, held, kind_of
 from goldfish_tables import Tables, canonical, on_the_wire
 from goldfish_trace import Searches, Work, digest_of
 
-VERSION = 1
+VERSION = 2
 MOST_SHUFFLES = 3               # the first seven, the free mulligan's and the paid one's
 SEVEN = 7                       # a deck of fewer has no hand to shuffle for
 
@@ -219,6 +220,7 @@ class Game:
     shuffles: Annotated[int, Whole(most=MOST_SHUFFLES)]
     turns: Annotated[list[list[int]], Each(list, Each(list, Whole(), least=len(TURN_FIELDS), most=len(TURN_FIELDS)))]
     assembly: Annotated[list[int | None], Each(list, kind_of(Annotated[int, Whole(least=1)] | None))]
+    mulligan: Work | None
     work: Work | None
 
 
@@ -354,17 +356,20 @@ def game_fault(game: dict, tables: Tables, deals: Deals, index: int, trace: Trac
     assembly = game["assembly"]
     if len(assembly) != len(tables.assembly_lines) or any(turn and turn > tables.turns for turn in assembly):
         return f"assembly: {assembly!r}"
-    return work_fault(game["work"], trace)
+    if isinstance(deals, Dealt) and game["mulligan"] is not None:
+        return "mulligan: of a game that is dealt from after it"
+    return (None if isinstance(deals, Dealt) else work_fault("mulligan", game["mulligan"], trace)) or work_fault(
+        "work", game["work"], trace)
 
 
-def work_fault(work: dict | None, trace: Trace) -> str | None:
+def work_fault(part: str, work: dict | None, trace: Trace) -> str | None:
     if trace == "off" or work is None:
-        return None if trace == "off" and work is None else f"work, with the trace {trace!r}"
+        return None if trace == "off" and work is None else f"{part}, with the trace {trace!r}"
     questions = work["questions"]
     if trace == "digest" or questions is None:
-        return None if trace == "digest" and questions is None else f"work's questions, with the trace {trace!r}"
+        return None if trace == "digest" and questions is None else f"{part}'s questions, with the trace {trace!r}"
     if (len(questions), digest_of(questions)) != (work["asked"], work["digest"]):
-        return "work's questions, which are not those of its count and digest"
+        return f"{part}'s questions, which are not those of its count and digest"
     return None
 
 
@@ -388,7 +393,7 @@ def games_held(number: int, games: list[dict], request: Request) -> list[Game]:
     for index, game in enumerate(games):
         if fault := game_fault(game, request.tables, request.chunks[number], index, request.trace):
             raise ValueError(f"chunk {number}, game {index}: {fault}")
-    return [Game(**{**game, "work": work_of(game["work"])}) for game in games]
+    return [Game(**{**game, **{part: work_of(game[part]) for part in ("mulligan", "work")}}) for game in games]
 
 
 def figures_decoded(said, request: Request) -> FiguresAnswer:
@@ -410,7 +415,4 @@ def figures_decoded(said, request: Request) -> FiguresAnswer:
 
 
 def work_of(said: dict | None) -> Work | None:
-    if said is None:
-        return None
-    searches = said.get("searches")
-    return Work(**{**said, "searches": searches and Searches(**searches)})
+    return said and Work(**{**said, "searches": Searches(**said["searches"])})

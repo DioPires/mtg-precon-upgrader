@@ -1,11 +1,14 @@
 """The benchmark of Blood against Python (bench/compare.py; Blood against Blood:
 tests/test_compare_stages.py), the shuffles' share of it
 (bench/shuffle_share.py) and the baseline it reads (bench/python_baseline.py),
-through their command lines but where a test says otherwise.
+through their command lines but where a test says otherwise; and the results file, the
+binaries refused and the decks kept of every benchmark's run, the goldfish's too.
 
     uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_bench.py
 
-They need the binary, but for the Python baseline's.
+What they time is not on this branch: a stand-in plays in the place of the old engine's decks and of each of its
+binaries (mana_stand_in.py), and one in that of a goldfish (goldfish_labels.py). With the binaries themselves these
+tests run at the head of their branch (bench/old_suite.py).
 """
 
 import contextlib
@@ -15,7 +18,6 @@ import json
 import os
 import random
 import resource
-import shutil
 import subprocess
 import sys
 import time
@@ -29,10 +31,14 @@ import compare_layouts
 import compare_stages
 import goldfish_answers
 import goldfish_pairs
+import goldfish_run
+import mana_stand_in
 import python_baseline
 import run
 import shuffle_share
 import wire
+from goldfish_labels import bench_with, listed as listed_goldfish
+from goldfish_stand_in import program
 
 GAMES = 320
 SECONDS = {"loop_one_core": ["wall_s"], "engine_one_core": ["cpu_s"], "end_to_end_one_core": ["wall_s", "cpu_s"],
@@ -40,6 +46,28 @@ SECONDS = {"loop_one_core": ["wall_s"], "engine_one_core": ["cpu_s"], "end_to_en
 MIB = 2 ** 20
 BOTH = list(run.STAGES)[:2]     # stage 1 and the next one listed, whatever its label
 THREADED = [label for label, stage in run.STAGES.items() if stage.threaded]
+# The sha1 of each label's file (mana_stand_in.LABEL), by shasum; of 32 games of the made-up anvil-chorus the sha256 of
+# what Python and what the stand-in of a binary record, and the libraries that Python deals in 160. Each is written down
+# from bench/results/stand_in_records_catchup_run2.txt, whose script plays without the stand-in.
+SHA1 = {"stage1": "259e621bee5fc1b653ac1380a1723db144a378d4", "lto": "93bc1582a4a0d7a9989890f6fff30db409cf1c6a",
+        "ids": "8f519323024439dfeee4da34585e0d0096f5389f", "buffers": "a2815265daa376b2c667fd6ad83ffc60738aab7c",
+        "payment": "9a9c4f9fdcb6bd169a6a8dc6c305f46216be5126", "records": "f068a33563b4939c36e439ed1c94450bc54f14dc",
+        "threads": "9a2731c4db5f45d549436c3f5d3a24e189f9ecc4"}
+PYTHONS = "eb7991ebe1e64a57e5420cf4a3c10d8b51f6478b584521cd4353d97b6ca75190"
+BINARYS = "be8a5685f6d05f873c5c4a69629585ac6b49d29253ae43fc050f7fbf033bb3e2"
+DEALS_OF_160 = 188
+MANA = (compare, compare_stages, compare_layouts, shuffle_share, python_baseline)
+SIX = "argument --pairs: must be a multiple of 6, the least that is a multiple of twice the sides of each layout"
+
+
+@pytest.fixture(autouse=True)
+def stand_ins(monkeypatch, tmp_path_factory, mana_binary, keeping) -> None:
+    """Every label stands for a stand-in, in this process and in those that the scripts start."""
+    folder = tmp_path_factory.mktemp("scripts")
+    mana_stand_in.all_stand_in(monkeypatch, folder, mana_binary, *MANA)
+    listed_goldfish(monkeypatch, folder / "plain", keeping, decks=("anvil-chorus", "zada-hedron-grinder"))
+    for script in (goldfish_answers, goldfish_pairs):
+        monkeypatch.setattr(script, "__file__", str(bench_with(folder, script.__name__, plain=keeping)))
 
 
 def compared(monkeypatch, tmp_path, *options: str) -> tuple[dict, object]:
@@ -62,8 +90,7 @@ def test_the_command_line_reports_every_figure_of_every_deck(tmp_path):
     assert done.returncode == 0, done.stderr
     report = json.loads(out.read_text())
     assert (report["games"], report["pairs"], report["cpu_count"] > 0) == (GAMES, 4, True)
-    assert report["binaries"] == {"stage1": {"commit": "f7ee7534", "flags": [],
-                                             "sha1": "0914dc2b4ec2a3483313b11c9c8d7ba7c621e138"}}
+    assert report["binaries"] == {"stage1": {"commit": "f7ee7534", "flags": [], "sha1": SHA1["stage1"]}}
     assert report["threads"] == {"one_core": 1, "parallel": 1}
     assert sum(report["cores"].values()) == report["cpu_count"]
     assert report["blood"].startswith("blood 0.0.26")
@@ -124,6 +151,7 @@ def test_every_listed_binary_is_timed_on_the_same_records(tmp_path):
     [deck] = report["decks"]
     sides = ["python", *labels]
     assert (list(report["binaries"]), report["pairs"]) == (labels, 2 * len(sides))
+    assert {label: binary["sha1"] for label, binary in report["binaries"].items()} == SHA1
     assert deck.keys() == {"deck", "fingerprints", "void_samples", "positions", "figures", "against_first", "samples"}
     assert deck["void_samples"] == 0
     # In one process on several threads only the binaries that play so, and Python.
@@ -132,13 +160,9 @@ def test_every_listed_binary_is_timed_on_the_same_records(tmp_path):
         **{layout: {side: [2] * len(sides) for side in sides} for layout in ("one_core", "parallel")},
         "one_process": {side: [2 * len(sides) // len(several)] * len(several) for side in several}}
     assert report["threads"] == {"one_core": 1, "parallel": 1, "one_process": min(16, os.cpu_count())}
-    # Each label's records are stage 1's, played here without compare.py's sides.
-    engine, decklist, metadata = run.load("anvil-chorus")
-    request = run.wire.build_request(engine, decklist, metadata, compare.blood_chunks(run, 32), "chunk")
-    records = python_baseline.fingerprint(run.run_blood(request).chunks)
     told = {side: {each["fingerprint"] for each in deck["samples"] if each["label"] == side} for side in sides}
-    assert told == {"python": {deck["fingerprints"]["python"]}, **{label: {records} for label in labels}}
-    assert deck["fingerprints"]["blood"] == records != deck["fingerprints"]["python"]
+    assert told == {"python": {PYTHONS}, **{label: {BINARYS} for label in labels}}
+    assert deck["fingerprints"] == {"python": PYTHONS, "blood": BINARYS}
     # Each label against Python; each but the first against the first.
     assert (list(deck["figures"]), list(deck["against_first"])) == (labels, labels[1:])
     for figures in (*deck["figures"].values(), *deck["against_first"].values()):
@@ -153,27 +177,15 @@ def test_every_listed_binary_is_timed_on_the_same_records(tmp_path):
         assert {len(ratio["samples"]) for figure in beside.values() for ratio in figure.values()} == {2 * len(sides)}
 
 
-def compared_with(tmp_path, labels: list[str], scripts: dict[str, str]) -> tuple[dict, subprocess.CompletedProcess]:
+def compared_with(tmp_path, mana_binary, labels: list[str],
+                  scripts: dict[str, str]) -> tuple[dict, subprocess.CompletedProcess]:
     """compare.py's command line on anvil-chorus at 32 games, on binaries of the
-    test's own among its labels: shell scripts, stage 1's binary $ENGINE in them.
-    The sides' processes read ``STAGES`` for themselves, so the scripts are listed
-    as README.md says, by entries in the table: that of a copy of the
-    experiment."""
-    copy, out = tmp_path / "experiments" / "blood-engine", tmp_path / "compare.json"
-    for name in ("scripts", "data"):
-        (tmp_path / name).symlink_to(run.EXPERIMENT.parents[1] / name)
-    for name in ("adapter", "bench"):
-        shutil.copytree(run.EXPERIMENT / name, copy / name, ignore=shutil.ignore_patterns("results", "__pycache__"))
-    (copy / "bench" / "results").symlink_to(run.EXPERIMENT / "bench" / "results")
-    (copy / "engine").symlink_to(run.EXPERIMENT / "engine")
-    with open(copy / "adapter" / "run.py", "a") as table:
-        for label, script in scripts.items():
-            binary = tmp_path / label
-            binary.write_text(f"#!/bin/sh\nENGINE='{run.binary_of(run.STAGE_1)}'\n{script}\n")
-            binary.chmod(0o755)
-            table.write(f"\nSTAGES[{label!r}] = Stage('0' * 8, EXPERIMENT, (), Path({str(binary)!r}), "
-                        f"{run.sha1(binary.read_bytes())!r})\n")
-    done = subprocess.run([sys.executable, copy / "bench" / "compare.py", "--labels", *labels, "--decks",
+    test's own among its labels: shell scripts, stage 1's binary $ENGINE in them."""
+    out, others = tmp_path / "compare.json", {
+        label: program(tmp_path / label, f"#!/bin/sh\nENGINE='{mana_binary}'\n{script}\n")
+        for label, script in scripts.items()}
+    script = mana_stand_in.script_of(tmp_path, "compare", mana_stand_in.stages_of(mana_binary, **others))
+    done = subprocess.run([sys.executable, script, "--labels", *labels, "--decks",
                            "anvil-chorus", "--games", "32", "--json", out], capture_output=True, text=True)
     return json.loads(out.read_text()) if out.exists() else {}, done
 
@@ -186,7 +198,7 @@ ORDER = ["PABL", "ALPB", "LBAP", "BPLA", "PABL", "ALPB", "LBAP", "BPLA", "PABL"]
 LARGE_NS = "8000000000 250000000 125000000 31250000 62500000 15625000 7812500 500000000 62500000"
 
 
-def test_each_label_s_samples_are_its_binary_s_at_every_position(tmp_path):
+def test_each_label_s_samples_are_its_binary_s_at_every_position(tmp_path, mana_binary):
     # Not told with the real binaries: their answers are the same and their times
     # not known beforehand. Three of the test's own, each stage 1 with a mark: the
     # loop time it tells, 1 s a one-core sample for plain and 2 s for blank; large
@@ -199,7 +211,7 @@ import subprocess, sys
 held = b"1" * (64 * 2**20)
 sys.exit(subprocess.run([sys.argv[1]]).returncode)' "$ENGINE" """
     count = tmp_path / "count"
-    report, done = compared_with(tmp_path, ["plain", "large", "blank"], {
+    report, done = compared_with(tmp_path, mana_binary, ["plain", "large", "blank"], {
         "plain": telling(62_500_000),
         "large": f"""echo >> '{count}'; ns=$(echo {LARGE_NS} | cut -d ' ' -f $(wc -l < '{count}'))
 {telling("${ns:-1}", holding)}""",
@@ -262,9 +274,9 @@ if len(counts) > 1:
 print(json.dumps(answer))
 print(done.stderr, end="", file=sys.stderr)' "$ENGINE" """, id="chunks-that-cancel"),
 ])
-def test_labels_of_other_records_are_not_compared(script, tmp_path):
+def test_labels_of_other_records_are_not_compared(script, tmp_path, mana_binary):
     # Not reached with the real binaries: a listed one has stage 1's records.
-    report, done = compared_with(tmp_path, ["stage1", "other"], {"other": script})
+    report, done = compared_with(tmp_path, mana_binary, ["stage1", "other"], {"other": script})
     assert (report, done.returncode) == ({}, 1)
     assert done.stderr.startswith("anvil-chorus: blood_one_core (other) gave another record: ")
 
@@ -494,6 +506,150 @@ def test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks(side, processes
     assert {each["cpu_s"] for each in found["binaries"]} == {0.75}
 
 
+def made_up_request(chunks: list[dict]) -> dict:
+    """All that a side sends for zada-hedron-grinder's made-up deck, written here and off the repository's card data,
+    without the adapter."""
+    metadata = json.loads((run.EXPERIMENT.parents[1] / "data" / "card-metadata.json").read_text())
+    spells, land = mana_stand_in.SPELLS, {"makes": "W", "rank": 0, "castable": False}
+    return {
+        "mode": "chunk",
+        "deck": {
+            "deck_id": "zada-hedron-grinder", "colours": "W", "commander_cost": "{3}{W}",
+            "rules": {"most_lands": 5, "searches_a_turn": 1, "searches_are_spells": False},
+            "lands": [{**land, "name": "Plains", "entry": {"kind": "untapped"}, "types": "Basic Plains"},
+                      {**land, "name": "Mountain", "entry": {"kind": "tapped"}, "types": ""}],
+            "rocks": [], "searches": [], "creatures": [], "casts_commander": False,
+            "payoffs": ["Kíli the Resourceful", "Dáin, Lord of the Iron Hills", "Tataru Taru"],
+            "figures": [{"name": "engine_ready_by_turn", "least": 1}]},
+        "cards": [{"name": name, **{key: metadata[name][key] for key in (
+            "type_line", "mana_cost", "cmc", "oracle_text", "colors")}, "layout": None, "back_face": None}
+                  for name in ("Plains", "Mountain", *spells)],
+        # 57 spells, of which the first two are there twice.
+        "decklist": ["Plains"] * 30 + ["Mountain"] * 10 + [*spells, *spells[:2]],
+        "chunks": chunks}
+
+
+def test_a_side_sends_the_declaration_the_deck_and_the_chunks(monkeypatch, tmp_path, capsys):
+    """What reaches the binary, which plays by it alone (the tests below)."""
+    path = program(tmp_path / "keeps", f"#!/bin/sh\ntee '{tmp_path}/sent' | '{run.binary_of(run.STAGE_1)}'\n")
+    monkeypatch.setitem(run.STAGES, "other", run.STAGES["stage1"]._replace(
+        binary=path, sha1=run.sha1(path.read_bytes())))
+    monkeypatch.setattr(run, "subprocess", subprocess)
+    monkeypatch.setattr(sys, "argv", ["compare.py", "--side", "blood_one_core", "--decks", "zada-hedron-grinder",
+                                      "--games", "33", "--labels", "other"])
+    compare.main()
+    capsys.readouterr()
+    expected = made_up_request([{"games": 3 if chunk == 0 else 2, "deals": {"kind": "seeded", "seed": 20261228 + chunk}}
+                                for chunk in range(16)])
+    assert (len(expected["decklist"]), len(expected["cards"])) == (99, 59)
+    assert json.loads((tmp_path / "sent").read_text()) == expected
+
+
+@pytest.mark.parametrize("deck_id", wire.DECK_IDS)
+def test_the_declaration_written_down_is_that_of_the_deck_made_up(deck_id):
+    """What the stand-in gives in the place of ``wire.deck_of`` is fixed, and the sides of Python play its ``Deck``."""
+    made_up = mana_stand_in.Deck(deck_id).ENGINE.deck
+    sent = mana_stand_in.carried(made_up)
+    assert (sent.deck_id, sent.colours, sent.commander_cost, sent.payoffs, [land.name for land in sent.lands],
+            {figure.name: figure.least for figure in sent.figures}) == (
+        deck_id, made_up.colours, made_up.commander_cost, made_up.payoffs, list(made_up.lands),
+        {name: figure.least for name, figure in made_up.figures.items()})
+
+
+def test_a_deck_with_no_declaration_written_down_is_refused():
+    with pytest.raises(ValueError, match="^tidal-legion: no declaration written down for the stand-in$"):
+        mana_stand_in.carried(SimpleNamespace(deck_id="tidal-legion"))
+
+
+def one_chunk() -> list[dict]:
+    return [{"games": 200, "deals": {"kind": "seeded", "seed": 1}}]
+
+
+def told(asked: dict) -> subprocess.CompletedProcess:
+    """What the stand-in's command line makes of a request."""
+    return subprocess.run([sys.executable, mana_stand_in.__file__], input=json.dumps(asked), capture_output=True,
+                          text=True)
+
+
+def with_numbers(read: dict) -> dict:
+    """An object of an answer with its turns and counted numbers, decimal texts there, as the engine has them."""
+    return {int(key) if key.isdecimal() else key: value for key, value in read.items()}
+
+
+# The sha256 of the records of those 200 games, from the same file as the values at the top.
+@pytest.mark.parametrize("change, records", [
+    (lambda deck: None, "173205a0a504f58365de70066a7a0338ad0a82eecdf34ba73a8658ae103913cd"),
+    (lambda deck: deck["lands"][1].update(entry={"kind": "untapped"}),
+     "de8378a64caa7c776a330bb0f32f1b6c6ea48e5698a36207a27baddb231e484b"),
+    (lambda deck: deck.update(commander_cost="{6}{W}"),
+     "46da5cea21a0982bdad22e00345916246fafd10705eedde825a7d63ad52d7d9d"),
+    (lambda deck: deck["figures"][0].update(least=3),
+     "01e1e0d7f8d61bb51395c88544b824c5be6de7fbf1d81f72dbc9039af92fc8f6"),
+    (lambda deck: deck.update(payoffs=["Kíli the Resourceful"]),
+     "a576f8326b22daf0ea7c005f0dfc12f2c788e36f71f0c49b85f266cae0d1bbee")],
+    ids=["as it is", "a land that enters otherwise", "a dearer commander", "another figure", "fewer payoffs"])
+def test_the_stand_in_plays_the_declaration_that_it_is_sent(change, records):
+    asked = made_up_request(one_chunk())
+    change(asked["deck"])
+    done = told(asked)
+    assert done.returncode == 0, done.stderr
+    answer = json.loads(done.stdout, object_hook=with_numbers)
+    assert python_baseline.fingerprint(answer["chunks"]) == records
+
+
+TAKES = "is not played by the stand-in, which takes"
+OF_A_LAND = "the stand-in reads the keys ['castable', 'entry', 'makes', 'name', 'rank', 'types'], not "
+OF_A_CARD = ("the stand-in reads the keys ['back_face', 'cmc', 'colors', 'layout', 'mana_cost', 'name', 'oracle_text', "
+             "'type_line'], not ")
+
+
+@pytest.mark.parametrize("change, says", [
+    (lambda asked: asked["deck"]["rules"].update(most_lands=4),
+     f"the deck: rules={{'most_lands': 4, 'searches_a_turn': 1, 'searches_are_spells': False}} {TAKES} "
+     "{'most_lands': 5, 'searches_a_turn': 1, 'searches_are_spells': False}"),
+    (lambda asked: asked["deck"]["lands"][1].update(rank=1), f"Mountain: rank=1 {TAKES} 0"),
+    (lambda asked: asked["deck"]["lands"][0].update(castable=True), f"Plains: castable=True {TAKES} False"),
+    (lambda asked: asked.update(mode="per_game"), f"the request: mode='per_game' {TAKES} 'chunk'"),
+    (lambda asked: asked["deck"].update(casts_commander=True), f"the deck: casts_commander=True {TAKES} False"),
+    (lambda asked: asked["deck"].update(rocks=[{"name": "Sol Ring", "cost": "{1}", "makes": "C C"}]),
+     f"the deck: rocks=[{{'name': 'Sol Ring', 'cost': '{{1}}', 'makes': 'C C'}}] {TAKES} []"),
+    (lambda asked: asked["deck"].update(deck_id="tidal-legion"), "tidal-legion: no deck made up for the stand-in"),
+    (lambda asked: asked["deck"]["lands"][1].update(entry={"kind": "needs_other_lands"}),
+     "Mountain: entry='needs_other_lands' is not played by the stand-in"),
+    (lambda asked: asked["deck"]["lands"][1]["entry"].update(count=2),
+     "Mountain's entry: the stand-in reads the keys ['kind'], not ['count', 'kind']"),
+    (lambda asked: asked["chunks"][0].update(deals={"kind": "given", "orders": []}),
+     "the deals of chunk 0: the stand-in reads the keys ['kind', 'seed'], not ['kind', 'orders']"),
+    (lambda asked: asked["chunks"][0]["deals"].update(kind="another"),
+     f"the deals of chunk 0: kind='another' {TAKES} 'seeded'"),
+    (lambda asked: asked["cards"][0].update(usd=0.1),
+     f"Plains: {OF_A_CARD}['back_face', 'cmc', 'colors', 'layout', 'mana_cost', 'name', 'oracle_text', 'type_line', "
+     "'usd']"),
+    (lambda asked: asked["deck"]["lands"][1].pop("name"),
+     f"land 1: {OF_A_LAND}['castable', 'entry', 'makes', 'rank', 'types']"),
+    (lambda asked: asked["deck"]["figures"][0].pop("name"),
+     "figure 0: the stand-in reads the keys ['least', 'name'], not ['least']"),
+    (lambda asked: asked["cards"][1].pop("name"),
+     f"card 1: {OF_A_CARD}['back_face', 'cmc', 'colors', 'layout', 'mana_cost', 'oracle_text', 'type_line']"),
+    (lambda asked: asked["cards"][2].update(back_face={"type_line": "Land", "oracle_text": "{T}: Add {W}."}),
+     "Kíli the Resourceful's back face: the stand-in reads the keys ['type_line'], not ['oracle_text', 'type_line']"),
+    (lambda asked: asked["cards"][2].update(back_face={}),
+     "Kíli the Resourceful's back face: the stand-in reads the keys ['type_line'], not []"),
+    (lambda asked: asked["deck"]["lands"].append({**asked["deck"]["lands"][0], "makes": "C"}),
+     "Plains: there twice among the lands"),
+    (lambda asked: asked["cards"].append({**asked["cards"][1], "type_line": "Sorcery"}),
+     "Mountain: there twice among the cards")],
+    ids=["most_lands", "rank", "castable", "mode", "casts_commander", "rocks", "deck_id", "entry", "a key of an entry",
+         "deals", "the kind of deals", "a key of a card", "a land without its name", "a figure without its name",
+         "a nameless card", "a back face with a key more", "a back face with a key less", "the same land twice",
+         "the same card twice"])
+def test_the_stand_in_refuses_what_it_does_not_play(change, says):
+    asked = made_up_request(one_chunk())
+    change(asked)
+    done = told(asked)
+    assert (done.returncode, done.stdout, done.stderr) == (2, "", f"{says}\n")
+
+
 def test_a_side_of_several_threads_takes_no_binary_of_one(monkeypatch, tmp_path, capsys):
     with pytest.raises(ValueError, match=f"stage1 plays on one thread, not on {min(16, os.cpu_count())}"):
         side_alone(monkeypatch, capsys, "blood_one_process", run.STAGE_1)
@@ -569,17 +725,15 @@ def test_too_few_games_are_refused(games):
     # A repeated option adds to the list: the check sees all of it.
     pytest.param(["--labels", *BOTH, "--labels", "stage1"], "argument --labels: a label is there twice",
                  id="twice-in-two-options"),
-    pytest.param(["--labels", BOTH[0], "--labels", BOTH[1], "--pairs", "4"],
-                 "argument --pairs: must be a multiple of 6, the least that is a multiple of twice the sides of each layout", id="two-options-add-up"),
+    pytest.param(["--labels", BOTH[0], "--labels", BOTH[1], "--pairs", "4"], SIX, id="two-options-add-up"),
     pytest.param(["--side", "blood_one_core", "--labels", *BOTH], "argument --side: one label, not more",
                  id="a-side-of-two"),
     # Three sides: 4 is twice two, 3 and 9 are multiples of the sides alone.
-    *(pytest.param(["--labels", *BOTH, "--pairs", pairs],
-                   "argument --pairs: must be a multiple of 6, the least that is a multiple of twice the sides of each layout", id=f"{pairs}-groups")
+    *(pytest.param(["--labels", *BOTH, "--pairs", pairs], SIX, id=f"{pairs}-groups")
       for pairs in ("1", "3", "4", "9")),
     # Three sides, and two in the layout of one process: 6 is no multiple of 4.
     pytest.param(["--labels", BOTH[0], THREADED[0], "--pairs", "6"],
-                 "argument --pairs: must be a multiple of 12, the least that is a multiple of twice the sides of each layout", id="in-every-layout")])
+                 SIX.replace("6", "12"), id="in-every-layout")])
 def test_labels_and_groups_that_do_not_fit_are_refused(options, told):
     done = subprocess.run([sys.executable, compare.__file__, "--decks", "anvil-chorus", "--games", "32", *options],
                           capture_output=True, text=True)
@@ -645,8 +799,8 @@ def test_a_results_file_is_never_overwritten(script, tmp_path):
 SHORTEST = {compare: ["--decks", "anvil-chorus"],
             compare_stages: ["--before", "stage1", "--now", "stage1", "--decks", "anvil-chorus", "--pairs", "1"],
             compare_layouts: ["--before", "stage1", "--now", THREADED[0], "--decks", "anvil-chorus", "--pairs", "1"],
-            goldfish_answers: ["--decks", "anvil-chorus", "--pairs", "1"],
-            goldfish_pairs: ["--before", "anvil-2", "--now", "broodfire-2", "--pairs", "1"],  # both play one deck
+            goldfish_answers: ["--label", "plain", "--decks", "anvil-chorus", "--pairs", "1"],
+            goldfish_pairs: ["--before", "plain", "--now", "plain", "--decks", "anvil-chorus", "--pairs", "1"],
             shuffle_share: ["--decks", "anvil-chorus", "--reps", "1"],
             python_baseline: ["--deck", "anvil-chorus", "--reps", "1"]}
 
@@ -784,6 +938,30 @@ def test_what_stands_beside_the_report_is_left_as_it_was(link, monkeypatch, tmp_
     assert out.stat().st_mode == kept.stat().st_mode        # as any new file's
 
 
+@pytest.mark.parametrize("games, told", [("0", "must be 32 or more"), ("31", "must be 32 or more")])
+def test_too_few_games_of_the_goldfish_are_refused(games, told, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["goldfish_pairs.py", *SHORTEST[goldfish_pairs], "--games", games])
+    with pytest.raises(SystemExit):
+        goldfish_pairs.main()
+    assert told in capsys.readouterr().err
+
+
+def test_no_goldfish_runs_without_the_recorded_binary(monkeypatch, tmp_path):
+    path, stage, out = tmp_path / "goldfish", goldfish_run.STAGES["plain"], tmp_path / "run1.json"
+    monkeypatch.setitem(goldfish_run.STAGES, "plain", stage._replace(binary=path, sha1="0" * 40))
+    monkeypatch.setattr(sys, "argv", ["goldfish_pairs.py", *options(goldfish_pairs, out)])
+    with pytest.raises(SystemExit) as stopped:
+        goldfish_pairs.main()
+    assert stopped.value.code == f"plain: {path} is not built (README.md, Build and run)"
+    path.write_bytes(b"abc")        # FIPS 180's worked example
+    with pytest.raises(SystemExit) as stopped:
+        goldfish_pairs.main()
+    assert stopped.value.code == (
+        f"plain: {path} has the sha1 a9993e364706816aba3e25717850c26c9cd0d89d, not the one recorded, "
+        "0000000000000000000000000000000000000000")
+    assert not out.exists()
+
+
 # --- The shuffles ---
 
 
@@ -795,13 +973,7 @@ def test_the_shuffles_are_as_many_as_the_games_deals(tmp_path):
     report = json.loads(out.read_text())
     assert (report["games"], report["reps"]) == (160, 2)
     [deck] = report["decks"]
-    # The deals of the same games, counted as Python makes them.
-    engine, decklist, metadata = run.load("anvil-chorus")
-    with run.recorded_deals() as libraries:
-        for seed, games in run.seeded_chunks(160):
-            run.exporter._run_seeded_chunk((engine.run_chunk, seed, decklist, metadata, games))
-    assert (deck["deck"], deck["cards"], deck["deals"]) == ("anvil-chorus", 99, len(libraries))
-    assert len(libraries) > 160         # a mulligan among them
+    assert (deck["deck"], deck["cards"], deck["deals"]) == ("anvil-chorus", 99, DEALS_OF_160)  # mulligans among them
     assert [len(deck[key]["samples"]) for key in ("loop_cpu_s", "shuffles_cpu_s", "share")] == [2, 2, 2]
     assert len(deck["loadavg_before"]) == 2
     # A small part of the loop, and not none.
@@ -838,7 +1010,7 @@ def test_the_baseline_times_a_deck_and_keeps_its_samples(monkeypatch, tmp_path, 
     assert (report["games"], report["reps"], report["chunks"]) == (32, 2, 16)
     [deck] = report["decks"]
     assert [len(deck[key]["samples"]) for key in ("single_wall_s", "single_cpu_s", "parallel_wall_s")] == [2, 2, 2]
-    assert f"fingerprint: {deck['fingerprint']}" in capsys.readouterr().out
+    assert deck["fingerprint"] == PYTHONS and f"fingerprint: {PYTHONS}" in capsys.readouterr().out
 
 
 def test_a_run_without_a_results_file_prints_alone(monkeypatch, tmp_path, capsys):

@@ -48,7 +48,7 @@ from goldfish_tables import (COMBAT_MODIFIERS, COMBO_LINE, CONTEXT, COST, CRACK,
 
 exporter = goldfish_reference.exporter
 TESTS = [str(python_baseline.PROJECT_ROOT / "tests" / name)
-         for name in ("test_export_simulation_results_helpers.py", "test_combo_assembly.py")]
+         for name in ("test_export_simulation_results_helpers.py", "test_combo_assembly.py", "test_top_tutors.py")]
 DEAL = {"commander_mulligan_goldfish", "random.shuffle"}
 GROUPS = ("now", "schema", "unpinned", "never", "spies")
 IN_A_GAME = functions_of_a_game().keys()
@@ -79,7 +79,10 @@ def beyond(context: dict) -> set[str]:
         tried(f"land entry {entry and entry[0]}", entry, ENTRY)
         if profile["landRamp"] is not None:
             tried("land search", profile["landRamp"], SEARCH)
+        tried("card oneKind", profile.get("oneKind"), PROFILE.keys["oneKind"])
         compare("fetch land", profile["landCrack"] or {}, CRACK)
+    if context["topTutors"] and context["profiles"].keys() & exporter.DRAW_STOPPERS:
+        found.add("tutor for the next draw beside a card that takes it")
     for entry in (context["spellCostReducers"] or {"reducers": {}})["reducers"].values():
         tried(f"reducer {entry['amount'] if isinstance(entry['amount'], str) else 'of another shape'}", entry, REDUCER)
     for line in context["assemblyLines"]:
@@ -115,8 +118,10 @@ class Inventory:
 
     def begin(self) -> None:
         self.real = {name: value for name, value in vars(exporter).items() if not name.startswith("__")}
-        self.kept = {name: copy.deepcopy(value) for name, value in self.real.items()
-                     if isinstance(value, (dict, set, list))}
+        # A change inside one is seen where a copy of it is equal to it: of DECKS, whose objects are not, only another
+        # one in its place is.
+        self.kept = {name: kept for name, value in self.real.items() if isinstance(value, (dict, set, list))
+                     and (kept := copy.deepcopy(value)) == value}
         self.pool = dict(vars(exporter.GoldfishManaPool))
         self.shuffle = exporter.random.shuffle
 

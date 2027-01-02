@@ -1,7 +1,6 @@
 """The wire of the goldfish: its deals, its encoding and the checks of an answer
 (adapter/goldfish_wire.py, goldfish_run.py). A Python script stands in for the
-binary, which answers what Python's own games give: test_goldfish_blood.py runs the
-Blood ones.
+binary, which answers what Python's own games give.
 
     uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_goldfish_wire.py
 """
@@ -21,8 +20,8 @@ import goldfish_tables
 import run
 from goldfish_schema import Only, Refused
 from goldfish_tables import (PROFILE, AssemblyLine, ComboLine, CopyEngine, Crack, EggMaker, EntryTrigger, Fetch, God,
-                             Haste, LandSearch, ManaOnCast, NeedsLandType, OtherLandsAtMost, Piece, Supply, Tapped,
-                             TokenMaker, canonical, tables_of)
+                             Haste, LandSearch, LimitedMana, ManaOnCast, NeedsLandType, OtherLandsAtMost, Piece, Supply,
+                             Tapped, TokenMaker, canonical, tables_of)
 from goldfish_wire import TURN_FIELDS, Answer, Dealt, Orders, Request, Seeded, Start, checked, encode, request_of
 
 ANVIL = goldfish_reference.load("anvil-chorus")
@@ -105,7 +104,7 @@ def test_the_request_on_the_wire():
     chunks = [Seeded(seed=5, games=2), Orders(games=[[DECK]]), Dealt(games=[Start(hand=DECK[:7], library=DECK[7:])])]
     request = json.loads(encode(request_of(TABLES, chunks, "full")))
     assert list(request) == ["version", "trace", "tables", "chunks"]
-    assert (request["version"], request["trace"]) == (1, "full")
+    assert (request["version"], request["trace"]) == (2, "full")
     assert request["chunks"] == [{"kind": "seeded", "seed": 5, "games": 2}, {"kind": "orders", "games": [[DECK]]},
                                  {"kind": "dealt", "games": [{"hand": DECK[:7], "library": DECK[7:]}]}]
     assert request["tables"]["decklist"] == DECK
@@ -115,7 +114,7 @@ def test_the_request_on_the_wire():
 
 
 def test_what_says_nothing_is_not_sent():
-    # Not reached end to end: the binaries read it. One from before a field refuses a request that has it.
+    # Not reached end to end: a binary says what it plays, not what it read.
     def keys(value) -> set[str]:
         if isinstance(value, dict):
             return value.keys() | {key for part in value.values() for key in keys(part)}
@@ -134,10 +133,14 @@ def test_what_says_nothing_is_not_sent():
     assert later & half.keys() == set()
     assert ["fetches" in line for line in half["assembly_lines"]] == [True, False]
     # Nor to the other two what broodfire-hatchery's alone has.
-    latest = {"cracks", "reserves", "gods", "symbols", "greatest_power", "powers", "entry_triggers", "haste_sources",
+    latest = {"top_tutors", "cracks", "reserves", "gods", "symbols", "greatest_power", "powers",
+              "entry_triggers", "haste_sources",
               "hatch_engine", "combat_modifiers", "haste_equip", "RG"}
-    assert latest & (keys(sent) | keys(more)) == set()
+    assert latest & (keys(sent) | keys(more)) == {"top_tutors"}         # which anvil-chorus has too
     assert latest <= keys(json.loads(encode(request_of(HATCHING, []))))
+    # A mana for one kind of spell is zada-hedron-grinder's alone.
+    assert ["limited_mana" in keys(json.loads(encode(request_of(tables, [])))) for tables in (
+        TABLES, WITH_LINES, HATCHING)] == [False, True, False]
 
 
 def number(name: str) -> int:
@@ -172,8 +175,8 @@ def fetched(tutor: int, member: int) -> dict:
         [Fetch(tutor=tutor, member=member, cost=FREE)]])])
 
 
-def copies(copied=(), creatures=(), makers=(), spells=()) -> dict:
-    return dict(copy_engine=CopyEngine(spells=[*(spells or copied)], copied=[*copied], creatures=[*creatures],
+def copies(copied=(), creatures=(), makers=(), spells=(), **more) -> dict:
+    return more | dict(copy_engine=CopyEngine(spells=[*(spells or copied)], copied=[*copied], creatures=[*creatures],
                                        makers=[*makers]))
 
 
@@ -181,6 +184,20 @@ def supply(card: int, mana: int = 0) -> Supply:
     return Supply(card=card, role="tutor", cost=replace(FREE, generic=mana))
 
 
+def limited(**changes) -> dict:
+    """Anvil-chorus with a Sol Ring whose two mana are for two of its cards, and colourless for anything else."""
+    return dict(every_type_cards=[], limited_mana=[
+        LimitedMana(**dict(card=SOL_RING, spells=[0, 1], others=["C", "C"]) | changes)])
+
+
+def tutor(**changes) -> dict:
+    return dict(top_tutors=[replace(TABLES.top_tutors[0], **changes)])
+
+
+# Of a deck with a card more, whose numbers are others: nothing that names one, but the tutor and what it finds.
+NUMBERS_OF_THEIR_OWN = dict(
+    commander=0, decklist=[], reducers=[], convoke=[], every_type_cards=[], mulligan_lands=[], mulligan_source_lands=[],
+    assembly_lines=[], top_tutors=TABLES.top_tutors)
 MANY, HORN, STOIC, LAST = len(TABLES.cards), TABLES.reducers[0], number("Stoic Farmer"), len(TABLES.reducers) - 1
 SPELL = next(index for index, card in enumerate(TABLES.cards) if not card.is_permanent)     # an instant or sorcery
 SEARCH = TABLES.cards[STOIC].search
@@ -254,7 +271,7 @@ APART = {
         ("a card that makes tokens", copies(makers=[TokenMaker(card=500, tokens=1)]), "copy_engine makers 0 card"))},
     "a line past 32 bits": (combo(supplies=[supply(STOIC, 2**31 - 5)]), "combo_lines",
                             "is not 2147483647 or less: a card with all that a line can cost"),
-    "copies past 32 bits": (copies(makers=[TokenMaker(card=STOIC, tokens=2**31 - 1)]), "copy_engine",
+    "copies past 32 bits": (copies(makers=[TokenMaker(card=STOIC, tokens=2**31 - 1)], top_tutors=[]), "copy_engine",
                             "is not 2147483647 or less: the creatures that a spell is copied for"),
     "a card to be ready that is no piece": (combo(ready=[STOIC]), "context comboLines 0 readyPieces 0",
                                             "='Stoic Farmer' is not a piece of the line"),
@@ -267,8 +284,10 @@ APART = {
     # What no set-up is encoded as, said by none of the rules above.
     "tutors of no slot": (dict(assembly_lines=[AssemblyLine(slots=[[STOIC]], fetches=[[]])]),
                           "assembly_lines 0 fetches", "=[[]] is not as its set-up is encoded, []"),
-    "a permanent that is copied": (copies(copied=[SOL_RING]), "copy_engine spells", "is not as its set-up is encoded"),
-    "copied spells in another order": (copies(creatures=[1, 0]), "copy_engine creatures 0", "as its set-up is encoded"),
+    "a permanent that is copied": (copies(copied=[SOL_RING], top_tutors=[]), "copy_engine spells",
+                                   "is not as its set-up is encoded"),
+    "copied spells in another order": (copies(creatures=[1, 0], top_tutors=[]), "copy_engine creatures 0",
+                                       "as its set-up is encoded"),
     "mana as spells are cast in another order": (
         dict(mana_on_cast=[ManaOnCast(card=card, makes=["R"]) for card in (1, 0)]), "mana_on_cast 0 card",
         "as its set-up is encoded"),
@@ -279,6 +298,48 @@ APART = {
     "a card of every type twice": (dict(every_type_cards=TABLES.every_type_cards * 2), "every_type_cards",
                                    "as its set-up is encoded"),
     "a card of a slot twice": (of_line([3, 3]), "assembly_lines 0 slots 0", "=[3, 3] is not as its set-up is encoded"),
+    # What came with version 2.
+    **{said: (change, path, "=500 is not a place in") for said, change, path in (
+        ("a land of the mulligan", dict(mulligan_lands=[500]), "mulligan_lands 0"),
+        ("a source among them", dict(mulligan_source_lands=[500]), "mulligan_source_lands 0"),
+        ("a card of limited mana", limited(card=500), "limited_mana 0 card"),
+        ("a spell that it pays for", limited(spells=[STOIC, 500]), "limited_mana 0 spells 1"),
+        ("a tutor for the next draw", tutor(card=500), "top_tutors 0 card"),
+        ("what it finds", tutor(finds=[STOIC, 500]), "top_tutors 0 finds 1"))},
+    "a land of the mulligan that is played as none": (dict(mulligan_lands=[SOL_RING]), "mulligan_lands 0",
+                                                      f"={SOL_RING} is not a card that is played as a land"),
+    "a source that is no land of the mulligan": (
+        dict(mulligan_lands=[], mulligan_source_lands=[PLAINS]), "mulligan_source_lands 0",
+        f"={PLAINS} is not one of mulligan_lands"),
+    "lands of the mulligan in another order": (
+        dict(mulligan_lands=TABLES.mulligan_lands[::-1]), "mulligan_lands 0", "as its set-up is encoded"),
+    "a land that is a source beside the lands": (
+        of_card("Plains", mulligan_source=True), f"cards {PLAINS} mulligan_source",
+        "=True is not False, of a land or of a card that is no permanent: Plains"),
+    "a spell that is a source": (of_card(ANVIL.names[SPELL], mulligan_source=True), f"cards {SPELL} mulligan_source",
+                                 "=True is not False, of a land or of a card that is no permanent: "),
+    "limited mana that is nothing for anything else": (limited(others=[]), "limited_mana 0 others",
+                                                       "=[] is not a list of 1 or more"),
+    "a limited mana of no other colour": (limited(others=["C", ""]), "limited_mana 0 others 1",
+                                          "='' is not a text of 1 or more letters"),
+    "limited mana of fewer others than it makes": (
+        limited(others=["C"]), "context profiles Sol Ring oneKind",
+        "is not a mana for anything else for each that the card makes"),
+    "limited mana beside a card of every type": (
+        limited() | dict(every_type_cards=TABLES.every_type_cards), "context profiles everyCreatureType",
+        "=['Maskwood Nexus'] is not an empty list of cards that make every creature every type"),
+    "limited mana of one card twice": (dict(every_type_cards=[], limited_mana=limited()["limited_mana"] * 2),
+                                       "limited_mana", "is not as its set-up is encoded"),
+    "its spells in another order": (limited(spells=[STOIC, 0]), "limited_mana 0 spells 0", "as its set-up is encoded"),
+    "a tutor that stays out": (tutor(card=SOL_RING), "top_tutors 0 card",
+                               f"={SOL_RING} is not a card that is used up as it is cast"),
+    "a tutor that finds nothing": (tutor(finds=[]), "top_tutors 0 finds", "=[] is not a list of 1 or more"),
+    "a tutor beside a commander who copies": (copies(), "context topTutors",
+                                              "=['Enlightened Tutor'] is not an empty list of such tutors, beside"),
+    "a tutor beside one who draws no more": (
+        dict(cards=sorted([*TABLES.cards, replace(TABLES.cards[SOL_RING], name="Theater of Horrors")],
+                          key=lambda card: card.name)) | NUMBERS_OF_THEIR_OWN, "context topTutors",
+        "=['Theater of Horrors'] is not an empty list of cards that take the next draw away"),
     "land types in another order": (of_card("Plains", land_types=["Forest", "Plains"]),
                                     f"cards {PLAINS} land_types 0", "='Forest' is not as its set-up is encoded"),
 }
@@ -368,8 +429,11 @@ def test_tables_built_by_hand_that_a_set_up_gives():
                     of_card("Plains", entry=OtherLandsAtMost(lands=3)),
                     combo([SOL_RING], [HORN.card], [STOIC], cast_from_hand=True, supplies=[
                         supply(STOIC, 2**31 - 100), supply(HORN.card)]),
-                    fetched(SOL_RING, STOIC), dict(mana_on_cast=[ManaOnCast(card=0, makes=["WU", "R"])]), copies(),
-                    copies([SPELL], [0, STOIC], [TokenMaker(card=1, tokens=2), TokenMaker(card=SPELL, tokens=1)]),
+                    fetched(SOL_RING, STOIC), dict(mana_on_cast=[ManaOnCast(card=0, makes=["WU", "R"])]),
+                    copies(top_tutors=[]), copies([SPELL], [0, STOIC], [
+                        TokenMaker(card=1, tokens=2), TokenMaker(card=SPELL, tokens=1)], top_tutors=[]),
+                    limited(), limited(spells=[], others=["WU", "R"]), tutor(finds=[0, STOIC]), dict(top_tutors=[]),
+                    dict(mulligan_lands=[PLAINS], mulligan_source_lands=[]),
                     dict(reducers=[replace(HORN, generic=2**31 - 1)]),
                     # 2^31 - 1 mana at once.
                     dict(decklist=[SOL_RING] * (2**16 - 1) + [STOIC], cards=[
@@ -431,7 +495,7 @@ def binary(tmp_path):
     two texts, once it has read a request of the version."""
     def made(stdout: str = "", stderr: str = "", code: int = 0):
         script = tmp_path / "goldfish"
-        script.write_text(f"#!{sys.executable}\nimport json, sys\nassert json.load(sys.stdin)['version'] == 1\n"
+        script.write_text(f"#!{sys.executable}\nimport json, sys\nassert json.load(sys.stdin)['version'] == 2\n"
                           f"sys.stdout.write({stdout!r}); sys.stderr.write({stderr!r}); sys.exit({code})\n")
         script.chmod(0o755)
         return script
@@ -455,12 +519,8 @@ def test_pythons_own_games_are_an_answer(binary, trace, deck, tables):
     timers = "chunk 0 loop_ns 12\nchunk 1 loop_ns 0\nchunk 2 loop_ns 7\n"
     found = goldfish_run.played(binary(answer_of([games, games, dealt]), timers), request)
     assert found == (Answer(chunks=[games, games, dealt]), [12, 0, 7])
-    # A game kept at seven is the same game from its hand and library.
-    if trace != "off":      # but that no hand is looked through
-        assert {game.work.searches.should_goldfish_mulligan for game in dealt} == {0}
-        dealt = [replace(game, work=replace(game.work, searches=replace(
-            game.work.searches, should_goldfish_mulligan=1))) for game in dealt]
-    assert dealt == [replace(game, shuffles=0) for game in games if game.shuffles == 1]
+    # A game kept at seven is the same game from its hand and library, but that it has no mulligan.
+    assert dealt == [replace(game, shuffles=0, mulligan=None) for game in games if game.shuffles == 1]
 
 
 def test_a_refusal_and_lines_that_are_no_timers(binary):
@@ -478,8 +538,8 @@ def test_a_refusal_and_lines_that_are_no_timers(binary):
 FIRST = Seeded(seed=1, games=1)
 # How a request comes to be that ``request_of`` did not give, and the refusal.
 UNCHECKED = {
-    "built with another version": (lambda: Request(version=2, trace="off", tables=TABLES, chunks=[FIRST]),
-                                   "the request: version=2 is not 1"),
+    "built with another version": (lambda: Request(version=1, trace="off", tables=TABLES, chunks=[FIRST]),
+                                   "the request: version=1 is not 2"),
     "built with a bool for a card": (lambda: Request(trace="off", tables=replace(TABLES, commander=True),
                                                      chunks=[FIRST]), "the request: tables: commander=True is not"),
     "built with tables that no set-up gives": (
@@ -524,8 +584,8 @@ def field(name: str, value):
     return lambda game: game.update({name: value})
 
 
-def work(name: str, value):
-    return lambda game: game["work"].update({name: value})
+def work(name: str, value, part: str = "work"):
+    return lambda game: game[part].update({name: value})
 
 
 WRONG_GAMES = {
@@ -547,6 +607,11 @@ WRONG_GAMES = {
     "an assembly line more": (field("assembly", [None, None]), "assembly: [None, None]"),
     "an assembly on turn 11": (field("assembly", [11]), "assembly: [11]"),
     "no work": (field("work", None), "work, with the trace 'full'"),
+    "no mulligan's work": (field("mulligan", None), "mulligan, with the trace 'full'"),
+    "a digest of other questions of the mulligan": (work("digest", 1, "mulligan"),
+                                                    "mulligan's questions, which are not those"),
+    "a search of the mulligan that is not counted": (
+        lambda game: game["mulligan"]["searches"].pop("castable_sources"), "mulligan: searches"),
     "a count that is no number": (work("match", None), "work: match=None"),
     "a count of 64 bits": (work("match", 2**63), "work: match=9223372036854775808"),
     "a search that is not counted": (lambda game: game["work"]["searches"].pop("card_zone"), "work: searches"),
@@ -601,14 +666,14 @@ def test_an_answer_of_another_shape_is_refused(mulliganed):
     # Not reached end to end, as above.
     request, games = mulliganed
     [game] = json.loads(answer_of([games]))["chunks"][0]
-    for answer in ([], {"version": 1}, {"version": 2, "chunks": [[game]]}, {"version": True, "chunks": [[game]]},
-                   {"version": 1.0, "chunks": [[game]]},
-                   {"version": 1, "chunks": [[game]], "more": 0}):
+    for answer in ([], {"version": 2}, {"version": 1, "chunks": [[game]]}, {"version": True, "chunks": [[game]]},
+                   {"version": 2.0, "chunks": [[game]]},
+                   {"version": 2, "chunks": [[game]], "more": 0}):
         with pytest.raises(ValueError, match="the answer(: version)?(=|: keys that are not)"):
             goldfish_run.decoded(json.dumps(answer), request)
     for chunks in ([], {}, [game], [[]], [[game, game]], [[game], [game]]):
         with pytest.raises(ValueError, match="does not hold a game for each game of the request|the answer: chunks"):
-            goldfish_run.decoded(json.dumps({"version": 1, "chunks": chunks}), request)
+            goldfish_run.decoded(json.dumps({"version": 2, "chunks": chunks}), request)
 
 
 def test_an_answer_that_says_something_twice_is_refused(mulliganed):
@@ -629,10 +694,12 @@ def test_work_and_shuffles_are_those_asked_for(mulliganed):
     deals = request.chunks[0]
     seeded, dealt = Seeded(seed=1, games=1), Dealt(games=[Start(hand=DECK[:7], library=DECK[7:])])
     for trace, chunk, changes, message in (
-            ("off", deals, {}, "work, with the trace 'off'"),
-            ("digest", deals, {}, "work's questions, with the trace 'digest'"),
+            ("off", deals, {}, "mulligan, with the trace 'off'"),
+            ("off", deals, {"mulligan": None}, "work, with the trace 'off'"),
+            ("digest", deals, {}, "mulligan's questions, with the trace 'digest'"),
             ("full", seeded, {"shuffles": 0}, "shuffles: 0, not one of [1, 2, 3]"),
-            ("full", dealt, {}, "shuffles: 2, not one of [0]")):
+            ("full", dealt, {}, "shuffles: 2, not one of [0]"),
+            ("full", dealt, {"shuffles": 0}, "mulligan: of a game that is dealt from after it")):
         with pytest.raises(ValueError, match=re.escape(message)):
-            goldfish_run.decoded(json.dumps({"version": 1, "chunks": [[{**game, **changes}]]}),
+            goldfish_run.decoded(json.dumps({"version": 2, "chunks": [[{**game, **changes}]]}),
                                  request_of(TABLES, [chunk], trace))

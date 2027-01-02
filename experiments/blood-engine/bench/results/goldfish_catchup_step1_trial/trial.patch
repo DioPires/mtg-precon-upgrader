@@ -1,0 +1,453 @@
+diff -ruN a/dump.blood b/dump.blood
+--- a/dump.blood	1970-01-01 01:00:00
++++ b/dump.blood	2027-01-02 02:01:29
+@@ -0,0 +1,117 @@
++/// The trial's instrument: every field of a line, and of a game, as text.
++namespace goldfish.ids
++
++pub fn CardId.number(id: CardId) -> u64 { id.raw.to_u64() }
++
++pub fn PermanentId.number(id: PermanentId) -> u64 { id.raw.to_u64() }
++
++pub fn Entries.number(entries: Entries) -> u64 { entries.next.to_u64() }
++
++pub fn CardSet.dump(set: CardSet, mut out: std.bytes.Bytes) {
++    for word in set.words { goldfish.put(mut out, "w", word) }
++}
++
++pub fn CardTable.dump(table: CardTable<u32>, mut out: std.bytes.Bytes) {
++    for row in table.rows { goldfish.put(mut out, ",", row.to_u64()) }
++}
++
++pub fn PermanentTable.dump(table: PermanentTable<u32>, mut out: std.bytes.Bytes) {
++    for row in table.rows { goldfish.put(mut out, ",", row.to_u64()) }
++}
++
++pub fn PermanentTable.sources(table: PermanentTable<goldfish.Source>) -> [goldfish.Source] from { table } {
++    table.rows
++}
++
++namespace goldfish
++
++pub fn put(mut out: std.bytes.Bytes, name: str, number: u64) {
++    out.push_str(name)
++    out.push_u64(number)
++}
++
++priv fn bit(flag: bool) -> u64 { if flag { 1 } else { 0 } }
++
++priv fn Permanent.dump(permanent: Permanent, mut out: std.bytes.Bytes) {
++    put(mut out, " [p", permanent.id.number())
++    put(mut out, " card", permanent.card.number())
++    put(mut out, " kind", match permanent.kind { .Land => 0, .Ramp => 1, .Spell => 2 })
++    put(mut out, " in", permanent.entered.to_u64())
++    put(mut out, " mana", permanent.mana_from.to_u64())
++    put(mut out, " att", permanent.attacks_from.to_u64())
++    put(mut out, " imp", permanent.impact.to_u64())
++    put(mut out, " com", permanent.combat.to_u64())
++    put(mut out, " thr", bit(permanent.is_threat))
++    put(mut out, " tap", bit(permanent.tapped))
++    put(mut out, " mis", permanent.combats_missed.to_u64())
++    out.push_str("]")
++}
++
++pub fn dump_line(hand: Vec<goldfish.ids.CardId>, library: Library, board: Board, pool: Pool) -> str {
++    let out = std.bytes.Bytes.new()
++    out.push_str("hand")
++    for card in hand { put(mut out, " ", card.number()) }
++    out.push_str(" | library")
++    for card in library.cards() { put(mut out, " ", card.number()) }
++    out.push_str(" copies")
++    library.copies.dump(mut out)
++    out.push_str(" held")
++    library.held().dump(mut out)
++    out.push_str(" | board")
++    for permanent in board.permanents { permanent.dump(mut out) }
++    put(mut out, " next", board.entries.number())
++    out.push_str(" places")
++    board.places.dump(mut out)
++    out.push_str(" | pool")
++    for mana in pool.mana {
++        out.push_str(" [")
++        for symbol in 0..6 {
++            if mana.colours.has(symbol) { out.push_byte(WUBRGC[symbol]) }
++        }
++        put(mut out, " taps", bit(mana.taps))
++        if mana.source is .Some(id) { put(mut out, " of", id.number()) }
++        put(mut out, " ord", mana.order.to_u64())
++        put(mut out, " res", bit(mana.reserve))
++        out.push_str("]")
++    }
++    out.push_str(" sources")
++    for source in pool.sources.sources() {
++        put(mut out, " [used", bit(source.used))
++        put(mut out, " tapped", bit(source.tapped_for_it))
++        put(mut out, " was", source.as_it_was)
++        put(mut out, " unspent", source.unspent.to_u64())
++        out.push_str("]")
++    }
++    if pool.read is .Some(read) { put(mut out, " read", read) }
++    put(mut out, " added", pool.added)
++    put(mut out, " after", bit(pool.after_combat))
++    put(mut out, " turn", pool.turn.to_u64())
++    out.to_str() catch { _ => assert false }
++}
++
++pub fn OpeningLine.dump(line: OpeningLine) -> str {
++    dump_line(line.hand, line.library, line.board, line.pool)
++}
++
++/// The game's own four, and what a turn of it changes beside them.
++pub fn Game.dump(game: Game) -> str {
++    let out = std.bytes.Bytes.new()
++    out.push_str(dump_line(game.hand, game.library, game.board, game.pool))
++    put(mut out, " | commander", bit(game.commander_out))
++    put(mut out, " tokens", game.tokens)
++    put(mut out, " ready", bit(game.combo_ready))
++    put(mut out, " combat", game.combat)
++    put(mut out, " damage", game.damage)
++    for turn in game.assembled { put(mut out, " a", turn.to_u64()) }
++    put(mut out, " eggs", game.eggs.small)
++    put(mut out, ",", game.eggs.tough)
++    put(mut out, ",", game.eggs.layers.len())
++    put(mut out, ",", game.eggs.hatches_left.to_u64())
++    put(mut out, " asked", game.trace.asked)
++    put(mut out, " crc", game.trace.crc.to_u64())
++    put(mut out, " matched", game.trace.matched)
++    put(mut out, " refreshed", game.trace.refreshed)
++    put(mut out, " payments", game.trace.searches.payments)
++    put(mut out, " entries", game.trace.searches.entries_asked)
++    out.to_str() catch { _ => assert false }
++}
+diff -ruN a/game.blood b/game.blood
+--- a/game.blood	2027-01-02 02:01:29
++++ b/game.blood	2027-01-02 02:01:29
+@@ -84,6 +84,7 @@
+     deals: goldfish.wire.Deals,
+     mut dealer: Dealer,
+     mut records: Records,
++    mut trial: Trial,
+ ) fails { Refusal } {
+     game.board.clear()
+     game.commander_out = false
+@@ -103,6 +104,7 @@
+         game.mulligan(tables, deals, mut dealer)?
+         dealer.check_used(deals)?
+     }
++    trial.run(tables, game)?
+     for turn in 1..=tables.turns {
+         game.play_turn(tables, turn)?
+         records.turn(game.end_turn(tables, turn)?)
+@@ -190,7 +192,7 @@
+ }
+ 
+ /// Takes the first copy of the card out of the hand, or does nothing where none is.
+-priv fn Game.discard(mut game: Game, card: goldfish.ids.CardId) {
++pub fn Game.discard(mut game: Game, card: goldfish.ids.CardId) {
+     for place in 0..game.hand.len() {
+         if game.hand[place] == card {
+             let _ = game.hand.try_remove(place)
+@@ -243,7 +245,12 @@
+         best = .Some(score)
+     }
+     let .Some(chosen) = best else { return }
+-    let land = chosen.land
++    game.drop_land(tables, chosen.land, turn)?
++    if tables.hatch_engine is .Some(engine) { game.lay_landfall_eggs(engine, turn) }
++}
++
++/// The land, out of the hand and onto the battlefield (`drop_land`).
++pub fn Game.drop_land(mut game: Game, tables: Tables, land: goldfish.ids.CardId, turn: u32) fails { Refusal } {
+     game.discard(land)
+     if tables.cards.at(land).crack is .Some(search) {
+         // Found, and its way of entering read, before the fetch land is out.
+@@ -258,7 +265,6 @@
+         let tapped = game.board.enters_tapped(tables, tables.cards.at(land), mut game.trace)
+         let _ = game.board.put_land(tables, land, tapped, turn)
+     }
+-    if tables.hatch_engine is .Some(engine) { game.lay_landfall_eggs(engine, turn) }
+ }
+ 
+ /// How good a land of the hand is to play (`land_play_score`): a fetch land is as good as
+diff -ruN a/main.blood b/main.blood
+--- a/main.blood	2027-01-02 02:01:29
++++ b/main.blood	2027-01-02 02:01:29
+@@ -26,8 +26,10 @@
+         out.begin_array()
+         for index in 0..request.chunks.len() {
+             let start = std.perf.now_ns()
+-            let records = play(tables, request.chunks[index], wanted.trace)?
++            let trial = Trial.new(tables)
++            let records = play(tables, request.chunks[index], wanted.trace, mut trial)?
+             std.sys.Stdio.eprintln("chunk $index loop_ns ${std.perf.now_ns() - start}")
++            for line in trial.report { std.sys.Stdio.eprintln(line) }
+             // After the timer line, so that it says the same of either answer.
+             match wanted.answer {
+                 .Records => records.write(tables, mut out),
+@@ -62,12 +64,12 @@
+ }
+ 
+ /// The games of one chunk.
+-priv fn play(tables: Tables, deals: goldfish.wire.Deals, trace: goldfish.wire.Trace) -> Records fails { Refusal } {
++priv fn play(tables: Tables, deals: goldfish.wire.Deals, trace: goldfish.wire.Trace, mut trial: Trial) -> Records fails { Refusal } {
+     let dealer = Dealer.new(deals, tables)?
+     let game = Game.new(tables, trace)
+     let records = Records.new()
+     for _ in 0..deals.games() {
+-        game.play(tables, deals, mut dealer, mut records)?
++        game.play(tables, deals, mut dealer, mut records, mut trial)?
+     }
+     records
+ }
+diff -ruN a/opening.blood b/opening.blood
+--- a/opening.blood	1970-01-01 01:00:00
++++ b/opening.blood	2027-01-02 02:01:29
+@@ -0,0 +1,73 @@
++/// One line of play of an opening hand on a board of its own (`OpeningLine`): what the
++/// turns played forward change, and nothing of a game beside it. A copy is `.clone()`.
++///
++/// The steps are the game's own functions, which ask for a `Game`: `player` is one that
++/// plays no game. A line's state is lent to it for a step and taken back after.
++namespace goldfish
++
++pub struct OpeningLine {
++    hand: Vec<goldfish.ids.CardId>
++    library: Library
++    board: Board
++    pool: Pool
++}
++
++/// The game as it stands, which this only reads.
++pub fn OpeningLine.of(game: Game) -> OpeningLine {
++    OpeningLine {
++        hand: game.hand.clone(),
++        library: game.library.clone(),
++        board: game.board.clone(),
++        pool: game.pool.clone(),
++    }
++}
++
++/// Lends the line to the player, or takes it back.
++priv fn OpeningLine.swap(mut line: OpeningLine, mut player: Game) {
++    std.mem.swap(mut line.hand, mut player.hand)
++    std.mem.swap(mut line.library, mut player.library)
++    std.mem.swap(mut line.board, mut player.board)
++    std.mem.swap(mut line.pool, mut player.pool)
++}
++
++/// What a line does in one turn: the land that it drops, and the mana source that it casts.
++@derive(Copy)
++pub struct Play {
++    pub land: Option<goldfish.ids.CardId>
++    pub source: Option<goldfish.ids.CardId>
++}
++
++/// The line's next turn (`Game.open_turn`).
++pub fn OpeningLine.play_turn(
++    mut line: OpeningLine,
++    mut player: Game,
++    tables: Tables,
++    turn: u32,
++    play: Play,
++) -> bool fails { Refusal } {
++    line.swap(mut player)
++    let cast = player.open_turn(tables, turn, play)?
++    line.swap(mut player)
++    cast
++}
++
++/// A turn with no card drawn: the untap step, the land drop, the pool and the cast. Says
++/// whether the source was paid for.
++pub fn Game.open_turn(mut player: Game, tables: Tables, turn: u32, play: Play) -> bool fails { Refusal } {
++    player.board.untap_all()
++    if play.land is .Some(land) { player.drop_land(tables, land, turn)? }
++    player.pool.begin(turn)
++    player.refresh(tables)
++    if play.source is .Some(source) { player.cast_source(tables, source) } else { false }
++}
++
++/// Casts the mana source where the pool pays for it, with nothing to keep payable: of
++/// `Game.cast_one` the payment and the spell's effects, without what sees it cast.
++priv fn Game.cast_source(mut player: Game, tables: Tables, source: goldfish.ids.CardId) -> bool {
++    let price = cast_cost(tables, player.board, mut player.trace, source)
++    if !player.pay(tables, price, .Nothing) { return false }
++    player.refresh(tables)
++    player.discard(source)
++    player.resolve(tables, source)
++    true
++}
+diff -ruN a/trial.blood b/trial.blood
+--- a/trial.blood	1970-01-01 01:00:00
++++ b/trial.blood	2027-01-02 02:01:29
+@@ -0,0 +1,171 @@
++/// The trial of the catch-up's step 1: 58 copies of a dealt hand's board and pool in one
++/// growable list, each played forward by itself, beside the game that they are copies of.
++namespace goldfish
++
++priv const COPIES: u64 = 58
++priv const TURNS: u32 = 3
++
++pub struct Trial {
++    pub report: Vec<str>
++    priv game: u64
++    priv player: Game
++}
++
++pub fn Trial.new(tables: Tables) -> Trial {
++    Trial { report: [], game: 0, player: Game.new(tables, .Off) }
++}
++
++/// The play that `code` asks of a line for its next turn: one of the lands of its hand or
++/// none, and one of its mana sources or none; what is left of the code is the later turns'.
++priv fn choose(hand: Vec<goldfish.ids.CardId>, tables: Tables, mut code: u64) -> Play {
++    let lands: Vec<Option<goldfish.ids.CardId>> = []
++    let sources: Vec<Option<goldfish.ids.CardId>> = []
++    for id in hand {
++        let card = tables.cards.at(id)
++        if card.is_land {
++            if !lands.contains(.Some(id)) { lands.push(.Some(id)) }
++        } else if card.is_mana_source() && !card.is_interaction && !sources.contains(.Some(id)) {
++            sources.push(.Some(id))
++        }
++    }
++    lands.push(.None)
++    sources.push(.None)
++    let play = Play { land: lands[code % lands.len()], source: sources[code / lands.len() % sources.len()] }
++    code = code / lands.len() / sources.len()
++    play
++}
++
++priv fn Play.text(play: Play, cast: bool) -> str {
++    let land = if play.land is .Some(id) { "land ${id.number()}" } else { "no land" }
++    let source = if play.source is .Some(id) {
++        if cast { "casts ${id.number()}" } else { "cannot pay ${id.number()}" }
++    } else {
++        "no cast"
++    }
++    "$land, $source"
++}
++
++/// `game` is no `mut`: the compiler holds that nothing below changes it.
++pub fn Trial.run(mut trial: Trial, tables: Tables, game: Game) fails { Refusal } {
++    let number = trial.game
++    trial.game += 1
++    let before = game.dump()
++
++    // What the copies take: blocks and bytes are counted over the calls alone.
++    let (blocks, bytes) = (std.perf.heap_allocs(), std.perf.heap_bytes())
++    let one = OpeningLine.of(game)
++    let (one_blocks, one_bytes) = (std.perf.heap_allocs() - blocks, std.perf.heap_bytes() - bytes)
++    let lines: Vec<OpeningLine> = []
++    let (blocks, bytes) = (std.perf.heap_allocs(), std.perf.heap_bytes())
++    for _ in 0..COPIES { lines.push(one.clone()) }
++    let (all_blocks, all_bytes) = (std.perf.heap_allocs() - blocks, std.perf.heap_bytes() - bytes)
++    let (blocks, bytes) = (std.perf.heap_allocs(), std.perf.heap_bytes())
++    let whole = game.clone()
++    let (whole_blocks, whole_bytes) = (std.perf.heap_allocs() - blocks, std.perf.heap_bytes() - bytes)
++    let whole_same = whole.dump() == before
++
++    // Each alone: on a whole copy of the game of its own, made fresh, with no line and
++    // nothing lent.
++    let alone: Vec<str> = []
++    let plans: Vec<str> = []
++    for index in 0..COPIES {
++        let own = game.clone()
++        let code = index
++        for turn in 1..=TURNS {
++            let play = choose(own.hand, tables, mut code)
++            let _ = own.open_turn(tables, turn, play)?
++        }
++        alone.push(dump_line(own.hand, own.library, own.board, own.pool))
++    }
++
++    // All of them together, turn by turn; after each step every other one is looked at.
++    let dumps: Vec<str> = []
++    let codes: Vec<u64> = []
++    for index in 0..COPIES {
++        dumps.push(lines[index].dump())
++        codes.push(index)
++        plans.push("")
++    }
++    let (disturbed, looked, casts, refused) = (0u64, 0u64, 0u64, 0u64)
++    let (blocks, bytes) = (0u64, 0u64)
++    for turn in 1..=TURNS {
++        for index in 0..COPIES {
++            let play = choose(lines[index].hand, tables, mut codes[index])
++            let (from_blocks, from_bytes) = (std.perf.heap_allocs(), std.perf.heap_bytes())
++            let cast = lines[index].play_turn(mut trial.player, tables, turn, play)?
++            blocks += std.perf.heap_allocs() - from_blocks
++            bytes += std.perf.heap_bytes() - from_bytes
++            if play.source is .Some(_) { if cast { casts += 1 } else { refused += 1 } }
++            plans[index] = "${plans[index]} T$turn ${play.text(cast)};"
++            for other in 0..COPIES {
++                let now = lines[other].dump()
++                if other == index {
++                    dumps[other] = now
++                } else {
++                    looked += 1
++                    if now != dumps[other] { disturbed += 1 }
++                }
++            }
++        }
++    }
++    let same: u64 = 0
++    for index in 0..COPIES {
++        if dumps[index] == alone[index] { same += 1 }
++    }
++    let ends = distinct(dumps)
++
++    // A search branches: each line's copy joins the list that it is copied from, its pool
++    // as a turn's payments left it, and plays on another way.
++    let (branch_same, parents_changed) = (0u64, 0u64)
++    let (played_blocks, played_bytes) = (0u64, 0u64)
++    for index in 0..COPIES {
++        let (from_blocks, from_bytes) = (std.perf.heap_allocs(), std.perf.heap_bytes())
++        let branch = lines[index].clone()
++        played_blocks = std.num.max(played_blocks, std.perf.heap_allocs() - from_blocks)
++        played_bytes = std.num.max(played_bytes, std.perf.heap_bytes() - from_bytes)
++        lines.push(move branch)
++        let code = index * 7 + 1
++        let play = choose(lines[COPIES + index].hand, tables, mut code)
++        let _ = lines[COPIES + index].play_turn(mut trial.player, tables, TURNS + 1, play)?
++        if lines[index].dump() != dumps[index] { parents_changed += 1 }
++        let own = game.clone()
++        code = index
++        for turn in 1..=TURNS {
++            let earlier = choose(own.hand, tables, mut code)
++            let _ = own.open_turn(tables, turn, earlier)?
++        }
++        let _ = own.open_turn(tables, TURNS + 1, play)?
++        let expected = dump_line(own.hand, own.library, own.board, own.pool)
++        if expected == lines[COPIES + index].dump() { branch_same += 1 }
++    }
++    let game_same = game.dump() == before
++
++    trial.report.push(
++        "trial game $number copies $COPIES turns $TURNS equal_to_alone $same distinct_ends $ends others_looked_at $looked others_changed $disturbed casts $casts casts_not_paid $refused branched $COPIES branches_equal_to_alone $branch_same parents_changed $parents_changed lines_alive ${lines.len()} game_unchanged $game_same"
++    )
++    trial.report.push(
++        "size game $number line_struct ${std.mem.size_of<OpeningLine>()} one_copy_blocks $one_blocks one_copy_bytes $one_bytes most_blocks_of_a_played_copy $played_blocks most_bytes_of_a_played_copy $played_bytes copies_and_list_blocks $all_blocks copies_and_list_bytes $all_bytes playing_blocks $blocks playing_bytes $bytes game_struct ${std.mem.size_of<Game>()} whole_game_blocks $whole_blocks whole_game_bytes $whole_bytes whole_game_same $whole_same"
++    )
++    trial.report.push(
++        "work game $number so_far matched ${trial.player.trace.matched} refreshed ${trial.player.trace.refreshed} payments ${trial.player.trace.searches.payments}"
++    )
++    if number == 0 {
++        trial.report.push("game 0 before: $before")
++        for index in 0..COPIES {
++            trial.report.push("game 0 copy $index:${plans[index]} ${dumps[index]}")
++        }
++        trial.report.push("game 0 after: ${game.dump()}")
++    }
++}
++
++priv fn distinct(texts: Vec<str>) -> u64 {
++    let count: u64 = 0
++    for index in 0..texts.len() {
++        let known = false
++        for before in 0..index {
++            if texts[before] == texts[index] { known = true }
++        }
++        if !known { count += 1 }
++    }
++    count
++}

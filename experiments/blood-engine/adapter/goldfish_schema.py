@@ -64,7 +64,7 @@ class Letters:
 
 @dataclass(frozen=True)
 class Only:
-    """This value and no other, its members included if it is a tuple, a list or a dict."""
+    """This value and no other, its members included if it is a tuple, a list, a set or a dict."""
     value: object
 
     def __str__(self):
@@ -73,8 +73,12 @@ class Only:
 
 @dataclass(frozen=True)
 class Unread:
-    """Any value: it is not carried, for the reason said."""
+    """Any value, or any of the class ``of``: it is not carried, for the reason said."""
     why: str
+    of: type = object
+
+    def __str__(self):
+        return f"an instance of {self.of.__name__}"
 
 
 @dataclass(frozen=True)
@@ -117,11 +121,12 @@ class Row(Each):
 
 @dataclass(frozen=True)
 class Items:
-    """A tuple of one value of each kind, in order."""
+    """A tuple of one value of each kind, in order; ``of``: of this class of named tuples."""
     kinds: tuple
+    of: type = tuple
 
     def __str__(self):
-        return f"a tuple of ({'), ('.join(map(str, self.kinds))})"
+        return f"a {self.of.__name__} of ({'), ('.join(map(str, self.kinds))})"
 
 
 @dataclass(frozen=True)
@@ -189,7 +194,7 @@ class Refused(ValueError):
     """What is there is not what is declared. ``path``: the keys that lead to it."""
 
     def __init__(self, value, kind):
-        super().__init__()
+        super().__init__(value, kind)       # by which a pool makes it again: it waits for ever on one that it cannot
         self.value, self.kind, self.path = value, kind, []
 
     def names_keys(self) -> bool:
@@ -207,9 +212,10 @@ class Refused(ValueError):
 def same(found, value) -> bool:
     if type(found) is not type(value) or found != value:
         return False
-    if isinstance(value, dict):
+    if isinstance(value, (dict, set, frozenset)):
         keys = {key: key for key in found}
-        return all(same(keys[key], key) and same(found[key], each) for key, each in value.items())
+        return all(same(keys[key], key) for key in value) and (
+            not isinstance(value, dict) or all(same(found[key], each) for key, each in value.items()))
     return not isinstance(value, (tuple, list)) or all(map(same, found, value))
 
 
@@ -237,12 +243,12 @@ def is_of(value, kind) -> bool:
         case Only():
             return same(value, kind.value)
         case Unread():
-            return True
+            return isinstance(value, kind.of)
         case Each():
             return type(value) is kind.container and kind.least <= len(value) and (
                 kind.most is None or len(value) <= kind.most)
         case Items():
-            return type(value) is tuple and len(value) == len(kind.kinds)
+            return type(value) is kind.of and len(value) == len(kind.kinds)
         case ByName():
             return type(value) is dict and all(is_of(name, Text(least=1)) for name in value)
         case Keys():

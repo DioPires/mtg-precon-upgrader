@@ -22,14 +22,28 @@ import pytest
 
 import compare_layouts
 import held_memory
+import mana_stand_in
 import recompute_memory
 import run
 import wire
+from goldfish_stand_in import timed_once_answered
 from test_compare_stages import listed
 
 MIB = 2 ** 20
 [NOW, *_] = [label for label, stage in run.STAGES.items() if stage.threaded]
 SEVERAL = min(16, os.cpu_count())       # threads: the exporter's cap
+
+
+@pytest.fixture
+def stand_ins(monkeypatch, tmp_path_factory, mana_binary) -> None:
+    """Of the decks and of every binary."""
+    mana_stand_in.all_stand_in(monkeypatch, tmp_path_factory.mktemp("scripts"), mana_binary, compare_layouts)
+
+
+@pytest.fixture
+def decks(monkeypatch, tmp_path_factory) -> None:
+    """Of the decks alone: the binaries are the ones listed, whose memory is read."""
+    mana_stand_in.all_stand_in(monkeypatch, tmp_path_factory.mktemp("scripts"), None, compare_layouts)
 
 
 def compared(monkeypatch, tmp_path, now: str = NOW, before: str = "stage1", curve: int = 0) -> tuple[dict, object]:
@@ -53,10 +67,11 @@ def stand_in(monkeypatch, tmp_path, label: str, script: str) -> None:
     monkeypatch.setitem(run.STAGES, label, run.STAGES[label]._replace(threaded=True))
 
 
+@pytest.mark.usefixtures("stand_ins")
 def test_the_command_line_reports_every_deck_with_its_control_and_curve(tmp_path):
     out = tmp_path / "new" / "layouts.json"
-    done = subprocess.run([sys.executable, compare_layouts.__file__, "--before", "stage1", "--now", NOW, "--games", "320",
-                           "--pairs", "4", "--curve", "2", "--json", str(out)], capture_output=True, text=True)
+    done = timed_once_answered([sys.executable, compare_layouts.__file__, "--before", "stage1", "--now", NOW, "--games",
+                                "320", "--pairs", "4", "--curve", "2", "--json", str(out)])
     assert done.returncode == 0, done.stderr
     report = json.loads(out.read_text())
     assert (report["before"], report["now"], report["games"], report["pairs"], report["curve_rounds"]) == (
@@ -89,6 +104,7 @@ def test_the_command_line_reports_every_deck_with_its_control_and_curve(tmp_path
     assert done.stdout.count("\n  wall_s: before median ") == done.stdout.count("\n  16 threads: wall_s median ") == 3
 
 
+@pytest.mark.usefixtures("stand_ins")
 def test_each_process_is_told_its_threads(monkeypatch, tmp_path):
     # The caller's own setting is nobody's. A warm-up and one pair, each a pair of
     # the change and one of the control; then the curve's two rounds.
@@ -103,6 +119,7 @@ def test_each_process_is_told_its_threads(monkeypatch, tmp_path):
         "b1", "b2", "b4", "b8", "b16", "b2", "b4", "b8", "b16", "b1"]
 
 
+@pytest.mark.usefixtures("stand_ins")
 def test_peaks_and_cpu_time_are_added_up_over_the_processes(monkeypatch, tmp_path):
     # The kernel's figures are put in its place: peaks of 1, 2, 3 and so on in the
     # order in which processes end, a quarter of a second of user time and half a
@@ -125,12 +142,14 @@ def test_peaks_and_cpu_time_are_added_up_over_the_processes(monkeypatch, tmp_pat
 OTHER_SEEDS = 'sed "s/\\"seed\\":2/\\"seed\\":3/g" | "$ENGINE"'
 
 
+@pytest.mark.usefixtures("stand_ins")
 def test_a_binary_of_other_records_is_not_compared(monkeypatch, tmp_path):
     stand_in(monkeypatch, tmp_path, "other", OTHER_SEEDS)
     assert compared(monkeypatch, tmp_path, now="other") == (
         {}, "anvil-chorus: other gives other records than the first sample, stage1's")
 
 
+@pytest.mark.usefixtures("stand_ins")
 def test_a_curve_of_other_answers_is_not_told(monkeypatch, tmp_path):
     stand_in(monkeypatch, tmp_path, "other", f'if [ $BLOOD_THREADS = 2 ]; then {OTHER_SEEDS}; else exec "$ENGINE"; fi')
     with pytest.raises(ValueError, match="anvil-chorus: other gives other answers on another number of threads"):
@@ -159,6 +178,7 @@ def in_memory(out) -> subprocess.CompletedProcess:
                           capture_output=True, text=True)
 
 
+@pytest.mark.usefixtures("decks")
 def test_memory_is_told_between_a_conditional_estimate_and_an_upper_bound_that_the_kept_readings_give_again(tmp_path):
     out, sweeps = tmp_path / "memory.json", tmp_path / "memory_sweeps_broodfire-hatchery.json.xz"
     done = in_memory(out)
@@ -225,6 +245,7 @@ def test_a_deck_named_twice_is_refused_before_anything_runs(tmp_path, then):
     assert list(tmp_path.iterdir()) == []
 
 
+@pytest.mark.usefixtures("decks")
 def test_a_file_of_readings_that_another_makes_during_the_run_is_left_as_it_is(tmp_path):
     out, sweeps = tmp_path / "memory.json", tmp_path / "memory_sweeps_anvil-chorus.json.xz"
     script = subprocess.Popen([sys.executable, compare_layouts.__file__, "--before", "stage1", "--now", NOW, "--games", "3200",
@@ -288,6 +309,7 @@ def test_a_process_that_has_ended_holds_nothing():
     assert 40 * MIB < held_memory.at_once(sweeps, 1) <= footprint * 1.01
 
 
+@pytest.mark.usefixtures("decks")
 def test_the_highest_footprint_is_that_of_the_whole_run():
     # Asked for as soon as the process has its request: before it plays its games, and so before it holds their records.
     deck = run.load("broodfire-hatchery")

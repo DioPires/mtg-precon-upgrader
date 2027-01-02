@@ -2,12 +2,13 @@
 """Time an answer of figures against the same binary's answer of records, beside a control: records against
 records.
 
-    uv run python experiments/blood-engine/bench/goldfish_answers.py [--end-to-end] [--label LABEL]
+    uv run python experiments/blood-engine/bench/goldfish_answers.py --label LABEL [--end-to-end]
         [--decks ID ...] [--games N] [--pairs N] [--json OUT]
 
-The label is one of ``goldfish_run.WITH_FIGURES``. The order of the pairs, the intervals and the verdict are
-``compare_stages.py``'s own, "before" the records and "now" the figures. Both ways play the export's 16 chunks
-off the binary's own shuffles from the export's seeds, on one core:
+The label is one that reads the contract as it is (``goldfish_run.of_today``). The order of the
+pairs, the intervals and the verdict are ``compare_stages.py``'s own, "before" the records and
+"now" the figures. Both ways play the export's 16 chunks off the binary's own shuffles from the
+export's seeds, on one core:
 
 - without --end-to-end, the binary alone: a sample is its process, timed as goldfish_pairs.py times one, by
   default on 100,000 games. Cycles and CPU time are judged;
@@ -72,7 +73,7 @@ def end_to_end(label: str, deck_id: str, games: int, pairs: int) -> dict:
     def play(answer: str) -> tuple[dict, str]:
         side = "shuffled" if answer == "records" else f"shuffled-{answer}"
         load = os.getloadavg()
-        done = subprocess.run([sys.executable, goldfish_compare.__file__, "--side", side, "--layout", "one_core",
+        done = subprocess.run([sys.executable, goldfish_compare.HERE, "--side", side, "--layout", "one_core",
                                "--deck", deck_id, "--games", str(games), "--label", label, "--admitted", exporter],
                               stdout=subprocess.PIPE, text=True)
         if done.returncode:
@@ -92,11 +93,10 @@ def show(result: dict) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description="Time an answer of figures against the same binary's of records")
-    decks = goldfish_run.PLAYS[goldfish_run.WITH_FIGURES[-1]]
-    parser.add_argument("--label", choices=goldfish_run.WITH_FIGURES, default=goldfish_run.WITH_FIGURES[-1])
+    parser.add_argument("--label", choices=goldfish_run.of_today(), required=True)
     parser.add_argument("--end-to-end", action="store_true",
                         help="Time all that a caller pays for, not the binary alone")
-    parser.add_argument("--decks", nargs="+", choices=decks, default=decks, metavar="ID",
+    parser.add_argument("--decks", nargs="+", choices=goldfish_reference.DECKS, metavar="ID",
                         help="Decks to time (default: all that the label plays)")
     parser.add_argument("--games", type=compare.games_argument,
                         help="Games a sample (default: 100000 of the binary alone, 10000 end to end)")
@@ -115,7 +115,8 @@ def main():
                   "binaries": compare.binaries([args.label], goldfish_run.STAGES), "games": games, "pairs": args.pairs,
                   "threads": compare_stages.THREADS,
                   "method": {key: compare_stages.METHOD[key] for key in ("ratio", "interval", "verdict")}}
-        compare.bench_decks(report, args.decks, [args.label], of_deck, show, write, goldfish_run.STAGES)
+        compare.bench_decks(report, args.decks or goldfish_run.PLAYS[args.label], [args.label], of_deck, show, write,
+                            goldfish_run.STAGES)
         if args.json:
             print(f"\nWritten: {args.json}")
 

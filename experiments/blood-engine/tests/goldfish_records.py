@@ -3,13 +3,20 @@
 import json
 import os
 import random
+import re
 
 import goldfish_reference
 import python_baseline
-from records import GAMES
 
-RANDOM_DECKS = int(os.environ.get("BLOOD_RANDOM_DECKS", "40"))      # each way to draw them: seeds from 0
-GOLDFISH_GAMES = min(GAMES, goldfish_reference.exporter.GOLDFISH_GAMES)      # a deck; the export's 10,000 at most
+
+def games_a_deck() -> int:
+    text = os.environ.get("BLOOD_PARITY_GAMES", "10000")
+    if not re.fullmatch("0*[1-9][0-9]*", text):
+        raise ValueError(f"BLOOD_PARITY_GAMES={text!r}: the games a deck are a whole number of 1 or more")
+    return int(text)
+
+
+GOLDFISH_GAMES = min(games_a_deck(), goldfish_reference.exporter.GOLDFISH_GAMES)     # the export's 10,000 at most
 EXPORTED = 10_000               # the games a deck of the committed figures
 
 

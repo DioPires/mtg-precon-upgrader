@@ -1,0 +1,17 @@
+# CHECKOUT: the repository at commit 2134abe2. TRIAL: this folder. Blood 0.0.26.
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+
+# The unchanged binary
+git -C $CHECKOUT archive 2134abe2 experiments/blood-engine/goldfish | tar -x -C $TRIAL/base_src
+cd $TRIAL/base_src/experiments/blood-engine/goldfish && blood build --lto thin -o $TRIAL/bin/base/goldfish
+
+# The trial's binary: the same archive with trial.patch
+git -C $CHECKOUT archive 2134abe2 experiments/blood-engine/goldfish | tar -x -C $TRIAL/fresh
+cd $TRIAL/fresh/experiments/blood-engine/goldfish && patch -p1 < $TRIAL/trial.patch
+blood check; blood lint; blood build --lto thin -o $TRIAL/bin/trial/goldfish
+
+# The requests, the runs, the faults put in on purpose
+cd $CHECKOUT && uv run --frozen python -B $TRIAL/requests.py $CHECKOUT $TRIAL/requests
+cd $TRIAL && ./run.sh                      # runs/run.txt, runs/DECK.{base,trial}.{stdout.json,stderr.txt}
+cd $TRIAL && python3 mutants.py .          # runs/mutants.txt; needs bin/base and bin/trial
+                                           # and, in work/, the patched source that fresh/ holds: cp -R fresh work

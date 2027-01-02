@@ -112,6 +112,9 @@ class BloodError(Exception):
         super().__init__(f"exit {returncode}: {message}")
         self.returncode, self.message = returncode, message
 
+    def __reduce__(self):       # for a pool, which waits for ever on a fault that it cannot hand on
+        return BloodError, (self.returncode, self.message)
+
 
 class Result(NamedTuple):
     chunks: list[list[dict]]    # wire.Response's records in Python's shape
@@ -175,7 +178,7 @@ def decoded(stdout: str, stderr: str, returncode: int, request: wire.Request) ->
 def object_of(pairs: list[tuple]) -> dict:
     found = dict(pairs)
     if len(found) != len(pairs):
-        raise ValueError(f"a key is there twice in an object of the response: {[key for key, _ in pairs]}")
+        raise ValueError(f"a key is there twice in an object: {[key for key, _ in pairs]}")
     return found
 
 

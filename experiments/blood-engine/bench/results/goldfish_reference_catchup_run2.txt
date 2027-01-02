@@ -1,0 +1,26 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=10000 uv run --with pytest python -m pytest -v -s -p no:cacheprovider experiments/blood-engine/tests/test_goldfish_reference.py -k 'without_its_tutors or from_after_its_mulligan'
+Sat Jan  2 05:15:26 UTC 2027
+ 5:15  up  6:33, 14 users, load averages: 5.58 6.24 6.93
+============================= test session starts ==============================
+platform darwin -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0 -- PYTHON/bin/python
+rootdir: .
+configfile: pytest.ini
+collecting ... collected 31 items / 25 deselected / 6 selected
+
+experiments/blood-engine/tests/test_goldfish_reference.py::test_a_deck_without_its_tutors_for_the_next_draw[anvil-chorus] 
+anvil-chorus: 10000 games, 21 of another result without the tutors, 0 with another hand or library after the mulligan, 0 with other work in it, 1514 in which a choice is asked
+PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_a_game_from_after_its_mulligan_has_the_work_of_the_same_game[anvil-chorus] PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_a_deck_without_its_tutors_for_the_next_draw[zada-hedron-grinder] 
+zada-hedron-grinder: 10000 games, 0 of another result without the tutors, 0 with another hand or library after the mulligan, 0 with other work in it, 0 in which a choice is asked
+PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_a_game_from_after_its_mulligan_has_the_work_of_the_same_game[zada-hedron-grinder] PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_a_deck_without_its_tutors_for_the_next_draw[broodfire-hatchery] 
+broodfire-hatchery: 10000 games, 796 of another result without the tutors, 0 with another hand or library after the mulligan, 0 with other work in it, 1547 in which a choice is asked
+PASSED
+experiments/blood-engine/tests/test_goldfish_reference.py::test_a_game_from_after_its_mulligan_has_the_work_of_the_same_game[broodfire-hatchery] PASSED
+
+================= 6 passed, 25 deselected in 177.91s (0:02:57) =================
+Exit code: 0
+Sat Jan  2 05:18:24 UTC 2027
+ 5:18  up  6:36, 14 users, load averages: 3.15 4.73 6.15

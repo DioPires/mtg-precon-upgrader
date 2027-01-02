@@ -1,5 +1,6 @@
-"""What a goldfish game reads that is not its deal, as tables: the part
-``tables`` of a goldfish request (goldfish_wire.py).
+"""What a goldfish game reads that is not its deal, its mulligan's rules among it, as
+tables: the part ``tables`` of a goldfish request (goldfish_wire.py), in version 2 of
+the contract.
 
 ``tables_of`` builds them from what the exporter's own set-up gives
 (``build_goldfish_context``) and from its module-level tables. ``SET_UP`` declares
@@ -31,8 +32,16 @@ Rules of the encoding (those of wire.py, and)
   sum that a game makes of them: ``together`` names each. A cost has at most
   ``MOST_PIPS`` symbols of one kind: they are written out one by one.
 - A field with ``LEFT_OUT`` in its hint says nothing when it is empty or None, and is
-  then not sent (``on_the_wire``): what a deck has none of takes no words, and the
-  request of a deck without it is the one that a binary from before it reads.
+  then not sent (``on_the_wire``): what a deck has none of takes no words.
+
+Version 2 added what the exporter has come to read since version 1: of a card
+``placed_as_colourless``, ``pays_life`` and ``mulligan_source``; ``mulligan_lands`` and
+``mulligan_source_lands``; ``limited_mana``; and ``top_tutors``. Refused beside what
+version 1 refused, as no deck of the three has any: a card that turns a mana into others
+(``manaConverts``); a deck's own order of lands; mana for one kind of spell that is
+nothing for any other, or that only the mulligan takes for any mana, or beside a card
+that makes every creature every type; and a tutor of ``top_tutors`` beside a card that
+takes the next draw away or a commander who copies what is cast.
 """
 
 from collections import Counter
@@ -42,7 +51,7 @@ from typing import Annotated, Literal
 
 import run
 from goldfish_schema import (LEFT_OUT, MOST, ByName, Each, Flag, Items, Keys, Letters, OneOf, Only, Refused, Text,
-                             Unread, Whole, below, held, kind_of, left_out, walked)
+                             Unread, Whole, below, held, kind_of, left_out, same, walked)
 
 exporter = run.exporter
 
@@ -153,6 +162,9 @@ class Card:
     mulligan_keep: bool         # in mulliganKeep
     line_member: bool           # in lineMembers
     early: bool                 # in earlyCasts
+    placed_as_colourless: bool  # placedAsColourless: no colour that this land makes counts in the order of lands
+    pays_life: bool             # paysLife: a fetch land finds it after an equal that costs none
+    mulligan_source: bool       # in mulliganSources: beside the lands, what a hand can cast to be kept
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -231,6 +243,24 @@ class ManaOnCast:
     """A permanent that adds mana as each spell is cast (manaOnCast)."""
     card: int
     makes: Annotated[list[str], Each(list, Letters(COLOURS, least=1), least=1)]
+
+
+@dataclass(frozen=True, kw_only=True)
+class LimitedMana:
+    """A card whose mana is for one kind of spell (oneKind): all that ``makes`` says for a
+    spell of ``spells``, and for any other spell and for an ability what ``others`` says, a
+    set of colours for each mana of ``makes``, in its order."""
+    card: int
+    spells: list[int]
+    others: Annotated[list[str], Each(list, Letters(COLOURS, least=1), least=1)]
+
+
+@dataclass(frozen=True, kw_only=True)
+class TopTutor:
+    """An instant that puts a card of the library on top of it (topTutors), cast at the end
+    of the last opponent's turn where that card completes a line."""
+    card: int
+    finds: Annotated[list[int], Each(list, Whole(), least=1)]   # the cards of the deck's lines that it can find
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -359,9 +389,13 @@ class Tables:
     reducers: list[Reducer]     # by card, one a card
     convoke: list[int]          # the cards with convoke, by number: none with a reducer
     every_type_cards: list[int]     # allCreatureTypes, by number
+    mulligan_lands: list[int]       # mulliganLands, by number: a hand's lands for its mulligan
+    mulligan_source_lands: list[int]    # mulliganSourceLands: those of them that are mana sources
     assembly_lines: list[AssemblyLine]
     combo_lines: Annotated[list[ComboLine], LEFT_OUT]
     mana_on_cast: Annotated[list[ManaOnCast], LEFT_OUT]     # by card
+    limited_mana: Annotated[list[LimitedMana], LEFT_OUT]    # by card
+    top_tutors: Annotated[list[TopTutor], LEFT_OUT]         # by card
     copy_engine: Annotated[CopyEngine | None, LEFT_OUT]
     cracks: Annotated[list[Crack], LEFT_OUT]                # by card
     # manaReserve: a permanent whose {T} the turn has another use for, so that its mana is spent after the others'.
@@ -412,8 +446,13 @@ CRACK = Keys({**SEARCH.keys, "count": Only(1), "toHand": Only(0), "entersTapped"
 
 # A card's profile (``build_goldfish_profile``), and the keys that
 # ``build_goldfish_context``, or a cast with {X}, adds to some (``ADDED``).
+ONE_KIND = Items((METHOD_TEXT, Each(frozenset, NAME), Unread("read beside a card that makes every creature every type, "
+                                                            "which is refused with it"),
+                  Each(tuple, Each(frozenset, COLOUR, least=1), least=1)), exporter.OneKind)
 ADDED = {
-    "tapUsed": FLAG,
+    "tapUsed": FLAG, "placedAsColourless": FLAG, "paysLife": FLAG,
+    "oneKind": OneOf((Only(None), ONE_KIND)),
+    "everyCreatureType": FLAG,          # read beside ``oneKind`` alone: ``encoded`` refuses the two together
     "manaReserve": FLAG, "landEngineHeld": Only(False), "stationBody": Only(False), "xPaid": Only(0),
     "urzaKeep": Unread("Urza's, whose board term is refused"),
 }
@@ -429,7 +468,7 @@ PROFILE = Keys({
         "drawTapsSelf", "libraryLand", "libraryBasic", "changeling", "isColorless", "targetsOnlyCreature"), FLAG),
     "manaOnce": Only([]), "onceLeaves": Only(False), "onceRearm": Only(None), "manaBoard": Only([]),
     "manaOnCast": Each(list, Each(frozenset, COLOUR, least=1)), "manaLandfall": Only([]),
-    "manaOneColour": Only(False), "manaTurns": Only(None),
+    "manaOneColour": Only(False), "manaTurns": Only(None), "manaConverts": Only(None),
     "imprint": Only(None), "landEntryCost": Only(None), "landFaces": Only(None), "landFetch": Only(None),
     "landCrack": OneOf((Only(None), CRACK)), "eachLandIs": Only(None), "landGrant": Only(None),
     "enchantsLandType": Only(None),
@@ -502,7 +541,13 @@ CONTEXT = Keys({
     "profiles": ByName(PROFILE, own="name"),        # convoke is looked up by the one, the board by the other
     "commanderName": NAME, "commanderColors": Each(list, COLOUR, once=True),
     "assemblyLines": Each(list, LINE), "spellCostReducers": OneOf((Only(None), REDUCERS)),
-    **dict.fromkeys(("mulliganKeep", "reservedPieces", "lineMembers", "earlyCasts"), Each(frozenset, NAME)),
+    **dict.fromkeys(("reservedPieces", "lineMembers", "earlyCasts", "mulliganLands", "mulliganSources",
+                     "mulliganSourceLands"), Each(frozenset, NAME)), "mulliganKeep": Each(set, NAME),
+    "mulliganProfiles": ByName(Unread("the game's own, ``profiles``: ``encoded`` refuses another")),
+    # The declaration of the deck's mana simulation: an order of lands of its own is refused by ``encoded``.
+    "manaDeclaration": OneOf((Only(None), Unread("read by the set-up alone, but for that",
+                                                 exporter.GoldfishDeclaration))),
+    "topTutors": ByName(Each(frozenset, NAME, least=1)),
     "comboLines": Each(list, COMBO_LINE), "copyEngine": OneOf((Only(None), Only({"mode": "per_other_creature"}))),
     "handOnlyPieces": Each(frozenset, NAME),        # read for a land's face alone: ``encoded`` refuses one
     "hatchEngine": OneOf((Only(None), HATCH_ENGINE)), "hasteSources": OneOf((Only(None), HASTE_SOURCES)),
@@ -536,7 +581,12 @@ MODULE = Keys({
     "COST_KEYS": Only(("generic", *COLOURS)),       # by which two costs are compared
     # The hybrid symbols, by which too: a cost with another than ``HYBRID`` is refused.
     "HYBRID_PIPS": Only(tuple(map(frozenset, ("WU", "UB", "BR", "RG", "GW", "WB", "UR", "BG", "RW", "GU")))),
-    "PIECE_SUPPLY": Only(SUPPLIED),
+    "PIECE_SUPPLY": Only(SUPPLIED), "ROLES_FROM_NO_CARD": Only(frozenset({"permission"})),
+    "SUMMED_COST_KEYS": Only(frozenset(("generic", *COLOURS, "total"))),
+    "BIT": Only({colour: 1 << place for place, colour in enumerate(COLOURS)}),      # a kind of mana as a bit
+    "COLOURED": Only(0b011111), "COLOURLESS": Only(0b100000),
+    "DRAW_STOPPERS": Each(frozenset, NAME),         # ``encoded`` refuses one beside a tutor of ``topTutors``
+    "LAST_OPPONENT": Only(2),
     "LOTUS_TOKEN": Unread("the life-gain engine's and an extra cost's, which are refused"),
     "X_SPELL_DRAW": Unread("a cost's with {X}, which is refused"),
     "X_SPELL_MIN_X": Unread("a cost's with {X}, which is refused"),
@@ -545,9 +595,12 @@ MODULE = Keys({
     "gate_tags_lib": NO_COMMANDER_ENGINE,           # PERMANENT_TYPE_WORDS, for a cascade
 })
 
+# The numbers of the mulligan's rule (``goes_back``), which the mana engine's module has.
+ENGINE = Keys({"MAX_MULLIGANS": Only(2), "LEAST_LANDS": Only(1), "MOST_LANDS": Only(5), "LEAST_SOURCES": Only(2)})
+
 # All that ``tables_of`` is given.
 SET_UP = Keys({"decklist": Each(list, NAME), "context": CONTEXT, "meaningful_threshold": WHOLE,
-               "the exporter": MODULE})
+               "the exporter": MODULE, "the mana engine": ENGINE})
 
 
 # --- From the set-up to the tables ---
@@ -625,7 +678,8 @@ def card_of(name: str, profile: dict, context: dict, module: dict) -> Card:
         draws=profile["immediateDraw"], impact=profile["impact"], combat=profile["combat"],
         tap_used=profile.get("tapUsed", False), reserved=name in context["reservedPieces"],
         mulligan_keep=name in context["mulliganKeep"], line_member=name in context["lineMembers"],
-        early=name in context["earlyCasts"])
+        early=name in context["earlyCasts"], placed_as_colourless=profile.get("placedAsColourless", False),
+        pays_life=profile.get("paysLife", False), mulligan_source=name in context["mulliganSources"])
 
 
 def card_names(context: dict) -> list[str]:
@@ -723,6 +777,44 @@ def combo_of(names: list[str], line: dict, *path) -> ComboLine:
                         for card, cost in haste["instant"].items()])
 
 
+def read_of(profile):
+    """A card's profile with None for what no game reads: of ``oneKind``, its words and what it is where every creature
+    is every type."""
+    return profile if type(profile) is not dict else {
+        key: None if isinstance(PROFILE.keys.get(key), Unread)
+        else value._replace(**{field: None for field, kind in zip(value._fields, ONE_KIND.kinds) if isinstance(
+            kind, Unread)}) if type(value) is exporter.OneKind else value
+        for key, value in profile.items()}
+
+
+def limited_of(names: list[str], profiles: dict) -> list[LimitedMana]:
+    found = []
+    for number, name in enumerate(names):
+        if (mana := profiles[name].get("oneKind")) is None:
+            continue
+        path = ("context", "profiles", name, "oneKind")
+        if len(mana.others) != len(profiles[name]["manaAtoms"]):
+            raise refused(mana.others, "a mana for anything else for each that the card makes", *path)
+        found.append(LimitedMana(card=number, others=list(map(letters, mana.others)), spells=sorted(
+            number_of(names, spell, *path, 1, index) for index, spell in enumerate(mana.spells))))
+    if found and (every := sorted(name for name in names if profiles[name].get("everyCreatureType"))):
+        raise refused(every, "an empty list of cards that make every creature every type, beside mana for one kind of "
+                      "spell", "context", "profiles", "everyCreatureType")
+    return found
+
+
+def tutors_of(names: list[str], context: dict, stoppers: frozenset[str]) -> list[TopTutor]:
+    tutors, path = context["topTutors"], ("context", "topTutors")
+    if tutors and (there := sorted(stoppers & {*names})):
+        raise refused(there, "an empty list of cards that take the next draw away, beside a tutor for it", *path)
+    if tutors and context["copyEngine"]:
+        raise refused(sorted(tutors), "an empty list of such tutors, beside a commander who copies what is cast", *path)
+    return sorted((TopTutor(card=number_of(names, tutor, *path), finds=sorted(
+        number_of(names, card, *path, tutor, index) for index, card in enumerate(finds)))
+                   for tutor, finds in tutors.items()),
+                  key=lambda tutor: tutor.card)
+
+
 def copies_of(names: list[str], profiles: dict, engine: dict | None) -> CopyEngine | None:
     if engine is None:
         return None
@@ -812,14 +904,19 @@ def encoded(set_up: dict, matches: Callable[[str, dict, dict, bool], bool]) -> T
         raise refused(strangers, "cards with a profile", "the decklist and the commander")
     if lands := sorted(name for name in context["handOnlyPieces"] & profiles.keys() if profiles[name]["isLand"]):
         raise refused(lands, "cards that are never played as a land", "context", "handOnlyPieces")
+    if context["manaDeclaration"] is not None and context["manaDeclaration"].land_place is not None:
+        raise refused(context["manaDeclaration"].land_place, "None: an order of lands of the deck's own", "context",
+                      "manaDeclaration", "land_place")
     reduced = reductions(names, profiles, context["spellCostReducers"], matches)
     gods, symbols = gods_of(names, profiles)
-    return Tables(
+    tables = Tables(
         turns=module["NUM_TURNS"], lethal_damage=module["GOLDFISH_LETHAL_DAMAGE_PROXY"],
         meaningful_pressure=set_up["meaningful_threshold"], commander=names.index(commander),
         commander_colours=letters(context["commanderColors"]),
         cards=[card_of(name, profiles[name], context, module) for name in names],
         decklist=[names.index(name) for name in decklist],
+        **{field: [number_of(names, card, "context", key, index) for index, card in enumerate(sorted(context[key]))]
+           for field, key in (("mulligan_lands", "mulliganLands"), ("mulligan_source_lands", "mulliganSourceLands"))},
         **reduced,
         assembly_lines=[line_of(names, line, "context", "assemblyLines", index)
                         for index, line in enumerate(context["assemblyLines"])],
@@ -827,6 +924,7 @@ def encoded(set_up: dict, matches: Callable[[str, dict, dict, bool], bool]) -> T
                      for index, line in enumerate(context["comboLines"])],
         mana_on_cast=[ManaOnCast(card=number, makes=list(map(letters, profiles[name]["manaOnCast"])))
                       for number, name in enumerate(names) if profiles[name]["manaOnCast"]],
+        limited_mana=limited_of(names, profiles), top_tutors=tutors_of(names, context, module["DRAW_STOPPERS"]),
         copy_engine=copies_of(names, profiles, context["copyEngine"]),
         cracks=[Crack(card=number, basic_only=crack["basicOnly"], types=in_order(crack["allowedSubtypes"]))
                 for number, name in enumerate(names) if (crack := profiles[name]["landCrack"])],
@@ -837,13 +935,24 @@ def encoded(set_up: dict, matches: Callable[[str, dict, dict, bool], bool]) -> T
         entry_triggers=triggers_of(names, module), haste_sources=haste_of(names, context["hasteSources"]),
         hatch_engine=hatch_engine_of(names, profiles, context["hatchEngine"]),
         combat_modifiers=modifiers_of(names, context["combatModifiers"]))
+    # Last: a card that is at fault by itself is told as such. ``PROFILE`` holds the game's profiles; the mulligan's are
+    # the same to the types of their parts, so it holds them too.
+    read = context["mulliganProfiles"]
+    if other := sorted(read.keys() ^ profiles.keys()):
+        raise refused(other, "an empty list of cards that one of the mulligan and the game has and the other has not",
+                      "context", "mulliganProfiles")
+    if read is not profiles and (different := sorted(
+            name for name in profiles if not same(read_of(read[name]), read_of(profiles[name])))):
+        raise refused(different, "an empty list of cards that the mulligan reads otherwise than the game", "context",
+                      "mulliganProfiles")
+    return tables
 
 
 def tables_of(decklist: list[str], context: dict, threshold: int) -> Tables:
     """The tables of the games ``simulate_goldfish_game(decklist, context,
     threshold)`` plays."""
     set_up = held("the set-up", {"decklist": decklist, "context": context, "meaningful_threshold": threshold,
-                                 "the exporter": module_values()}, SET_UP)
+                                 "the exporter": module_values(), "the mana engine": engine_values()}, SET_UP)
     with below("the set-up"):
         tables = encoded(set_up, lambda _, *filtered: exporter.spell_matches_reducer(*filtered))
     with below("the set-up's tables"):
@@ -852,6 +961,10 @@ def tables_of(decklist: list[str], context: dict, threshold: int) -> Tables:
 
 def module_values() -> dict:
     return {name: vars(exporter)[name] for name in MODULE.keys}
+
+
+def engine_values() -> dict:
+    return {name: vars(exporter.mana_engine_lib)[name] for name in ENGINE.keys}
 
 
 # --- From the tables to the set-up, and what tables may be ---
@@ -915,7 +1028,9 @@ def profile_of(card: Card) -> dict:
             "count": search.to_battlefield, "toHand": search.to_hand, "basicOnly": search.basic_only,
             "allowedSubtypes": set(search.types), "entersTapped": search.enters_tapped},
         "immediateDraw": card.draws, "impact": card.impact, "combat": card.combat, "tapUsed": card.tap_used,
-        "manaReserve": False, "landCrack": None, "conditionalCreature": False, "creatureDevotion": None}
+        "manaReserve": False, "landCrack": None, "conditionalCreature": False, "creatureDevotion": None,
+        "placedAsColourless": card.placed_as_colourless, "paysLife": card.pays_life, "oneKind": None,
+        "everyCreatureType": False}
 
 
 def copied_by(engine: CopyEngine, number: int) -> dict:
@@ -949,6 +1064,11 @@ def add_to_profiles(profiles: dict[str, dict], names: list[str], tables: Tables)
     """What the tables hold of a card outside ``Card``."""
     for each in tables.mana_on_cast:
         profiles[names[each.card]]["manaOnCast"] = [frozenset(mana) for mana in each.makes]
+    for each in tables.limited_mana:
+        profiles[names[each.card]]["oneKind"] = exporter.OneKind(
+            None, frozenset(names[spell] for spell in each.spells), None, tuple(map(frozenset, each.others)))
+    for card in tables.every_type_cards:
+        profiles[names[card]]["everyCreatureType"] = True
     for each in tables.cracks:
         profiles[names[each.card]]["landCrack"] = said_alone(CRACK) | {
             "basicOnly": each.basic_only, "allowedSubtypes": set(each.types)}
@@ -1020,14 +1140,18 @@ def set_up_of(tables: Tables) -> dict:
     profiles = {card.name: profile_of(card) for card in tables.cards}
     add_to_profiles(profiles, names, tables)
     context = said_alone(CONTEXT) | {
-        "profiles": profiles, "handOnlyPieces": frozenset(),
+        "profiles": profiles, "mulliganProfiles": profiles, "manaDeclaration": None, "handOnlyPieces": frozenset(),
+        "mulliganLands": frozenset(names[card] for card in tables.mulligan_lands),
+        "mulliganSourceLands": frozenset(names[card] for card in tables.mulligan_source_lands),
+        "mulliganSources": flagged("mulligan_source"),
+        "topTutors": {names[each.card]: frozenset(names[card] for card in each.finds) for each in tables.top_tutors},
         "comboLines": [combo_line_of(names, line) for line in tables.combo_lines],
         "copyEngine": {"mode": "per_other_creature"} if tables.copy_engine else None,
         "hatchEngine": hatch_engine_as_set_up(names, tables.hatch_engine),
         "hasteSources": haste_as_set_up(names, tables.haste_sources),
         "combatModifiers": modifiers_as_set_up(names, tables.combat_modifiers),
         "commanderName": names[tables.commander], "commanderColors": list(tables.commander_colours),
-        "mulliganKeep": flagged("mulligan_keep"), "reservedPieces": flagged("reserved"),
+        "mulliganKeep": set(flagged("mulligan_keep")), "reservedPieces": flagged("reserved"),
         "lineMembers": flagged("line_member"), "earlyCasts": flagged("early"),
         "assemblyLines": [said_alone(LINE) | {
             "slots": [said_alone(SLOT) | {"members": [names[card] for card in slot]} for slot in line.slots],
@@ -1042,7 +1166,7 @@ def set_up_of(tables: Tables) -> dict:
                             for card in getattr(tables, field)}},
             "allCreatureTypes": tuple(names[card] for card in tables.every_type_cards)}}
     return {"decklist": [names[card] for card in tables.decklist], "context": context,
-            "meaningful_threshold": tables.meaningful_pressure,
+            "meaningful_threshold": tables.meaningful_pressure, "the mana engine": engine_values(),
             "the exporter": module_values() | triggers_as_set_up(names, tables.entry_triggers) | {
                 "NUM_TURNS": tables.turns, "GOLDFISH_LETHAL_DAMAGE_PROXY": tables.lethal_damage}}
 
@@ -1050,7 +1174,8 @@ def set_up_of(tables: Tables) -> dict:
 def places(tables: Tables) -> Iterator[tuple[tuple, int]]:
     """Every number of a card, with the path to it."""
     yield ("commander",), tables.commander
-    for field in ("decklist", "convoke", "every_type_cards", "reserves", "greatest_power"):
+    for field in ("decklist", "convoke", "every_type_cards", "mulligan_lands", "mulligan_source_lands", "reserves",
+                  "greatest_power"):
         yield from (((field, index), card) for index, card in enumerate(getattr(tables, field)))
     for number, line in enumerate(tables.assembly_lines):
         yield from ((("assembly_lines", number, "slots", place, index), card) for place, slot in enumerate(line.slots)
@@ -1068,8 +1193,12 @@ def places(tables: Tables) -> Iterator[tuple[tuple, int]]:
             yield (*path, "pieces", place, "card"), piece.card
             yield from (((*path, "pieces", place, "supplies", index, "card"), supply.card)
                         for index, supply in enumerate(piece.supplies))
-    yield from (((field, index, "card"), each.card) for field in ("mana_on_cast", "cracks", "gods", "symbols")
+    yield from (((field, index, "card"), each.card) for field in (
+        "mana_on_cast", "limited_mana", "top_tutors", "cracks", "gods", "symbols")
                 for index, each in enumerate(getattr(tables, field)))
+    yield from (((field, number, cards, index), card) for field, cards in (
+        ("limited_mana", "spells"), ("top_tutors", "finds")) for number, each in enumerate(getattr(tables, field))
+                for index, card in enumerate(getattr(each, cards)))
     if tables.entry_triggers:
         yield from ((("entry_triggers", "cards", index, "card"), each.card)
                     for index, each in enumerate(tables.entry_triggers.cards))
@@ -1127,6 +1256,18 @@ def together(tables: Tables) -> None:
             raise refused(None, f"how a land enters: {card.name}", "cards", number, "entry")
         if (total := sum(astuple(card.cost))) > MOST:
             raise refused(total, f"a cost of {MOST} mana or less: {card.name}", "cards", number, "cost")
+        if card.mulligan_source and (card.is_land or not card.is_permanent):
+            raise refused(True, f"False, of a land or of a card that is no permanent: {card.name}", "cards", number,
+                          "mulligan_source")
+    for index, card in enumerate(tables.mulligan_lands):
+        if not tables.cards[card].is_land:
+            raise refused(card, "a card that is played as a land", "mulligan_lands", index)
+    for index, card in enumerate(tables.mulligan_source_lands):
+        if card not in tables.mulligan_lands:
+            raise refused(card, "one of mulligan_lands", "mulligan_source_lands", index)
+    for index, tutor in enumerate(tables.top_tutors):
+        if tables.cards[tutor.card].is_permanent or tables.cards[tutor.card].is_land:
+            raise refused(tutor.card, "a card that is used up as it is cast", "top_tutors", index, "card")
     reducing = set()
     for number, reducer in enumerate(tables.reducers):
         if reducer.card in reducing:

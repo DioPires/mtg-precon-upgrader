@@ -7,9 +7,11 @@ by name. No Blood binary is run.
 
 import ast
 import copy
+import re
 import sys
 import tracemalloc
 import types
+from collections import OrderedDict
 from dataclasses import is_dataclass, replace
 
 import pytest
@@ -17,11 +19,12 @@ import pytest
 import goldfish_fields
 import goldfish_reference
 from goldfish_reach import functions_of_a_game
+from goldfish_records import GOLDFISH_GAMES
 from goldfish_schema import Only, Unread
-from goldfish_tables import (COLOURS, COMBAT_MODIFIERS, COMBO_LINE, CONTEXT, CRACK, DELIVERY, FETCH, HASTE_SOURCES,
-                             LINE, MODULE, PROFILE, READY_HASTE, SLOT, USE, Card, ComboLine, Cost, Fetch, Haste,
-                             LandSearch, ManaOnCast, NeedsLandType, NeedsLegendaryCreature, OtherLandsAtMost, Piece,
-                             Supply, Tables, Tapped, Unsupported, Untapped, canonical, tables_of)
+from goldfish_tables import (COLOURS, COMBAT_MODIFIERS, COMBO_LINE, CONTEXT, CRACK, DELIVERY, ENGINE, FETCH,
+                             HASTE_SOURCES, LINE, MODULE, PROFILE, READY_HASTE, SLOT, USE, Card, ComboLine, Cost, Fetch,
+                             Haste, LandSearch, ManaOnCast, NeedsLandType, NeedsLegendaryCreature, OtherLandsAtMost,
+                             Piece, Supply, Tables, Tapped, Unsupported, Untapped, canonical, tables_of)
 from goldfish_wire import Seeded
 
 exporter = goldfish_reference.exporter
@@ -57,12 +60,14 @@ def test_cards_read_by_hand():
             is_creature=False, is_legendary=False, is_interaction=False, is_threat=False, is_draw=False, makes=[],
             mana_delay=0, taps_for_mana=False, vigilance=False, enters_tapped=False, entry=None, land_types=[],
             library_land=False, library_basic=False, library_types=[], search=None, draws=0, impact=0, combat=0,
-            tap_used=False, reserved=False, mulligan_keep=False, line_member=False, early=False)
+            tap_used=False, reserved=False, mulligan_keep=False, line_member=False, early=False,
+            placed_as_colourless=False, pays_life=False, mulligan_source=False)
         return Card(**plain | said)
     # From each card's text; a creature's ``combat`` is its mana value (mana_value_combat: no keyword here adds
     # to it). ``impact`` and the threat and draw flags are the goldfish's own scores, not compared here.
     for expected in (
-            card(SOL_RING, mana_value=1, cost=Cost(**free | dict(generic=1)), makes=["C", "C"], taps_for_mana=True),
+            card(SOL_RING, mana_value=1, cost=Cost(**free | dict(generic=1)), makes=["C", "C"], taps_for_mana=True,
+                 mulligan_source=True),
             card("Plains", is_land=True, makes=["W"], taps_for_mana=True, land_types=["Plains"], library_land=True,
                  library_basic=True, library_types=["Plains"], entry=Untapped()),
             card("Castle Ardenvale", is_land=True, makes=["W"], taps_for_mana=True, library_land=True,
@@ -84,8 +89,55 @@ def test_cards_read_by_hand():
         found = cards[expected.name]
         assert replace(found, impact=0, is_threat=False, is_draw=False) == expected
     assert [card.name for card in held.cards if card.reserved] == ["Enlightened Tutor"]
-    assert cards["Emeria's Call // Emeria, Shattered Skyclave"].is_land      # played as its land face
+    # Played as its land face: "As Emeria, Shattered Skyclave enters, you may pay 3 life. If you don't, it enters
+    # tapped."
+    emeria = cards["Emeria's Call // Emeria, Shattered Skyclave"]
+    assert (emeria.is_land, emeria.pays_life, emeria.library_land) == (True, True, False)
+    assert {card.name for card in held.cards if card.mulligan_source} == {SOL_RING, "Arcane Signet"}
     assert (held.turns, held.lethal_damage, held.meaningful_pressure, held.commander_colours) == (10, 40, 6, "W")
+
+
+def test_what_came_with_version_2_read_by_hand():
+    # Not reached end to end, as above: from each card's text.
+    anvil, zada, brood = map(of_deck, DECKS)
+    for held, sources in ((zada, {SOL_RING}), (brood, {
+            SOL_RING, "Arcane Signet", "Birds of Paradise", "Llanowar Elves", "The Great Henge"})):
+        assert {card.name for card in held.cards if card.mulligan_source} == sources
+    for held, lands in ((anvil, 11), (zada, 10), (brood, 24)):     # the different ones of the decklist
+        assert len(held.mulligan_lands) == lands and held.mulligan_source_lands == held.mulligan_lands
+        assert held.mulligan_lands == [number for number, card in enumerate(held.cards) if card.is_land]
+    # "{T}: Add {C}. {T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type,
+    # and that spell can't be countered.": of a deck of red cards, a Goblin.
+    names = [card.name for card in zada.cards]
+    [cavern] = zada.limited_mana
+    assert (names[cavern.card], zada.cards[cavern.card].makes, cavern.others) == ("Cavern of Souls", ["RC"], ["C"])
+    spells = {names[card] for card in cavern.spells}
+    assert {"Zada, Hedron Grinder", "Goblin Matron", "Siege-Gang Commander", "Skirk Prospector"} <= spells
+    assert not spells & {"Goblin Bombardment", "Young Pyromancer", "Storm-Kiln Artist", "Roaming Throne", "Gamble"}
+    assert all(zada.cards[card].is_creature for card in cavern.spells)
+    assert [card.name for card in zada.cards if card.placed_as_colourless] == ["Cavern of Souls"]
+    assert not anvil.limited_mana and not brood.limited_mana
+    # "As this land enters, you may pay 2 life. If you don't, it enters tapped."
+    assert {card.name for card in brood.cards if card.pays_life} == {"Sacred Foundry", "Stomping Ground",
+                                                                     "Temple Garden"}
+    # "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top.": of
+    # the cards of each deck's lines. Worldly Tutor finds a creature, and no line has one but the commander.
+    assert named(anvil, anvil.top_tutors) == [{"card": "Enlightened Tutor", "finds": ["Cathars' Crusade"]}]
+    assert named(brood, brood.top_tutors) == [{"card": "Enlightened Tutor", "finds": [
+        "Ashnod's Altar", "Goblin Bombardment", "Maskwood Nexus", "Phyrexian Altar", "Thornbite Staff"]}]
+    assert zada.top_tutors == [] and "Worldly Tutor" in BROOD.decklist
+
+
+def test_the_lists_of_the_mulligan_are_the_exporters():
+    # Not reached end to end: in the three decks every land is a source, and so is every permanent that makes mana of
+    # its own, which another deck's mana declaration may say otherwise.
+    castle = "Castle Ardenvale"
+    held = tables(changed(of_context(
+        mulliganSources=frozenset({"Arcane Signet"}), mulliganSourceLands=frozenset({castle}),
+        mulliganLands=frozenset({castle, "Plains"}))))
+    assert [card.name for card in held.cards if card.mulligan_source] == ["Arcane Signet"]
+    assert [[held.cards[card].name for card in lands] for lands in (
+        held.mulligan_lands, held.mulligan_source_lands)] == [[castle, "Plains"], [castle]]
 
 
 def test_numbers_are_places_in_name_order():
@@ -241,13 +293,15 @@ def test_what_each_reducer_matches():
 
 @pytest.mark.parametrize("deck", DECKS, ids=lambda deck: deck.deck_id)
 def test_the_tables_alone_give_the_same_games(deck):
-    """Python plays on a context and module values made from the tables: every
+    """Python plays the export's games, as many as BLOOD_PARITY_GAMES says, on a context and module values made from
+    the tables, off the same seeds: every library, every
     record, question and count of work is as from its own, and a read of what they
     do not hold stops the game. So they are enough, for what these games execute."""
     held = of_deck(deck)
-    expected = [game for seed in goldfish_fields.SEEDS
-                for game in goldfish_reference.play(deck, Seeded(seed=seed, games=160), "digest")[0]]
-    assert goldfish_fields.played(held, 160) == expected
+    for chunk in (*goldfish_reference.export_chunks(GOLDFISH_GAMES), Seeded(seed=7, games=160)):
+        expected = goldfish_reference.play(deck, chunk, "digest")
+        with goldfish_fields.playing_from(held) as of_tables:
+            assert goldfish_reference.play(of_tables, chunk, "digest") == expected, f"seed {chunk.seed}"
     # The two values of the module that they carry are read off them, not off the exporter.
     for wrong in (dict(lethal_damage=1), dict(turns=held.turns - 1)):
         assert goldfish_fields.played(replace(held, **wrong), 20) != goldfish_fields.played(held, 20)
@@ -338,8 +392,20 @@ def test_the_schema_names_every_module_value_a_game_can_read():
     # Not reached end to end: no game reads all that a game can.
     reads = module_reads(functions_of_a_game())
     standard = {"random", "re", "itertools", "enum"}
-    assert reads.keys() - standard == MODULE.keys.keys()
+    assert reads.keys() - standard - {"mana_engine_lib"} == MODULE.keys.keys()
     assert {"LOTUS_TOKEN", "CREATURE_ENTRY_TRIGGERS", "NUM_TURNS"} <= reads.keys()
+
+
+def test_the_schema_names_every_number_of_the_mulligans_rule():
+    # Not reached end to end: a deck's hands need not show each. What a game names of the mana engine's module, and what
+    # of that module the function among it reads.
+    engine = exporter.mana_engine_lib
+    named_there = {node.attr for function in functions_of_a_game().values() for node in ast.walk(function)
+                   if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                   and node.value.id == "mana_engine_lib"}
+    assert named_there == {"MAX_MULLIGANS", "goes_back"}
+    read = {name for name in engine.goes_back.__code__.co_names if name in vars(engine)}
+    assert read | {"MAX_MULLIGANS"} == ENGINE.keys.keys()
 
 
 @pytest.mark.parametrize("deck", DECKS, ids=lambda deck: deck.deck_id)
@@ -366,7 +432,7 @@ def test_no_line_that_a_deck_executes_names_a_value_said_to_be_unread(deck):
     assert "NUM_TURNS" in read
     assert {"anvil-chorus": {"CAST_TURN_ACTIVATION_DRAW", "SPELL_COST_REDUCER_COLOURS"},
             "zada-hedron-grinder": {"PIECE_SUPPLY", "COST_KEYS", "SPELL_COST_REDUCER_COLOURS"},
-            "broodfire-hatchery": {"CREATURE_ENTRY_TRIGGERS"}}[deck.deck_id] <= read
+            "broodfire-hatchery": {"CREATURE_ENTRY_TRIGGERS", "DRAW_STOPPERS", "LAST_OPPONENT"}}[deck.deck_id] <= read
     assert not {name for name in read if isinstance(MODULE.keys.get(name), Unread)}
 
 
@@ -411,7 +477,60 @@ def search(**values):
 COST = ANVIL.context["profiles"][STOIC]["manaCost"]
 ENGINES = ("cascade", "copyEngine", "tokenEngine", "deployEngine", "drawEngines", "amassEngine", "hatchEngine",
            "tokenMakers", "lifeGainEngine", "hasteSources", "combatModifiers", "pingEngine", "landEngine")
+PROFILES = ANVIL.context["profiles"]
+LAND_PLACE = types.SimpleNamespace(**{name: {} for name in (
+    "lands", "creatures", "never_counted", "counted_sources")}, land_place=len)
+LIMITED = exporter.OneKind("Dwarf", frozenset({STOIC}), frozenset(), (frozenset("C"),))
+
+
+def tutors(name: str = "Enlightened Tutor", finds=("Cathars' Crusade",), **more):
+    return of_context(topTutors={name: frozenset(finds)}, **more)
+
+
 REFUSED = {
+    # What the exporter plays since version 2 of the contract, and none of the three decks has.
+    "a card that turns a mana into others": (
+        profile(SOL_RING, manaConverts=exporter.Conversion("{1}", "W", True)), "Sol Ring: manaConverts="),
+    "mana for its kind alone": (profile("Plains", oneKind=LIMITED._replace(others=())),
+                                "Plains: oneKind: 3=() is not a tuple of 1 or more"),
+    "mana for its kind alone beside other mana": (
+        profile(SOL_RING, oneKind=LIMITED), "Sol Ring: oneKind=(frozenset({'C'}),) is not a mana for anything else for "
+                                            "each that the card makes"),
+    "mana that is nothing for anything else": (
+        profile("Plains", oneKind=LIMITED._replace(others=(frozenset(),))), "Plains: oneKind: 3: 0=frozenset() is not"),
+    "mana for one kind beside a card of every type": (
+        profile("Plains", oneKind=LIMITED), "everyCreatureType=['Maskwood Nexus'] is not an empty list of cards"),
+    "mana for one kind that is a plain tuple": (profile("Plains", oneKind=tuple(LIMITED)),
+                                                "Plains: oneKind=('Dwarf', frozenset({'Stoic Farmer'})"),
+    "mana for a spell of no card": (
+        lambda context: [profile("Plains", oneKind=LIMITED._replace(spells=frozenset({"Entomb"})))(context)],
+        "Plains: oneKind: 1: 0='Entomb' is not a card with a profile"),
+    "mana that the mulligan alone takes for any": (
+        lambda context: context.update(mulliganProfiles={
+            **context["profiles"], "Plains": {**context["profiles"]["Plains"], "oneKind": LIMITED}}),
+        "mulliganProfiles=['Plains'] is not an empty list of cards that the mulligan reads otherwise"),
+    "an order of lands of the deck's own": (of_context(manaDeclaration=LAND_PLACE),
+                                            "manaDeclaration: land_place=<built-in function len> is not None"),
+    "a declaration that is none": (of_context(manaDeclaration={}), "manaDeclaration={} is not"),
+    "a tutor beside a card that takes the draw": (
+        lambda context: context["profiles"].update(Necropotence={**context["profiles"][SOL_RING],
+                                                                 "name": "Necropotence"}),
+        "topTutors=['Necropotence'] is not an empty list of cards that take the next draw away"),
+    "a tutor beside a commander who copies": (
+        of_context(copyEngine={"mode": "per_other_creature"}),
+        "topTutors=['Enlightened Tutor'] is not an empty list of such tutors, beside a commander who copies"),
+    "a tutor that is no card": (tutors("Entomb"), "topTutors='Entomb' is not a card with a profile"),
+    "a tutor that finds no card": (tutors(finds=["Entomb"]), "topTutors: Enlightened Tutor: 0='Entomb' is not a"),
+    "a tutor that finds nothing": (tutors(finds=[]), "topTutors: Enlightened Tutor=frozenset() is not a"),
+    "a tutor that stays out": (tutors(SOL_RING), "is not a card that is used up as it is cast"),
+    "a land of the mulligan that is no card": (of_context(mulliganLands=frozenset({"Entomb"})),
+                                               "mulliganLands: 0='Entomb' is not a card with a profile"),
+    "a land of the mulligan that is played as none": (
+        of_context(mulliganLands=frozenset({SOL_RING}), mulliganSourceLands=frozenset()),
+        "is not a card that is played as a land"),
+    "a source that is no land of the mulligan": (of_context(mulliganLands=frozenset()), "is not one of mulligan_lands"),
+    "a land that is a source beside the lands": (of_context(mulliganSources=frozenset({"Plains"})),
+                                                 "is not False, of a land or of a card that is no permanent: Plains"),
     # An engine, and what a deck with combo lines has.
     **{f"engine {engine}": (of_context(**{engine: {"a": 1}}), engine) for engine in ENGINES},
     "a combo line of other keys": (of_context(comboLines=[{"pieces": ["Sol Ring"]}]), "context: comboLines"),
@@ -546,6 +665,58 @@ def haste(**values):
 
 RED = {"generic": 0, **dict.fromkeys(COLOURS, 0), "R": 1, "total": 1, "X": 0}
 FIRST, SECOND, WAY = "comboLines: 0: ", "comboLines: 1: ", "comboLines: 0: deliveries: Conspicuous Snoop: 0: "
+# A profile of the mulligan's that Python compares equal to the game's, or whose difference no comparison of what the
+# game reads would show. Cavern's mana without its class is the one that Python's own mulligan stops at: it asks it for
+# ``others``.
+OTHER_FOR_THE_MULLIGAN = {
+    "a mana for one kind as a plain tuple of what is read": lambda card: card | {
+        "oneKind": (card["oneKind"].spells, card["oneKind"].others)},
+    "a mana for one kind as a plain tuple": lambda card: card | {"oneKind": tuple(card["oneKind"])},
+    "a 1 for a flag": lambda card: card | {"isLand": 1},
+    "a float for a number": lambda card: card | {"cmc": 0.0},
+    "a tuple for a list": lambda card: card | {"manaAtoms": tuple(card["manaAtoms"])},
+    "a set for a frozenset": lambda card: card | {"landTypes": set(card["landTypes"])},
+    "another dict": OrderedDict,
+    "a key more": lambda card: card | {"newKey": None},
+    "a key less": lambda card: {key: value for key, value in card.items() if key != "combat"},
+    "a key less that is not carried": lambda card: {key: value for key, value in card.items() if key != "manaVerdicts"},
+}
+
+
+@pytest.mark.parametrize("family", OTHER_FOR_THE_MULLIGAN)
+def test_a_mulligan_s_profile_that_only_looks_like_the_game_s_is_refused(family):
+    deck, card = ZADA, "Cavern of Souls"
+    profiles = deck.context["profiles"]
+    other = profiles | {card: OTHER_FOR_THE_MULLIGAN[family](profiles[card])}
+    with pytest.raises(Unsupported, match=r"mulliganProfiles=\['Cavern of Souls'\] is not an empty list of cards"):
+        tables_of(deck.decklist, deck.context | {"mulliganProfiles": other}, deck.threshold)
+
+
+@pytest.mark.parametrize("lacks, more, told", [
+    ((), {"Ghost": None}, ["Ghost"]),
+    (("Cavern of Souls",), {}, ["Cavern of Souls"]),
+    (("Cavern of Souls",), {"cavern of souls": ZADA.context["profiles"]["Cavern of Souls"]},
+     ["Cavern of Souls", "cavern of souls"]),
+], ids=["a card of no profile more", "a card less", "a card by another name"])
+def test_a_mulligan_s_profiles_of_other_cards_than_the_game_s_are_refused(lacks, more, told):
+    deck = ZADA
+    other = {name: card for name, card in deck.context["profiles"].items() if name not in lacks} | more
+    with pytest.raises(Unsupported, match=re.escape(
+            f"mulliganProfiles={told} is not an empty list of cards that one of the mulligan and the game has and the "
+            "other has not")):
+        tables_of(deck.decklist, deck.context | {"mulliganProfiles": other}, deck.threshold)
+
+
+def test_a_mulligan_s_profiles_may_be_a_copy():
+    deck = ZADA
+    copied = copy.deepcopy(deck.context["profiles"])
+    copied["Cavern of Souls"]["manaVerdicts"] = "another word"      # which no game reads
+    assert tables_of(deck.decklist, deck.context | {"mulliganProfiles": copied}, deck.threshold) == tables_of(
+        deck.decklist, deck.context, deck.threshold)
+    with pytest.raises(Unsupported, match="mulliganProfiles=OrderedDict"):
+        tables_of(deck.decklist, deck.context | {"mulliganProfiles": OrderedDict(copied)}, deck.threshold)
+
+
 LINES_REFUSED = {
     # What Python prices otherwise.
     "a line begun by one piece": (combo(startPiece="Conspicuous Snoop"), f"{FIRST}startPiece='Conspicuous Snoop'"),
@@ -674,6 +845,7 @@ def test_a_pair_that_gives_haste_with_a_card_that_is_not_in_the_deck_is_left_out
 def test_a_deck_that_copies_and_hatches_has_one_list_of_creatures():
     # Not reached through the exporter's set-up: a card's type line says there what both read.
     held = of_deck(BROOD)
+    held = replace(held, top_tutors=[])
     copying = replace(of_deck(ZADA).copy_engine, spells=[], copied=[], makers=[], creatures=held.hatch_engine.creatures)
     assert canonical(replace(held, copy_engine=copying)).copy_engine == copying
     with pytest.raises(ValueError, match="creatures=.* is not the creatures of the copy engine"):
@@ -774,6 +946,15 @@ def test_the_changes_are_what_is_refused():
     assert tables(changed(of_context(spellCostReducers=None))).reducers == []
 
 
+@pytest.mark.parametrize("name, value", [("MAX_MULLIGANS", 3), ("LEAST_LANDS", 2), ("MOST_LANDS", 4),
+                                         ("LEAST_SOURCES", 3), ("LEAST_SOURCES", 2.0)])
+def test_another_rule_of_the_mulligan_is_refused(monkeypatch, name, value):
+    # Not reached end to end: the mana engine has one rule.
+    monkeypatch.setattr(exporter.mana_engine_lib, name, value)
+    with pytest.raises(Unsupported, match=f"the mana engine: {name}={value} is not [0-9]$"):
+        tables()
+
+
 def test_a_module_table_that_the_port_does_not_hold_is_refused(monkeypatch):
     # Not reached end to end: the exporter has one of each table, and its tables are inputs of the encoder that it
     # reads off the module: they are set there, as data.
@@ -785,7 +966,12 @@ def test_a_module_table_that_the_port_does_not_hold_is_refused(monkeypatch):
             ("SPELL_COST_REDUCER_COLOURS", {"white": "WU"}, "SPELL_COST_REDUCER_COLOURS: white='WU'"),
             ("CREATURE_ENTRY_TRIGGERS", {STOIC: 1}, "CREATURE_ENTRY_TRIGGERS: Stoic Farmer=1"),
             ("CREATURE_ENTRY_TRIGGERS", {STOIC: {"counters": 1, "draws": True}}, "Stoic Farmer: draws=True"),
-            ("ENTRY_TRIGGER_DOUBLER", None, "ENTRY_TRIGGER_DOUBLER=None")):
+            ("ENTRY_TRIGGER_DOUBLER", None, "ENTRY_TRIGGER_DOUBLER=None"),
+            ("DRAW_STOPPERS", {"Necropotence"}, "DRAW_STOPPERS={'Necropotence'} is not a frozenset"),
+            ("DRAW_STOPPERS", frozenset({SOL_RING}), "topTutors=\\['Sol Ring'\\] is not an empty list"),
+            ("LAST_OPPONENT", 1, "LAST_OPPONENT=1 is not 2"), ("COLOURED", 63, "COLOURED=63 is not 31"),
+            ("BIT", {"W": 2}, "BIT={'W': 2}"), ("ROLES_FROM_NO_CARD", frozenset(), "ROLES_FROM_NO_CARD=frozenset"),
+            ("SUMMED_COST_KEYS", frozenset(), "SUMMED_COST_KEYS=frozenset")):
         with monkeypatch.context() as patched:
             patched.setattr(exporter, name, value)
             with pytest.raises(Unsupported, match=message):

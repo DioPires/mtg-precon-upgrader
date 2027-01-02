@@ -1,13 +1,15 @@
 """The benchmark of Blood against Blood (bench/compare_stages.py), through its
 command line. Its results file, and the binaries it refuses before the first
-sample, are ``compare.py``'s (tests/test_bench.py).
+sample, are ``compare.py``'s (tests/test_bench.py). A stand-in plays in the place of the
+decks and of each binary that it times, which play the rules of the old branch
+(mana_stand_in.py); the goldfish's benchmark of pairs, whose samples, ratios and verdicts are
+this one's, has tests of its own (tests/test_goldfish_pairs.py).
 
     uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_compare_stages.py
 """
 
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -15,10 +17,25 @@ from pathlib import Path
 import pytest
 
 import compare_stages
+import mana_stand_in
 import run
 import wire
+from goldfish_stand_in import timed_once_answered
 
 MIB = 2 ** 20
+# The sha1 of stage 1's file here (mana_stand_in.LABEL), by shasum, and the sha256 of what the stand-in of a binary
+# records of 320 games of each deck made up there: bench/results/stand_in_records_catchup_run2.txt, whose script plays
+# without the stand-in.
+STAGE_1_SHA1 = "259e621bee5fc1b653ac1380a1723db144a378d4"
+RECORDS_SHA256 = {
+    "anvil-chorus": "e2ec6267455a2a840752a75f41832068edebe87a28d4522ed42147f3dc1f13b6",
+    "zada-hedron-grinder": "3e576f21dab42c9eeabb22b6c6415d28071f4c04c8589585df13b436755d8353",
+    "broodfire-hatchery": "5f14a6e7a5655429ab845372378802eecc49d8c5f7e78aa7a866ca3bd63ba593"}
+
+
+@pytest.fixture(autouse=True)
+def stand_ins(monkeypatch, tmp_path_factory, mana_binary) -> None:
+    mana_stand_in.all_stand_in(monkeypatch, tmp_path_factory.mktemp("scripts"), mana_binary, compare_stages)
 
 
 def compared(monkeypatch, tmp_path, before: str, now: str, pairs: int = 1) -> tuple[dict, object]:
@@ -45,13 +62,13 @@ def listed(monkeypatch, path, label: str, script: str) -> None:
 
 def test_the_command_line_reports_every_deck_with_its_control(tmp_path):
     out = tmp_path / "new" / "stages.json"
-    done = subprocess.run([sys.executable, compare_stages.__file__, "--before", "stage1", "--now", "stage1",
-                           "--games", "320", "--pairs", "4", "--json", str(out)], capture_output=True, text=True)
+    done = timed_once_answered([sys.executable, compare_stages.__file__, "--before", "stage1", "--now", "stage1",
+                                "--games", "320", "--pairs", "4", "--json", str(out)])
     assert done.returncode == 0, done.stderr
     report = json.loads(out.read_text())
     assert (report["before"], report["now"], report["games"], report["pairs"]) == ("stage1", "stage1", 320, 4)
     assert report["threads"] == 1
-    assert report["binaries"]["stage1"]["sha1"] == "0914dc2b4ec2a3483313b11c9c8d7ba7c621e138"
+    assert report["binaries"]["stage1"]["sha1"] == STAGE_1_SHA1
     assert [each["deck"] for each in report["decks"]] == list(wire.DECK_IDS)
     for deck in report["decks"]:
         # A warm-up and four numbers, each with a pair of the change and one of
@@ -76,7 +93,7 @@ def test_the_command_line_reports_every_deck_with_its_control(tmp_path):
             assert MIB < each["peak_bytes"] < 20 * MIB
             assert 10**6 < each["cycles"] < each["instructions"] < 10**10
             assert [each["answer_sha1"]] == deck["answer_sha1"]["stage1"]
-        assert deck["same_bytes"] is True and re.fullmatch("[0-9a-f]{64}", deck["records_sha256"])
+        assert deck["same_bytes"] is True and deck["records_sha256"] == RECORDS_SHA256[deck["deck"]]
         for measure in ("cycles", "cpu_s", "wall_s", "peak_bytes", "instructions"):
             figure = deck["figures"][measure]
             for kind in ("change", "control"):
@@ -150,8 +167,11 @@ def test_a_slower_binary_is_a_loss_and_the_faster_one_a_gain(monkeypatch, tmp_pa
 # its children, as the kernel has it.
 WITH_LARGE = f"""import resource, sys
 from pathlib import Path
-sys.path[:0] = {[str(Path(run.__file__).parent), str(Path(compare_stages.__file__).parent)]}
-import compare_stages, run
+sys.path[:0] = {[str(Path(run.__file__).parent), str(Path(compare_stages.__file__).parent), str(Path(__file__).parent)]}
+import compare_stages, mana_stand_in, run
+mana_stand_in.installed()
+stages = mana_stand_in.stages_of(Path(sys.argv.pop(1)))
+run.STAGES.update(stages)
 large = Path(sys.argv.pop(1))
 run.STAGES["large"] = run.Stage("0" * 8, large.parent, (), large, run.sha1(large.read_bytes()))
 compare_stages.main()
@@ -159,7 +179,7 @@ print(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
 """
 
 
-def test_the_peak_and_the_times_are_the_binary_s(monkeypatch, tmp_path):
+def test_the_peak_and_the_times_are_the_binary_s(monkeypatch, tmp_path, mana_binary):
     # A process that holds 256 MiB, sleeps a second and has the engine play peaks
     # at that and what a bare Python takes, some 10 MiB: were it told in KiB, at
     # a thousandth. The second is wall time and no CPU time. In a Python of its own,
@@ -170,8 +190,8 @@ import subprocess, sys, time
 held = b"1" * (256 * 2**20)
 time.sleep(1)
 sys.exit(subprocess.run([sys.argv[1]]).returncode)' "$ENGINE" """)
-    done = subprocess.run([sys.executable, "-c", WITH_LARGE, large, "--before", "stage1", "--now", "large", "--decks",
-                           "anvil-chorus", "--games", "32", "--pairs", "1", "--json", out],
+    done = subprocess.run([sys.executable, "-c", WITH_LARGE, mana_binary, large, "--before", "stage1", "--now",
+                           "large", "--decks", "anvil-chorus", "--games", "32", "--pairs", "1", "--json", out],
                           capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     found = [each for each in json.loads(out.read_text())["decks"][0]["samples"] if each["side"] == "now"]

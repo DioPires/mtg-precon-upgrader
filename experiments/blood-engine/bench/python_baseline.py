@@ -77,14 +77,19 @@ def results_file(parser: argparse.ArgumentParser, path: Path | None) -> Iterator
             path.unlink()
 
 
+def deck_data(deck_id: str) -> dict:
+    """The deck's file."""
+    with open(PROJECT_ROOT / "data" / "commanders" / deck_id / "deck.json") as f:
+        return json.load(f)
+
+
 def load(exporter, sim, deck_id: str) -> tuple[list[str], dict]:
     """The decklist and card data, read and checked as the exporter does."""
     with open(exporter.METADATA_FILE) as f:
         metadata = json.load(f)
-    with open(PROJECT_ROOT / "data" / "commanders" / deck_id / "deck.json") as f:
-        deck_data = json.load(f)
-    decklist = sim.build_decklist(deck_data)
-    exporter.check_type_lines(decklist, deck_data["commander"], metadata)
+    deck = deck_data(deck_id)
+    decklist = sim.build_decklist(deck)
+    exporter.check_type_lines(decklist, deck["commander"], metadata)
     return decklist, metadata
 
 

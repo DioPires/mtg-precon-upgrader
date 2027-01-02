@@ -31,15 +31,14 @@ import python_baseline
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "adapter"))
 
 import goldfish_reference
-import goldfish_run
-from goldfish_schema import Keys, Unread, below
+from goldfish_schema import Keys, Only, Unread, below
 from goldfish_tables import (COLOURS, COMBAT_CARD, COMBO_LINE, CONTEXT, DELIVERY, FETCH, HATCH_CARD, LINE, MODULE,
                              OF_A_FILTER, OF_COPIES, OF_DEVOTION, OF_POWER, PROFILE, READY_HASTE, SEARCH, SLOT, USE,
                              Cost, LandSearch, Tables, Untapped, canonical, set_up_of, tables_of, triggers_as_set_up)
 from goldfish_wire import Game, Seeded
 
 exporter = goldfish_reference.exporter
-DECKS = goldfish_run.PLAYS[goldfish_run.BROODFIRE]      # those that the port plays
+DECKS = goldfish_reference.DECKS
 SEEDS = (14599011, 7)           # the export's first, and one that is none of its
 
 
@@ -156,13 +155,14 @@ def playing_from(tables: Tables) -> Iterator[goldfish_reference.Deck]:
     with below("the tables"):
         context = context_of(canonical(tables))
     names = [card.name for card in tables.cards]
+    context["mulliganProfiles"] = context["profiles"]
 
     def matches(entry: dict, profile: dict, every_type: bool = False) -> bool:
         reducer = entry["spells"]
         return names.index(profile["name"]) in (reducer.matches_every_type if every_type else reducer.matches)
     values = {name: NotHeld(name) for name in MODULE.keys} | {
-        **{name: MODULE.keys[name].value for name in (
-            "COLOR_SYMBOLS", "COST_KEYS", "HYBRID_PIPS", "PIECE_SUPPLY")},
+        **{name: kind.value for name, kind in MODULE.keys.items() if isinstance(kind, Only)},
+        "DRAW_STOPPERS": frozenset(),           # none is in a deck that has a tutor for the next draw
         "NUM_TURNS": tables.turns, "GOLDFISH_LETHAL_DAMAGE_PROXY": tables.lethal_damage,
         **(own := triggers_as_set_up(names, tables.entry_triggers)),
         "entry_trigger_times": lambda permanents, doubler=own["ENTRY_TRIGGER_DOUBLER"], times=(
@@ -216,13 +216,30 @@ def variants(tables: Tables) -> Iterator[tuple[str, Tables]]:
                 yield f"cards.search.{part.name}", cards(lambda card, part=part.name: replace(
                     card, search=card.search and without(card.search, part)))
         elif each.name != "name":               # no game reads it
-            yield f"cards.{each.name}", cards(lambda card, field=each.name: without(card, field))
+            # A mulligan's lands are lands, and its other sources permanents; a limited mana is one that a card makes.
+            nothing = {"is_permanent": {"mulligan_source": False}}.get(each.name, {})
+            lists = {"is_land": dict(mulligan_lands=[], mulligan_source_lands=[]),
+                     "makes": dict(limited_mana=[])}.get(each.name, {})
+            yield f"cards.{each.name}", replace(cards(
+                lambda card, field=each.name, nothing=nothing: replace(without(card, field), **nothing)), **lists)
     yield "reducers.generic", replace(tables, reducers=[without(each, "generic") for each in tables.reducers])
     yield "reducers.matches", replace(tables, reducers=[without(each, "matches") for each in tables.reducers])
     yield "reducers.matches_every_type: as matches", replace(
         tables, reducers=[replace(each, matches_every_type=each.matches) for each in tables.reducers])
     yield "convoke", without(tables, "convoke")
     yield "every_type_cards", without(tables, "every_type_cards")
+    yield "mulligan_lands", replace(tables, mulligan_lands=[], mulligan_source_lands=[])
+    yield "mulligan_source_lands", without(tables, "mulligan_source_lands")
+    if tables.limited_mana:
+        yield "limited_mana", without(tables, "limited_mana")
+        yield "limited_mana.spells", replace(tables, limited_mana=[
+            without(each, "spells") for each in tables.limited_mana])
+        yield "limited_mana.others: as it makes", replace(tables, limited_mana=[
+            replace(each, others=tables.cards[each.card].makes) for each in tables.limited_mana])
+    if tables.top_tutors:
+        yield "top_tutors", without(tables, "top_tutors")
+        yield "top_tutors.finds: the first alone", replace(tables, top_tutors=[
+            replace(each, finds=each.finds[:1]) for each in tables.top_tutors])
     yield "assembly_lines.slots: each line's first left out", replace(
         tables, assembly_lines=[replace(line, slots=line.slots[1:], fetches=line.fetches[1:])
                                 for line in tables.assembly_lines])

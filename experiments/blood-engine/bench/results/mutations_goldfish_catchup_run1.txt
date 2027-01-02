@@ -1,0 +1,120 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_catchup_scripts/mutate_harness.py
+Sat Jan  2 03:06:35 UTC 2027
+ 3:06  up  4:25, 14 users, load averages: 8.20 7.65 6.25
+no edit: 37 tests, exit codes [0]
+the payment search remembers as it does by itself (adapter/goldfish_trace.py; goldfish_reference -k 'remembers_changes and anvil'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_what_the_payment_search_remembers_changes_its_tries_alone[anvil-chorus]: AssertionError: assert 0 > (320 / 2)
+the same, by the interpreter's count (adapter/goldfish_trace.py; goldfish_reference -k 'interpreter_sees and anvil'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_the_counters_are_the_calls_the_interpreter_sees[anvil-chorus]: AssertionError: work assert {'asked': 422...ts': 100, ...} == {'asked': 422...ts': 100, ...} Omitting 42 identical 
+nobody is ever paid for (adapter/goldfish_trace.py; goldfish_reference -k 'who_is_paid_for'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_who_is_paid_for_and_what_limits_a_mana: AssertionError: assert ['pay - 2:m:R... 9;1 no', ...] == ['pay 2 2:m:R... 9;1 no', ...] At index 0 diff: 'pay - 2:m:RC0tl1/C,R1t,C2tl4/:: 
+an ability is paid for as nobody (adapter/goldfish_trace.py; goldfish_reference -k 'who_is_paid_for'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_who_is_paid_for_and_what_limits_a_mana: AssertionError: assert ['pay 2 2:m:R... 9;1 no', ...] == ['pay 2 2:m:R... 9;1 no', ...] At index 2 diff: 'pay - 2:m:RC0tl1/C,R1t,C2tl4/:: 
+the payer's view is written, not the whole pool (adapter/goldfish_trace.py; goldfish_reference -k 'who_is_paid_for'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_who_is_paid_for_and_what_limits_a_mana: AssertionError: assert ['pay 2 2:m:R... 9;1 no', ...] == ['pay 2 2:m:R... 9;1 no', ...] At index 1 diff: 'pay 0 2:m:C0tl1/C,R1t:: 0RR - no
+a limit is not written (adapter/goldfish_trace.py; goldfish_reference -k 'who_is_paid_for'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_who_is_paid_for_and_what_limits_a_mana: AssertionError: assert ['pay 2 2:m:R... 9;1 no', ...] == ['pay 2 2:m:R... 9;1 no', ...] At index 0 diff: 'pay 2 2:m:RC0t,R1t,C2t:: 0RR - 2
+a limit without what it is for anything else (adapter/goldfish_trace.py; goldfish_reference -k 'who_is_paid_for'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_who_is_paid_for_and_what_limits_a_mana: AssertionError: assert ['pay 2 2:m:R... 9;1 no', ...] == ['pay 2 2:m:R... 9;1 no', ...] At index 0 diff: 'pay 2 2:m:RC0tl1/,R1t,C2tl4/:: 0
+the mulligan's work is the game's (adapter/goldfish_trace.py; goldfish_reference -k 'from_after_its_mulligan and anvil'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_a_game_from_after_its_mulligan_has_the_work_of_the_same_game[anvil-chorus]: AssertionError: assert [Game(shuffle...ice=0))), ...] == [Game(shuffle...ice=0))), ...] At index 0 dif
+the sources are numbered on after the mulligan (adapter/goldfish_trace.py; goldfish_reference -k 'from_after_its_mulligan and anvil'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_a_game_from_after_its_mulligan_has_the_work_of_the_same_game[anvil-chorus]: AssertionError: assert [Game(shuffle...ice=0))), ...] == [Game(shuffle...ice=0))), ...] At index 26 di
+the payer is counted where a pool is asked (adapter/goldfish_trace.py; goldfish_reference -k 'interpreter_sees and anvil'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_the_counters_are_the_calls_the_interpreter_sees[anvil-chorus]: AssertionError: mulligan assert {'asked': 4, ...osts': 0, ...} == {'asked': 4, ...osts': 0, ...} Omitting 42 identi
+another function is counted for a land's place (adapter/goldfish_trace.py; goldfish_reference -k 'interpreter_sees and anvil'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_the_counters_are_the_calls_the_interpreter_sees[anvil-chorus]: AssertionError: work assert {'asked': 422...ts': 100, ...} == {'asked': 422...ts': 100, ...} Omitting 42 identical 
+the orders of casts are counted as turns (adapter/goldfish_trace.py; goldfish_reference -k 'interpreter_sees and brood'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_the_counters_are_the_calls_the_interpreter_sees[broodfire-hatchery]: AssertionError: mulligan assert {'asked': 7, ...osts': 0, ...} == {'asked': 7, ...osts': 0, ...} Omitting 41 
+a choice is counted as its step (adapter/goldfish_trace.py; goldfish_reference -k 'interpreter_sees and anvil'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_the_counters_are_the_calls_the_interpreter_sees[anvil-chorus]: AssertionError: work assert {'asked': 422...ts': 100, ...} == {'asked': 422...ts': 100, ...} Omitting 41 identical 
+a paid mulligan keeps the tutors that are off (adapter/goldfish_reference.py; goldfish_reference -k 'without_its_tutors and broodfire'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_a_deck_without_its_tutors_for_the_next_draw[broodfire-hatchery]: AssertionError: assert (dict_keys(['p...'landEngine']) == dict_keys(['p...'landEngine']) Use -v to get more diff 
+the tutors that are off are on (adapter/goldfish_reference.py; goldfish_reference -k 'without_its_tutors and broodfire'): fails at an assertion
+  ASSERTED test_goldfish_reference.py::test_a_deck_without_its_tutors_for_the_next_draw[broodfire-hatchery]: AssertionError: assert (9, 5) == (0, 0) At index 0 diff: 9 != 0 Use -v to get more diff
+no land costs life (adapter/goldfish_tables.py; goldfish_tables -k 'version_2_read_by_hand'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_what_came_with_version_2_read_by_hand: AssertionError: assert set() == {'Sacred Foun...emple Garden'} Extra items in the right set: 'Stomping Ground' 'Temple Garden' 'Sacred Foundry
+no land is placed as colourless (adapter/goldfish_tables.py; goldfish_tables -k 'version_2_read_by_hand'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_what_came_with_version_2_read_by_hand: AssertionError: assert [] == ['Cavern of Souls'] Right contains one more item: 'Cavern of Souls' Use -v to get more diff
+every permanent that makes mana is a source (adapter/goldfish_tables.py; goldfish_tables -k 'lists_of_the_mulligan'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_the_lists_of_the_mulligan_are_the_exporters: AssertionError: assert ['Arcane Signet', 'Sol Ring'] == ['Arcane Signet'] Left contains one more item: 'Sol Ring' Use -v to get more dif
+a limited mana is for anything else what it is (adapter/goldfish_tables.py; goldfish_tables -k 'version_2_read_by_hand'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_what_came_with_version_2_read_by_hand: AssertionError: assert ('Cavern of S...'RC'], ['RC']) == ('Cavern of S...['RC'], ['C']) At index 2 diff: ['RC'] != ['C'] Use -v to get more di
+a tutor finds the first card alone (adapter/goldfish_tables.py; goldfish_tables -k 'version_2_read_by_hand'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_what_came_with_version_2_read_by_hand: AssertionError: assert [{'card': 'En...od's Altar"]}] == [{'card': 'En...bite Staff']}] At index 0 diff: {'card': 'Enlightened Tutor', 'finds'
+every land of the mulligan is a source (adapter/goldfish_tables.py; goldfish_tables -k 'lists_of_the_mulligan'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_the_lists_of_the_mulligan_are_the_exporters: AssertionError: assert [['Castle Ard...e', 'Plains']] == [['Castle Ard...e Ardenvale']] At index 1 diff: ['Castle Ardenvale', 'Plains'] 
+a card that turns a mana is taken (adapter/goldfish_tables.py; goldfish_tables -k 'test_refused and turns'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_refused[a card that turns a mana into others]: Failed: DID NOT RAISE Refused
+limited mana of fewer others is taken (adapter/goldfish_tables.py; goldfish_tables -k 'test_refused and alone'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_refused[mana for its kind alone beside other mana]: AssertionError: assert "Sol Ring: oneKind=(frozenset({'C'}),) is not a mana for anything else for each that the card makes" in "t
+limited mana is taken beside a card of every type (adapter/goldfish_tables.py; goldfish_tables -k 'test_refused and beside'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_refused[mana for one kind beside a card of every type]: Failed: DID NOT RAISE Refused
+a mulligan that reads its cards otherwise is taken (adapter/goldfish_tables.py; goldfish_tables -k 'test_refused and mulligan'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_refused[mana that the mulligan alone takes for any]: Failed: DID NOT RAISE Refused
+a deck's own order of lands is taken (adapter/goldfish_tables.py; goldfish_tables -k 'test_refused and order'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_refused[an order of lands of the deck's own]: Failed: DID NOT RAISE Refused
+a tutor is taken beside a card that takes the draw (adapter/goldfish_tables.py; goldfish_tables -k 'test_refused and draw'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_refused[a tutor beside a card that takes the draw]: Failed: DID NOT RAISE Refused
+a tutor is taken beside a commander who copies (adapter/goldfish_tables.py; goldfish_tables -k 'test_refused and copies'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_refused[a tutor beside a commander who copies]: Failed: DID NOT RAISE Refused
+a tutor that stays out is taken (adapter/goldfish_tables.py; goldfish_tables -k 'test_refused and stays'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_refused[a tutor that stays out]: Failed: DID NOT RAISE Refused
+a land of the mulligan that is played as none is taken (adapter/goldfish_tables.py; goldfish_wire -k 'no_set_up_gives'): fails at an assertion
+  ASSERTED test_goldfish_wire.py::test_tables_that_no_set_up_gives[tables61-faults61-a land of the mulligan that is played as none]: AssertionError: Regex pattern did not match. Expected regex: '=55\\ is\\ not\\ a\\ card\\
+a source that is no land of the mulligan is taken (adapter/goldfish_tables.py; goldfish_wire -k 'no_set_up_gives'): fails at an assertion
+  ASSERTED test_goldfish_wire.py::test_tables_that_no_set_up_gives[tables62-faults62-a source that is no land of the mulligan]: Failed: DID NOT RAISE Refused
+a land is taken for a source beside the lands (adapter/goldfish_tables.py; goldfish_wire -k 'no_set_up_gives'): fails at an assertion
+  ASSERTED test_goldfish_wire.py::test_tables_that_no_set_up_gives[tables64-faults64-a land that is a source beside the lands]: Failed: DID NOT RAISE Refused
+another rule of the mulligan is taken (adapter/goldfish_tables.py; goldfish_tables -k 'another_rule_of_the_mulligan'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_another_rule_of_the_mulligan_is_refused[MOST_LANDS-4]: Failed: DID NOT RAISE Refused
+a tuple is taken for a named one (adapter/goldfish_schema.py; goldfish_schema -k 'every_wrong_value and set-up'): fails at an assertion
+  ASSERTED test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up]: AssertionError: assert [(Spot(path='...'others\'")')] == [] Left contains one more item: (Spot(path='.context.profiles.*.o
+what a game reads without the tables having it is not seen (bench/goldfish_fields.py; goldfish_tables -k 'cannot_be_read or cannot_be_used'): fails at an assertion
+  ASSERTED test_goldfish_tables.py::test_a_key_that_the_tables_do_not_hold_cannot_be_read: Failed: DID NOT RAISE AssertionError
+a mulligan with no work is taken (adapter/goldfish_wire.py; goldfish_wire -k 'no_game_gives'): fails at an assertion
+  ASSERTED test_goldfish_wire.py::test_an_answer_that_no_game_gives_is_refused[no mulligan's work]: Failed: DID NOT RAISE ValueError
+a mulligan of a game that is dealt is taken (adapter/goldfish_wire.py; goldfish_wire -k 'those_asked_for'): fails at an assertion
+  ASSERTED test_goldfish_wire.py::test_work_and_shuffles_are_those_asked_for: Failed: DID NOT RAISE ValueError
+the version is 1 (adapter/goldfish_wire.py; goldfish_wire -k 'request_on_the_wire'): fails at an assertion
+  ASSERTED test_goldfish_wire.py::test_the_request_on_the_wire: AssertionError: assert (1, 'full') == (2, 'full') At index 0 diff: 1 != 2 Use -v to get more diff
+more tries than Python's are taken for its own (adapter/goldfish_run.py; goldfish_bench -k 'count_of_tries_that_cannot_be'): fails at an assertion
+  ASSERTED test_goldfish_bench.py::test_a_count_of_tries_that_cannot_be_is_told[one more than Python's-mulligan]: AssertionError: assert None == 1 + where None = <function first_difference at 0x10b915d00>([Game(shuffles=1,
+no try is taken for some (adapter/goldfish_run.py; goldfish_bench -k 'count_of_tries_that_cannot_be'): fails at an assertion
+  ASSERTED test_goldfish_bench.py::test_a_count_of_tries_that_cannot_be_is_told[none-mulligan]: AssertionError: assert None == 1 + where None = <function first_difference at 0x10bebdd00>([Game(shuffles=1, turns=[[1, 0, 0, 
+the mulligan's tries are not looked at (adapter/goldfish_run.py; goldfish_bench -k 'count_of_tries_that_cannot_be'): fails at an assertion
+  ASSERTED test_goldfish_bench.py::test_a_count_of_tries_that_cannot_be_is_told[one more than Python's-mulligan]: AssertionError: assert None == 1 + where None = <function first_difference at 0x10b1fdd00>([Game(shuffles=1,
+a label of version 1 is one of today (adapter/goldfish_run.py; stages -k 'version_1'): fails at an assertion
+  ASSERTED test_stages.py::test_the_binaries_of_version_1_are_all_there_are: AssertionError: assert ['anvil-2', '...nsert-1', ...] == [] Left contains 13 more items, first extra item: 'anvil-2' Use -v to get more diff
+a binary of other games is timed (bench/goldfish_compare.py; goldfish_bench -k 'other_games_than_pythons'): fails at an assertion
+  ASSERTED test_goldfish_bench.py::test_a_binary_that_plays_other_games_than_pythons_is_not_timed: AssertionError: assert 'anvil-chorus: recorded plays other games than Python: it is not timed' in 'Traceback (most recent c
+a further game's trace is not looked at (bench/goldfish_parity.py; goldfish_bench -k 'another_count_than'): fails at an assertion
+  ASSERTED test_goldfish_bench.py::test_another_count_than_that_of_the_tries_is_told: AssertionError: assert None == 1 + where None = <function first_difference at 0x109ae9d00>([Game(shuffles=1, turns=[[1, 0, 0, 1, 0, 0, 0
+a sample end to end is asked of a script without the labels (bench/goldfish_answers.py; goldfish_answers -k 'asked_for_its_own'): fails at an assertion
+  ASSERTED test_goldfish_answers.py::test_end_to_end_each_side_is_asked_for_its_own_answer: AssertionError: anvil-chorus: shuffled stopped with exit code 2 assert 'anvil-chorus: shuffled stopped with exit code 2' is None
+no game has a limited mana (bench/goldfish_recorded.py; goldfish_recorded -k 'which_games'): fails at an assertion
+  ASSERTED test_goldfish_recorded.py::test_which_games_have_a_mana_for_one_kind_of_spell: AssertionError: assert {(0, False), (0, True)} == {(False, Fals... (True, True)} Extra items in the left set: (0, True) Extra items 
+a limited mana of the mulligan is the game's (bench/goldfish_recorded.py; goldfish_recorded -k 'which_games'): fails at an assertion
+  ASSERTED test_goldfish_recorded.py::test_which_games_have_a_mana_for_one_kind_of_spell: AssertionError: assert [{'mulligan':...'work': True}] == [{'mulligan':...'work': True}] At index 0 diff: {'mulligan': False, 'work':
+a chunk of other questions is as it was (bench/goldfish_recorded.py; goldfish_recorded -k 'earlier_one'): fails at an assertion
+  ASSERTED test_goldfish_recorded.py::test_a_run_is_held_to_an_earlier_one: AssertionError: assert 0 == 1 + where 0 = CompletedProcess(args=['PYTHON/bin/python', PosixPath('TMP
+the games are recorded with the tutors on (bench/goldfish_recorded.py; goldfish_recorded -k 'as_it_was_recorded and without and brood'): fails at an assertion
+  ASSERTED test_goldfish_recorded.py::test_python_plays_a_chunk_again_as_it_was_recorded[broodfire-hatchery, without top tutors]: AssertionError: assert 'records' is None + where 'records' = <function differs at 0x10b0b8a4
+a binary of another sha1 is taken (bench/old_suite.py; old_suite -k 'stops_the_run'): fails at an assertion
+  ASSERTED test_old_suite.py::test_a_binary_that_cannot_be_the_one_listed_stops_the_run[wrong0-two: the sha1 recorded is 0000000000000000000000000000000000000000\n]: AssertionError: assert (0 == 1) + where 0 = CompletedPro
+a binary without a commit is not told (bench/old_suite.py; old_suite -k 'stops_the_run'): fails at an assertion
+  ASSERTED test_old_suite.py::test_a_binary_that_cannot_be_the_one_listed_stops_the_run[wrong1-listed without a commit, so not to be built again: two\n]: AssertionError: assert (1 == 1 and 'listed without a commit, so not 
+a binary is built from the head (bench/old_suite.py; old_suite -k 'built_from_its_commit'): fails at an assertion
+  ASSERTED test_old_suite.py::test_each_binary_is_built_from_its_commit_and_the_suite_run_on_them: AssertionError: assert 1 == 0 + where 1 = CompletedProcess(args=['PYTHON/bin/python', 'TMP
+a clone with a new file is removed (bench/old_suite.py; old_suite -k 'new_file_is_left'): fails at an assertion
+  ASSERTED test_old_suite.py::test_a_clone_with_a_new_file_is_left: AssertionError: assert 0 == 3 + where 0 = CompletedProcess(args=['PYTHON/bin/python', 'TMP
+the suite's exit code is lost (bench/old_suite.py; old_suite -k 'failing_suite'): fails at an assertion
+  ASSERTED test_old_suite.py::test_a_failing_suite_is_told_by_the_exit_code_and_the_clone_is_removed: AssertionError: assert (0 == 1) + where 0 = CompletedProcess(args=['PYTHON/bin/python', 'TMP
+another compiler is taken (bench/old_suite.py; old_suite -k 'another_compiler'): fails at an assertion
+  ASSERTED test_old_suite.py::test_another_compiler_builds_nothing: AssertionError: assert (0 == 1) + where 0 = CompletedProcess(args=['PYTHON/bin/python', 'TMP
+a tutor beside a card that takes the draw is nothing beyond (bench/goldfish_test_inventory.py; goldfish_bench -k 'beyond_the_schema'): fails at an assertion
+  ASSERTED test_goldfish_bench.py::test_what_of_a_context_is_beyond_the_schema: AssertionError: assert {'card oneKin...ngine newKey'} == {'card oneKin...hat takes it'} Extra items in the right set: 'tutor for the next draw
+56 edits, each as it should be
+Exit code: 0
+Sat Jan  2 03:09:11 UTC 2027
+ 3:09  up  4:27, 14 users, load averages: 4.40 6.91 6.24

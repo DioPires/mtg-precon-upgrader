@@ -2,32 +2,23 @@
 """Time the Blood goldfish against Python's, as the export plays it: 10,000
 games a deck, in its 16 chunks.
 
-    uv run python experiments/blood-engine/bench/goldfish_compare.py [--patched CHECKOUT --further FILE]
-        [--label LABEL] [--answers records figures audited] [--games N] [--pairs N] [--json OUT]
+    uv run python experiments/blood-engine/bench/goldfish_compare.py --label LABEL [--deck DECK]
+        [--answers records figures audited] [--games N] [--pairs N] [--json OUT]
 
 Sides
-- pinned     this checkout's scripts/export_simulation_results.py;
-- patched    another checkout's, with a speed-up patch, by this same script there;
+- python     this checkout's scripts/export_simulation_results.py, as it is;
 - shuffled   the Blood binary, which shuffles by its own generator from the
              export's seeds: how an export would run it;
 - recorded   the Blood binary on the libraries that Python's shuffles gave: the
              same games as Python's, but it reads 10,000 libraries first.
 The last two are the binary's answer of records. ``--answers`` names what it is timed
-sending, for a label that sends more: "figures", each chunk's in place of its games'
-records (goldfish_wire.py), as shuffled-figures and recorded-figures; "audited", figures
-with the records of one chunk of the run, the one that ``goldfish_wire.audit_of``
-chooses, as shuffled-audited and recorded-audited: with 16 processes one of them has it.
-Such a label has to be named (``--label figures-1 --answers records figures``): without
-``--label`` it is one that sends records alone.
+sending: "figures", each chunk's in place of its games' records (goldfish_wire.py), as
+shuffled-figures and recorded-figures; "audited", figures with the records of one chunk of
+the run, the one that ``goldfish_wire.audit_of`` chooses, as shuffled-audited and
+recorded-audited: with 16 processes one of them has it.
 
 Before anything is timed every side plays the games once. Every side but
-``shuffled``, which plays others, must give the same record of every game: the
-patched exporter is admitted by that, and by the further games that FILE says it
-played as the pinned one did (goldfish_parity.py --same-as, once and kept): of the
-same deck, both exporters as they stand, and by goldfish_parity.py's own number of
-chunks and seeds, each chunk as long as the export's (100,000 games beside 10,000).
-FILE is needed, and its deck, seeds and games are looked at before any game is played;
-so ``--games`` is then a multiple of the export's 16 chunks.
+``shuffled``, which plays others, must give the same record of every game.
 
 Layouts, each a fresh process of this script (--side):
 - one_core   the 16 chunks one after another, Blood's in one process;
@@ -72,7 +63,6 @@ import argparse
 import json
 import multiprocessing
 import os
-import re
 import resource
 import subprocess
 import sys
@@ -88,12 +78,13 @@ import python_baseline
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "adapter"))
 
-SIDES = ("pinned", "patched", "shuffled", "recorded")
+PYTHON = "python"
+SIDES = (PYTHON, "shuffled", "recorded")
 DEALS = ("shuffled", "recorded")                    # those of them that Blood plays
 ANSWERS = ("records", "figures", "audited")         # what Blood sends; "audited": figures, and a chunk's records too
 # "shuffled" asks for records, "shuffled-figures" and "shuffled-audited" for the others.
 ASKING = tuple(f"{deal}-{answer}" for answer in ANSWERS[1:] for deal in DEALS)
-SAME_GAMES = ("pinned", "patched", "recorded")
+SAME_GAMES = (PYTHON, "recorded")
 LAYOUTS = ("one_core", "processes")
 HERE = Path(__file__).resolve()
 MIB = 1 << 20
@@ -208,7 +199,7 @@ def play_side(side: str, layout: str, deck_id: str, games: int, label: str, orde
 
 
 def games_of_side(side: str, deck_id: str, games: int, label: str, orders: Path) -> dict:
-    """The fingerprint of every game's record, and for ``pinned`` the libraries of its shuffles, left in ``orders``."""
+    """The fingerprint of every game's record, and for Python the libraries of its shuffles, left in ``orders``."""
     from dataclasses import asdict
 
     import goldfish_reference
@@ -218,10 +209,9 @@ def games_of_side(side: str, deck_id: str, games: int, label: str, orders: Path)
     from goldfish_wire import request_of
     deck = goldfish_reference.load(deck_id)
     deals = deals_of(side, goldfish_reference.export_chunks(games), orders)
-    if side in ("pinned", "patched"):
+    if side == PYTHON:
         played, taken = zip(*(goldfish_reference.play(deck, chunk) for chunk in deals))
-        if side == "pinned":
-            orders.write_text(json.dumps(list(map(asdict, taken))))
+        orders.write_text(json.dumps(list(map(asdict, taken))))
     else:
         played = goldfish_run.played(run.binary_of(label, stages=goldfish_run.STAGES), request_of(
             tables_of(deck.decklist, deck.context, deck.threshold), deals)).answer.chunks
@@ -235,51 +225,26 @@ def games_of_side(side: str, deck_id: str, games: int, label: str, orders: Path)
 class Bench:
     def __init__(self, args: argparse.Namespace, orders: Path):
         self.args, self.orders = args, orders
-        self.python = [side for side in SIDES if side not in DEALS and (side != "patched" or args.patched)]
-        self.sides = [*self.python, *(side for side in DEALS + ASKING if asks(side)[1] in args.answers)]
-        self.exporters = {}     # by side, the sha1 of the one that was admitted
+        self.sides = [PYTHON, *(side for side in DEALS + ASKING if asks(side)[1] in args.answers)]
+        self.exporter = None    # the sha1 of the one that was admitted
 
     def asked(self, side: str, layout: str) -> dict:
-        script = self.args.patched / HERE.relative_to(python_baseline.PROJECT_ROOT) if side == "patched" else HERE
         done = subprocess.run([
-            sys.executable, str(script), "--side", side, "--layout", layout, "--deck", self.args.deck,
+            sys.executable, str(HERE), "--side", side, "--layout", layout, "--deck", self.args.deck,
             "--games", str(self.args.games), "--label", self.args.label, "--orders", self.orders,
-            *(["--admitted", self.exporters[side]] if self.exporters else [])],
+            *(["--admitted", self.exporter] if self.exporter else [])],
             stdout=subprocess.PIPE, text=True)
         if done.returncode:
             sys.exit(f"{self.args.deck}: {side}, {layout} stopped with exit code {done.returncode}")
         return json.loads(done.stdout)
 
-    def further(self) -> dict:
-        """The patched checkout's further games, refused unless they are the ones asked for."""
-        from goldfish_parity import CHUNKS
-        from goldfish_reference import exporter
-        first, chunks = exporter.GOLDFISH_SEED + exporter.GOLDFISH_CHUNKS, exporter.GOLDFISH_CHUNKS
-        if self.args.games % chunks:
-            sys.exit(f"--games {self.args.games} is not {chunks} equal chunks: no report is of chunks as long as each")
-        asked = {"deck": self.args.deck, "seeds": [first, first + CHUNKS - 1],
-                 "games": CHUNKS * self.args.games // chunks}
-        report = json.loads(self.args.further.read_text())
-        found = {key: report.get(key) for key in asked}
-        if found != asked:
-            sys.exit(f"{self.args.further} is of {found}, not of {asked}")
-        if not re.fullmatch("[0-9a-f]{64}", str(report.get("records"))):
-            sys.exit(f"{self.args.further} has no fingerprint of its records")
-        return report
-
     def admitted(self) -> dict:
-        further = self.args.patched and self.further()
         # Each kind of deal by the binary's records, whatever it is to send when it is timed.
-        found = {side: self.asked(side, "games") for side in (*self.python, *DEALS)}
-        for side in set(SAME_GAMES) & found.keys():
-            if found[side]["games"] != found["pinned"]["games"]:
-                sys.exit(f"{self.args.deck}: {side} plays other games than pinned: it is not timed")
-        if further:
-            if [further["same_as"], further["exporter_sha1"]] != [
-                    found[side]["exporter_sha1"] for side in ("pinned", "patched")]:
-                sys.exit(f"{self.args.further} is not of these two exporters")
-            found["patched"]["further"] = {key: further[key] for key in ("deck", "games", "seeds", "records")}
-        self.exporters = {side: found[asks(side)[0]]["exporter_sha1"] for side in self.sides}
+        found = {side: self.asked(side, "games") for side in SIDES}
+        for side in SAME_GAMES:
+            if found[side]["games"] != found[PYTHON]["games"]:
+                sys.exit(f"{self.args.deck}: {side} plays other games than Python: it is not timed")
+        self.exporter = found[PYTHON]["exporter_sha1"]
         return found
 
     def samples(self, layout: str) -> Iterator[dict]:
@@ -291,7 +256,7 @@ class Bench:
 
 
 def figures_of(samples: list[dict]) -> dict:
-    """A layout's figures by side, each beside the pinned side's, and beside the same deals' with an
+    """A layout's figures by side, each beside Python's, and beside the same deals' with an
     answer of records, once every sample gives what it must."""
     of = {side: [each for each in samples if each["side"] == side] for side in SIDES + ASKING}
     first = {}          # by whether they play Python's games, the first side's samples
@@ -313,7 +278,7 @@ def figures_of(samples: list[dict]) -> dict:
         loads = [each["loadavg_before"][0] for each in timed.values()]
         found[side] = {"load": [min(loads), max(loads)],
                        **{key: python_baseline.summary([each[key] for each in timed.values()]) for key in keys}}
-        found[side]["pinned_over_it"] = over("pinned", timed, keys)
+        found[side]["python_over_it"] = over(PYTHON, timed, keys)
         plays, answer = asks(side)
         if answer != "records" and of[plays]:
             found[side]["records_over_it"] = over(plays, timed, keys)
@@ -325,26 +290,23 @@ def show(layout: str, figures: dict) -> None:
     for side, found in figures.items():
         print(f"  {side} (one-minute load before a sample {found['load'][0]:.1f} to {found['load'][1]:.1f})")
         for key, figure in found.items():
-            if key in ("load", "pinned_over_it", "records_over_it"):
+            if key in ("load", "python_over_it", "records_over_it"):
                 continue
             line = f"    {key}: median {figure['median']:.3f} ({figure['min']:.3f} to {figure['max']:.3f})"
-            if side != "pinned" and (ratio := found["pinned_over_it"].get(key)):
-                line += f"; pinned over it {ratio['median']:.2f} ({ratio['min']:.2f} to {ratio['max']:.2f})"
+            if side != PYTHON and (ratio := found["python_over_it"].get(key)):
+                line += f"; Python over it {ratio['median']:.2f} ({ratio['min']:.2f} to {ratio['max']:.2f})"
             if ratio := found.get("records_over_it", {}).get(key):
                 line += f"; records over it {ratio['median']:.2f} ({ratio['min']:.2f} to {ratio['max']:.2f})"
             print(line, flush=True)
 
 
 def main():
+    import goldfish_reference
     import goldfish_run
     parser = argparse.ArgumentParser(description="Time the Blood goldfish against Python's")
-    decks = goldfish_run.PLAYS[goldfish_run.BROODFIRE]       # those that the port plays
+    decks = goldfish_reference.DECKS
     parser.add_argument("--deck", choices=decks, default=decks[0])
-    parser.add_argument("--label", choices=goldfish_run.STAGES, default=goldfish_run.BROODFIRE)
-    parser.add_argument("--patched", type=Path, metavar="CHECKOUT",
-                        help="A checkout with this folder and a patched exporter, to time that too; needs --further")
-    parser.add_argument("--further", type=Path, metavar="FILE",
-                        help="The patched checkout's report of goldfish_parity.py --same-as")
+    parser.add_argument("--label", choices=goldfish_run.of_today(), required=True)
     parser.add_argument("--games", type=python_baseline.positive, default=10_000, help="Games (default: 10000)")
     parser.add_argument("--pairs", type=python_baseline.positive, default=10,
                         help="Rounds of every side, beside the warm-up (default: 10)")
@@ -364,10 +326,6 @@ def main():
                  play_side(args.side, args.layout, args.deck, args.games, args.label, args.orders, args.admitted))
         print(json.dumps(found))
         return
-    if args.answers != ["records"] and args.label not in goldfish_run.WITH_FIGURES:
-        parser.error(f"--answers {' '.join(args.answers)}: {args.label} sends records alone")
-    if bool(args.further) != bool(args.patched):
-        parser.error("--patched and --further go together: a patched exporter is timed once held to further games")
     with python_baseline.results_file(parser, args.json) as write, tempfile.TemporaryDirectory() as folder:
         bench = Bench(args, Path(folder) / "orders.json")
         stage = goldfish_run.STAGES[args.label]

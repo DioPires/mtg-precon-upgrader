@@ -1,8 +1,7 @@
 """The answer of figures on the adapter's side (adapter/goldfish_wire.py, "The answer
 of figures"): what of a request and of an answer is refused (goldfish_figures.py),
 and the exporter's chunk made of the figures (goldfish_merge.py). Python's own games,
-and a stand-in for a binary that sends figures (goldfish_stand_in.py), are what it is
-run on; test_goldfish_figures_blood.py runs the Blood ones.
+and the stand-in for a binary (goldfish_stand_in.py), are what it is run on.
 
     uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_goldfish_figures.py
 """
@@ -31,7 +30,7 @@ from goldfish_schema import Refused
 from goldfish_tables import AssemblyLine, ComboLine, Piece, Tables, tables_of
 from goldfish_wire import Answer, Dealt, Game, Orders, Request, Seeded, Start, audit_of, encode, request_of
 
-DECKS = {deck_id: goldfish_reference.load(deck_id) for deck_id in goldfish_run.PLAYS[goldfish_run.BROODFIRE]}
+DECKS = {deck_id: goldfish_reference.load(deck_id) for deck_id in goldfish_reference.DECKS}
 TABLES_OF = {deck_id: tables_of(deck.decklist, deck.context, deck.threshold) for deck_id, deck in DECKS.items()}
 ANVIL = TABLES_OF["anvil-chorus"]
 
@@ -48,19 +47,20 @@ SMALL = replace(ANVIL, turns=3, meaningful_pressure=4, lethal_damage=6,
 NO_COMBO = replace(SMALL, combo_lines=[])
 # Lands, ramp, threats, mana, pressure, combat, damage so far; the commander, a threat, a meaningful board, lethal
 # damage, a combo.
+NO_TRACE = {"mulligan": None, "work": None}
 RECORDS = [
     {"shuffles": 1, "turns": [[1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
                               [2, 1, 1, 3, 3, 0, 0, 1, 1, 1, 0, 0],
-                              [3, 1, 2, 4, 7, 3, 3, 1, 1, 1, 0, 1]], "assembly": [3, None], "work": None},
+                              [3, 1, 2, 4, 7, 3, 3, 1, 1, 1, 0, 1]], "assembly": [3, None], **NO_TRACE},
     {"shuffles": 1, "turns": [[1, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0],
                               [1, 1, 0, 2, 2, 0, 0, 0, 0, 0, 0, 0],
-                              [2, 1, 1, 3, 3, 2, 2, 0, 1, 0, 0, 0]], "assembly": [None, None], "work": None},
+                              [2, 1, 1, 3, 3, 2, 2, 0, 1, 0, 0, 0]], "assembly": [None, None], **NO_TRACE},
     {"shuffles": 3, "turns": [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
                               [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-                              [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]], "assembly": [None, None], "work": None},
+                              [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]], "assembly": [None, None], **NO_TRACE},
     {"shuffles": 2, "turns": [[1, 1, 1, 3, 5, 1, 1, 1, 1, 1, 0, 0],
                               [2, 1, 2, 4, 9, 5, 6, 1, 1, 1, 1, 1],
-                              [3, 2, 2, 6, 9, 5, 11, 1, 1, 1, 1, 1]], "assembly": [2, 1], "work": None}]
+                              [3, 2, 2, 6, 9, 5, 11, 1, 1, 1, 1, 1]], "assembly": [2, 1], **NO_TRACE}]
 FIGURES = {
     "games": 4,
     "lands": [{"values": [0, 1], "counts": [1, 3]}, {"values": [1, 2], "counts": [2, 2]},
@@ -110,7 +110,7 @@ def binary(tmp_path):
 
 
 def one(figures: dict, **more) -> dict:
-    return {"version": 1, "chunks": [figures]} | more
+    return {"version": 2, "chunks": [figures]} | more
 
 
 def edited(edit: Callable) -> dict:
@@ -143,7 +143,7 @@ def test_figures_of_other_turns_than_the_exporters_make_no_chunk():
 
 
 def test_what_an_answer_of_records_is_asked_with_is_what_it_was():
-    # Not reached end to end: a binary says what it plays, not what it read. One from before figures reads no other key.
+    # Not reached end to end: a binary says what it plays, not what it read.
     plain, said = request_of(ANVIL, [FOUR]), request_of(ANVIL, [FOUR], answer="records", audit=None)
     assert encode(plain) == encode(said)
     assert list(json.loads(encode(plain))) == ["version", "trace", "tables", "chunks"]
@@ -229,8 +229,8 @@ def test_figures_of_another_type_or_past_a_bound(binary, monkeypatch, how):
 
 @pytest.mark.parametrize("answer, said", [
     ([], "the answer=[] is not"),
-    ({"version": 1}, "the answer: keys that are not known: []; keys that are not there: ['chunks']"),
-    ({"version": 2, "chunks": [FIGURES]}, "the answer: version=2 is not 1"),
+    ({"version": 2}, "the answer: keys that are not known: []; keys that are not there: ['chunks']"),
+    ({"version": 1, "chunks": [FIGURES]}, "the answer: version=1 is not 2"),
     (one(FIGURES, more=0), "the answer: keys that are not known: ['more']"),
     (one(FIGURES, audit=None), "the answer: keys that are not known: ['audit']"),
     (one(FIGURES, audit={"chunk": 0, "games": RECORDS}), "the answer: keys that are not known: ['audit']"),
@@ -241,8 +241,8 @@ def test_figures_of_another_type_or_past_a_bound(binary, monkeypatch, how):
     (one(FIGURES | {"lands": [[0, 1]] * 3}), "the answer: chunks: 0: lands: 0=[0, 1] is not"),
     (one(FIGURES | {"lands": [{"values": [0]}] * 3}), "the answer: chunks: 0: lands: 0: keys that are not known"),
     (one(FIGURES | {"assembled": [0, 0]}), "the answer: chunks: 0: assembled: 0=0 is not a list"),
-    ({"version": 1, "chunks": []}, "the answer: the figures of 0 chunks, not of 1"),
-    ({"version": 1, "chunks": [FIGURES] * 2}, "the answer: the figures of 2 chunks, not of 1")],
+    ({"version": 2, "chunks": []}, "the answer: the figures of 0 chunks, not of 1"),
+    ({"version": 2, "chunks": [FIGURES] * 2}, "the answer: the figures of 2 chunks, not of 1")],
     ids=str)
 def test_an_answer_of_another_shape(binary, answer, said):
     # Not reached end to end, as above.
@@ -396,7 +396,7 @@ def test_figures_that_no_games_give(binary, monkeypatch, how):
 
 def test_the_chunk_with_a_fault_is_named(binary):
     # Not reached end to end, as above.
-    said = {"version": 1, "chunks": [FIGURES, FIGURES, edited(by(first_threat={1: 0}))]}
+    said = {"version": 2, "chunks": [FIGURES, FIGURES, edited(by(first_threat={1: 0}))]}
     with pytest.raises(ValueError, match="^chunk 2: first_threat of turn 1"):
         goldfish_run.played(binary(said, 3), request_of(SMALL, [FOUR] * 3, answer="figures"))
 
@@ -410,7 +410,7 @@ def of_three_turns(monkeypatch):
 
 
 def audited(chunk: int = 1, games=RECORDS, **more) -> dict:
-    return {"version": 1, "chunks": [FIGURES, FIGURES], "audit": {"chunk": chunk, "games": games} | more}
+    return {"version": 2, "chunks": [FIGURES, FIGURES], "audit": {"chunk": chunk, "games": games} | more}
 
 
 def test_an_audited_chunk_has_its_games(binary, of_three_turns):
@@ -460,17 +460,11 @@ def test_what_an_audit_sees_and_the_figures_alone_do_not(binary, of_three_turns)
     # another chunk than the audited one.
     crossed = FIGURES | {"assembled": FIGURES["assembled"][::-1]}
     for chunks, audit in (([FIGURES, crossed], None), ([crossed, FIGURES], 1)):
-        said = {"version": 1, "chunks": chunks} | ({"audit": audited()["audit"]} if audit else {})
+        said = {"version": 2, "chunks": chunks} | ({"audit": audited()["audit"]} if audit else {})
         goldfish_run.played(binary(said, 2), request_of(SMALL, [FOUR, FOUR], answer="figures", audit=audit))
 
 
 # --- Python's own games ---
-
-
-@pytest.fixture(scope="module")
-def stand_in(tmp_path_factory):
-    return goldfish_stand_in.script(tmp_path_factory.mktemp("stand-in"),
-                                    run.binary_of(goldfish_run.BROODFIRE, stages=goldfish_run.STAGES))
 
 
 def the_same(answer, games: list[list[Game]]) -> None:
@@ -532,12 +526,3 @@ def test_other_turns_and_no_lines(stand_in, deck_id, change):
     [figures] = found.chunks
     assert {len(figures.lands), len(figures.lethal_proxy)} == {changed.turns}
     assert list(map(len, figures.assembled)) == [changed.turns] * len(changed.assembly_lines)
-
-
-@pytest.mark.parametrize("label", goldfish_run.WITHOUT_FIGURES)
-def test_a_binary_from_before_figures_refuses_the_request(label):
-    with pytest.raises(run.BloodError) as refusal:
-        goldfish_run.played(run.binary_of(label, stages=goldfish_run.STAGES),
-                            request_of(ANVIL, [Seeded(seed=1, games=1)], answer="figures"))
-    assert refusal.value.returncode == run.REFUSED
-    assert "answer" in refusal.value.message and len(refusal.value.message.splitlines()) == 1
