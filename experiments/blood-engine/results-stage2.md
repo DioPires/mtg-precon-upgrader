@@ -2299,8 +2299,9 @@ These are known, five and the tests of four sets that are always empty. The fift
   - `excluded_attackers`, which exerting fills, asked for each creature: 10567, 10586 and 10597, 28.9, 28.8 and 30.9 a game;
   - `fetch_home`, which a creature's land search fills, asked for each creature: 10565, 10567 and 10598, 32.4, 28.9 and 30.9 a game.
 - **And one that Python does count, `_match`, by the owner's decision 13 of 2027-01-01**: since `tries-1` the search for a payment leaves out tries whose answer is known (`Pool.allocate`; exporter 5160 to 5187), and since `payable-1` also where only whether a cost is payable is asked (`Pool.is_payable`; 5088). Python makes 86.8, 119.9 and 137.9 tries a game on anvil-chorus, zada-hedron-grinder and broodfire-hatchery, `payable-1` 29.1, 40.4 and 53.5. What is left out, why, and what the count is held to: "Tries of the search that the port leaves out".
+- **And four more by the labels of change C's second group, 2027-01-01**, each of the same kind and under the owner's decisions 5 and 8; each label says so of itself (below). `fetches-1`: no set is made of the library for an assembly line (exporter 7691, made at nearly every one of its pricings) and the library is asked for a card only once its tutor is in the hand (7697). `zones-1`: the hand and the battlefield are read into sets once for all the lines priced together, and not once a line (7523, 7524, 7686, 7691). `library-1`: which cards the library holds is kept as they leave it, and no search is made for each (6002; the pieces looked for are counted as before). `sets-1`: a slot or a piece is passed over where none of the cards that could bring it is in the hand, and its fetches or supplies are then not gone through (7696, 7603). Two differences more go the other way or are for a request made by hand. `zones-1` reads the hand and the battlefield into sets at each turn's end (`game.blood:223`) and for each look at what a payment must keep (`:596`) also where no line is open, or the deck has none: the source before it, and Python's `gate_costs`, made none there; nothing counts it. And since `sets-1` the reading of a request's combo line (`combo_line_of` in `tables.blood`) refuses a piece's own number before those of its supplies, where it was the other way round: a request with both faults names the other one.
 - **How far it was looked**: `hatch.blood` and `combat.blood` beside the exporter's lines. That these are all of their kind, there or elsewhere, is not claimed: no check would show another.
-- `exits.py` names the first four as places that differ ("Reach and early exits"), and the fifth's 10542 as the same question by another structure.
+- `exits.py` names the first four as places that differ ("Reach and early exits"), and the fifth's 10542 as the same question by another structure. Since `sets-1` it names three more, in `lines.blood`, where what no card in the hand can bring is passed over.
 
 ### The counters, 44
 
@@ -3755,7 +3756,7 @@ The search had 24.5%, 20.0% and 41.8% in `strict-1`, before the three functions 
 
 **The method, settled before the first paired run**, is the first group's: `goldfish_pairs.py --answer figures`, 100,000 games a sample off the binary's own shuffles, one thread, **40 change pairs and 40 control pairs a deck**, the median of the pairs' ratios and its 95% interval, the verdict by cycles (kept with a gain on at least one deck, its interval wholly below the control's, and a loss on none), the first sample at a one-minute load under 25, one run whatever it says. Instructions, CPU time, peak memory and allocations are told beside it.
 
-**What is added to it: each label says before it is timed which kind it is.** Either *the same work done faster*, or *less work than Python does*. None of them changes a counter: the 47 that are held to Python's stay equal, and the tries are `payable-1`'s. So each label's answers, its traces too, are compared with the label before byte for byte, the count of tries in them included (`test_each_trace_each_deal_and_an_answer_that_is_named`, which allows fewer tries to `tries-1` and `payable-1` alone).
+**What is added to it: each label says before it is timed which kind it is.** Either *the same work done faster*, or *less work than Python does*. None of them changes a counter: the 47 that are held to Python's stay equal, and the tries are `payable-1`'s. So each label's answers, its traces too, are compared with the label before byte for byte, the count of tries in them included (`test_each_trace_each_deal_and_an_answer_that_is_named`, which allows fewer tries to `tries-1` and `payable-1` alone). That is 160 games a deck and kind of deal, where the tries must be equal, neither more nor fewer; on 110,000 games a deck they are held to no more than Python's. The counts over the export's 10,000 games are `payable-1`'s (`goldfish_tries_step5_run1.txt`); none of these four labels' is on record.
 
 **How much there is to do for the lines, a game**, off Python's own games, the export's 10,000 of each deck (`line_work.py`, `goldfish_line_work_step5_run1.txt`):
 
@@ -3783,12 +3784,16 @@ The search had 24.5%, 20.0% and 41.8% in `strict-1`, before the three functions 
 | `lines-a` | the library is asked for an open slot only once its tutor is in the hand | 15.03 / 33.78 / 33.13 | `fetches-1` |
 | `lines-b` | the zones read once for the lines priced together | 15.06 / 32.74 / 31.87 | `zones-1` |
 | `lines-c` | which cards the library holds kept as they leave it | 15.07 / 29.58 / 31.67 | `library-1` |
-| `lines-d` | the members of an assembly slot as a set | 15.13 / 29.47 / 31.44 | with the next one `sets-1`: by itself it takes 0.4% and 0.7% off |
+| `lines-d` | the members of an assembly slot as a set | 15.13 / 29.47 / 31.44 | with the next one `sets-1`: by itself 0.4% more on anvil-chorus and 0.4% less on zada-hedron-grinder, within what two builds of the same code differed by there (0.1% and 0.9%, 0.1% and 0.8%: `goldfish_trials_step5_run1.txt`), and 0.7% less on broodfire-hatchery, where two such pairs were 0.3% and 0.4% apart |
 | `lines-e` | the same of a combo line's pieces; a piece passed over where no card that brings it is in the hand | 15.12 / 25.58 / 31.24 | an earlier state of `sets-1` |
 | `lines-f` | `sets-1` without its passing over, of pieces and of slots | 15.08 / 26.65 / 31.23 | not taken; it tells the two kinds in `sets-1` apart |
 | `lines-g` | `lines-e`, and a slot passed over too | 15.03 / 25.31 / 31.00 | `sets-1` as listed |
 
-`lines-d`'s first run was stopped from outside before its third deck; its figures here are of the second, whole one. Cycles are in the files and are no measure: other programs ran beside them. A few variants were only counted by a script outside the repository, and no output of them was kept: the library's copies counted anew at each deal (more instructions on anvil-chorus, so the deck's counts are copied), a loop over a set's words written out, and one more set of the hand and the battlefield together (no gain, or a small one).
+`lines-d`'s first run was stopped from outside before its third deck; its figures here are of the second, whole one. Cycles are in the files and are no measure: other programs ran beside them.
+
+**The patches of `lines-c` to `lines-g` were first written without `library.blood`**, the file that they add: `diff` was not asked for new files, and only named it. So none of the five could be built again from its patch. They are written again from the sources that were measured, and the ones before are kept beside them (`lines-{c,d,e,f,g}_superseded.patch`), since it is their sha1 that the results name. `line_trial.py again NAME ...` puts a kept patch on its commit, builds it and holds the binary's sha1 against the one measured: all seven give theirs (`goldfish_line_trial_step5_again_run1.txt`). A new form is now built from its patch and not from its folder, so that it cannot be measured without one that makes it.
+
+**Lost: the figures of three variants**, which were only counted by a script outside the repository, and of which no output was kept: the library's copies counted anew at each deal, in place of the deck's counts copied; a loop over a set's words written out; and one more set, of the hand and the battlefield together. What they gave cannot be told any more; none was built on.
 
 #### `fetches-1`: the library asked for a slot only once its tutor is in the hand
 
@@ -3826,10 +3831,10 @@ The binary is `0ab5f4da...`, `--lto thin`, the same from three builds (`goldfish
 | CPU time, s; peak, MiB | 1.36 and 1.01; 14.7 and 13.8 | 2.97 and 2.21; 15.5 and 15.9 | 3.44 and 2.68; 18.3 and 19.0 |
 | Allocations a game, after a chunk's first; their kB | 9.61 and 9.61; 2.9 and 2.9 | 13.98 and 13.98; 3.3 and 3.3 | 78.50 and 78.50; 10.5 and 10.5 |
 
-- **Kept: fewer cycles on each deck, each interval wholly below the control's**: 25.8%, 25.4% and 22.4%, that is 1.35x, 1.34x and 1.29x.
-- Cycles fall about twice as much as instructions do. Why was not looked into.
+- **Kept: fewer cycles on each deck, each interval wholly below the control's**: 25.8%, 25.4% and 22.3%, that is 1.35x, 1.34x and 1.29x.
+- **Cycles fall about twice as much as instructions do, because the loop that is gone ran slowly.** The estimated net saving for each insertion no longer made, from Python's rounded counts of those pricings and of the cards (`line_work.py`, to one decimal; `left_out.py`, `goldfish_left_out_step5_sets-1_run1.txt`): about 5.8, 5.9 and 5.7 cycles and 8.3, 8.0 and 8.4 instructions. It is the difference of the two medians, so the work put in its place is taken off it. The binary went from 3.01 to 3.56, 3.07 to 3.66 and 2.62 to 2.94 instructions a cycle, and the work removed ran at about 1.4, 1.4 and 1.5. On zada-hedron-grinder the library is still gone through at 11.9 of the 64.8 pricings a game, up to the card that is looked for, so its two figures are a little low. *A hypothesis*: each insertion reads, changes and writes one of the set's four words, often the one that the card before it wrote, so that each waits for the last. No counter of the cache or of branches was read that could confirm it.
 - It is the largest gain of a label in step 5's changes C, and all of it is work that Python does and could leave out as well: see "What of the gain is less work than Python's".
-- The run was begun once before, at 15:23 UTC, and stopped after 39 seconds, before it had written a sample, because a test had been started beside it. Nothing was measured by it and nothing of it is kept.
+- The run was begun once before and stopped, because a test had been started beside it; when and for how long was written nowhere that is kept. No sample of it was saved: the benchmark wrote a deck's samples once the deck was whole, so what it had measured by then is lost, and how many samples that were is not known. Since then a deck that is stopped by SIGTERM or Ctrl-C, or by an error, prints the samples it had (`in_pairs` in `compare_stages.py`, which `goldfish_pairs.py`, `compare_layouts.py:201` and `goldfish_answers.py:66` and `:83` go through as well). *Its limits*: no other signal is heard, and Ctrl-C is ignored by a run that a shell started in the background; a deck that is stopped after its last sample, while its figures are made or before it is written, still loses them; and, as before, a run stopped between two decks leaves a file with the decks it had and an `ended`, in which nothing says that more were asked for (`compare.bench_decks`). `can_see.py:29` refuses such a file.
 
 #### `zones-1`: the zones read once for the lines that are priced together
 
@@ -3882,7 +3887,7 @@ The binary is `dbcaa338...`, `--lto thin`, the same from three builds (`goldfish
 | Parity, questions and the counters, and the figures, the export's 10,000 games and 100,000 further ones, a deck | equal in every game of the three decks, the 47 counters; the tries 1 to Python's | `goldfish_parity_step5_library-1_{deck}_run1.json`, `.txt` |
 | The same answers as `zones-1`, 100,000 games a deck off the binary's own shuffles, records and figures | the same bytes, 6 of 6 | `goldfish_same_answers_step5_library-1_run1.txt` |
 | The tests of the binary, 10,000 games and 40 random decks a draw; each trace, both kinds of deal and the audit, byte for byte as `zones-1`'s, the tries included | 1,288 passed | `goldfish_acceptance_step5_library-1_run1.txt` |
-| 13 edits, the same | 11 fail at an assertion, two of them on a test written for them; one stops the binary (a count of copies under nothing) and is not counted; one changes nothing that can be seen | `mutations_goldfish_step5_library-1_run1.txt`, `_run2.txt` |
+| 14 edits, the same | 12 fail at an assertion, three of them on a test written for them; 2 stop the binary, a count of copies going under nothing, and are no assertion of a test | `mutations_goldfish_step5_library-1_run1.txt`, `_run2.txt`, `_run3.txt`, `_run4.txt` |
 
 **Against `zones-1`**, 2027-01-01, 16:04 to 16:18 UTC, the first sample at a load of 9.6: 40 pairs of each kind a deck, answers of figures, as settled before. `goldfish_pairs_step5_zones-1_library-1_run1.json`, `.txt`.
 
@@ -3906,8 +3911,10 @@ The binary is `dbcaa338...`, `--lto thin`, the same from three builds (`goldfish
 | Allocations a game, after a chunk's first; their kB | 9.61 and 9.61; 2.9 and 2.9 | 13.98 and 13.98; 3.3 and 3.3 | 78.50 and 78.50; 10.5 and 10.5 |
 
 - **Kept: fewer cycles on zada-hedron-grinder, 9.9%, 1.11x, and on broodfire-hatchery, 0.9%, 1.01x**, the interval of each wholly below the control's; anvil-chorus within the noise. Its 0.2% more instructions are the keeping of the set, which is asked for nothing there: no line of that deck has a tutor.
-- *The edit that nothing shows*, a card that hatches still held to be in the library: a card that hatches stays on the battlefield for the rest of the game, and a line looks there first. So no answer can tell in these decks, and no test was written.
-- The two tests are `test_a_line_s_card_that_is_cast_is_looked_for_in_the_library`, a card of a line that is cast and out of every zone: dealt in the hand, drawn, drawn with a second copy left, and not drawn yet. The expected turns are worked out by hand, and Python gives them too. They say what each label holds, so each runs them.
+- *The edit that runs 1 and 2 let stand*, a card that hatches still held to be in the library. In the three decks a card that hatches is a permanent and stays on the battlefield, where a line looks first. But the tables name the cards that hatch apart from those that are permanents, and one that is none leaves every zone. `test_a_line_s_card_that_hatches_and_is_no_permanent_is_gone_from_the_library` deals that: the last copy of a line's card hatches with its tutor in the hand, and from then on the pool is not asked for the tutor's cost; with a second copy left it is for one turn more, and with the card put under by a mulligan it is as with the last copy. Python and the binary agree, and the edit fails there.
+- *The two that stop the binary*: a card put under the library that is not counted, and a library that counts on from the one before. `library.blood:80` takes one from nothing, and Blood stops the process; in run 1 the second is told as failing at an assertion, because a test's message is the binary's. With the count let go round in place of stopping, both fail at assertions: the first in the case of the test above where a mulligan has put the card under, which was written for it, and the second in `test_a_deck_drawn_at_random`. So the trap is not all that would show them.
+- The tests for the other two are the cases of `test_a_line_s_card_that_is_cast_is_looked_for_in_the_library`, a card of a line that is cast and out of every zone: dealt in the hand, drawn, drawn with a second copy left, and not drawn yet. The expected turns of all are worked out by hand, and Python gives them too. They say what each label holds, so each runs them.
+- **Nothing enforces that the cards and the two counts of them change together.** `library.blood` is in the namespace of the whole game, where `priv` keeps nothing from another file, so the compiler does not. `test_the_library_is_changed_by_its_own_functions_alone` counts spellings in the source, as the test of the ids does: the fields under the name `library`, the library where no function of it is called, its type, who takes one to change it, and who counts a card out (`leaves`). It fails on each of seven edits: a field written, or read, in another file; the library under another name; a function of another file that empties one; a card counted out from another file; a card that hatches not counted out; and the lines handed the library to change (`mutations_goldfish_step5_held_run3.txt`). Code that gets round it in other words passes. That a card that hatches is counted out is seen in a game too, by the test of the edit above. A namespace of its own, with its parts private there, is for the catch-up.
 
 #### `sets-1`: a line's cards as sets, held against those of the zones
 
@@ -3922,7 +3929,7 @@ The binary is `15227df3...`, `--lto thin`, the same from three builds (`goldfish
 | Parity, questions and the counters, and the figures, the export's 10,000 games and 100,000 further ones, a deck | equal in every game of the three decks, the 47 counters; the tries 1 to Python's | `goldfish_parity_step5_sets-1_{deck}_run1.json`, `.txt` |
 | The same answers as `library-1`, 100,000 games a deck off the binary's own shuffles, records and figures | the same bytes, 6 of 6 | `goldfish_same_answers_step5_sets-1_run1.txt` |
 | The tests of the binary, 10,000 games and 40 random decks a draw; each trace, both kinds of deal and the audit, byte for byte as `library-1`'s, the tries included | 1,276 passed | `goldfish_acceptance_step5_sets-1_run1.txt` |
-| 27 edits, the same | each fails at an assertion, one of them on a test written for it | `mutations_goldfish_step5_sets-1_run1.txt`, `_run2.txt`, `_run3.txt` |
+| 30 edits, the same, three of them of the order in which missing pieces, open slots and the lines at a turn's end are gone through | each fails at an assertion, one of them on a test written for it | `mutations_goldfish_step5_sets-1_run1.txt`, `_run2.txt`, `_run3.txt`, `_run4.txt` |
 
 **Against `library-1`**, 2027-01-01, 16:18 to 16:33 UTC, the first sample at a load of 7.2: 40 pairs of each kind a deck, answers of figures, as settled before. `goldfish_pairs_step5_library-1_sets-1_run1.json`, `.txt`.
 
@@ -3945,6 +3952,156 @@ The binary is `15227df3...`, `--lto thin`, the same from three builds (`goldfish
 | CPU time, s; peak, MiB | 0.98 and 0.99; 12.7 and 13.3 | 1.67 and 1.48; 13.1 and 12.8 | 2.28 and 2.25; 18.7 and 17.5 |
 | Allocations a game, after a chunk's first; their kB | 9.61 and 9.61; 2.9 and 2.9 | 13.98 and 13.98; 3.3 and 3.3 | 78.50 and 78.50; 10.5 and 10.5 |
 
-- **Kept: fewer cycles on zada-hedron-grinder, 11.1%, 1.12x, and on broodfire-hatchery, 1.9%, 1.02x**, the interval of each wholly below the control's; anvil-chorus within the noise.
-- **How much of it is the passing over**, by a count of instructions (`lines-f`, a screen of 100,000 games, no pairs): without it zada-hedron-grinder takes 26.65 billion and with it 25.31, of `library-1`'s 29.58; broodfire-hatchery 31.23 and 31.00, of 31.67. So about a third of the label's fall is work that Python does and the port leaves out, and two thirds the same work done faster.
+- **Kept: on anvil-chorus the cycles are within the noise, and the instructions 0.14% fewer, their interval below the control's; fewer cycles on zada-hedron-grinder, 11.1%, 1.12x, and on broodfire-hatchery, 1.9%, 1.02x**, the interval of each wholly below the control's.
+- **How much of it is the passing over**, by a count of instructions (`lines-f`, a screen of 100,000 games, no pairs). On anvil-chorus the whole change is 0.05 billion, 0.3%, and no share of it can be told: the three runs of `lines-f` lie further apart than that (15.08 to 15.16). Without it zada-hedron-grinder takes 26.65 billion and with it 25.31, of `library-1`'s 29.58; broodfire-hatchery 31.23 and 31.00, of 31.67. So the share of the label's fall that is work which Python does and the port leaves out is 31.4% on zada-hedron-grinder, whose two builds are 5% apart; on broodfire-hatchery about a third by the same count, but the two builds are 0.7% apart, and two pairs of builds of the same code were 0.3% and 0.4% apart on this deck and up to 0.9% on another, so the share is not firm (`goldfish_trials_step5_run1.txt`). The rest is the same work done faster. `lines-f` still passes over a piece in a zone that nothing can bring it from, as the source before it did; what the comparison tells apart is the two questions of the hand alone.
 - The test written for the edit that let run 1 stand is `test_a_second_copy_of_a_piece_that_is_out_is_not_paid_for`. Its first form asked for a cost that the pool could pay in both cases, so run 2 let the edit stand too; run 3 has the cost that it cannot.
+
+#### End to end against Python: the method, settled before the run
+
+Stated at 16:33 UTC, as for the first group: `goldfish_compare.py --label sets-1 --answers figures`, the three decks, 10 rounds a deck after a warm-up, 10,000 games in the export's 16 chunks, the pinned and the patched exporter, own shuffles and Python's games, one core and 16 processes. A deck starts at a one-minute load under 18; after 30 minutes of waiting for that, at one under 25, and it is said. Medians of the rounds' own ratios; the quiet rounds, in which every sample began at a load under 18, by themselves. One run, whatever it says. The profile of the end is made twice, before it and after it, as settled here too: both are told.
+
+**The run**, 16:35 to 17:21 UTC; each deck began at a load under 18, after a wait of 0, 0 and 15 s. Raw: `goldfish_compare_step5_sets-1_{deck}_run1.json`, `.txt`; every row with its least and most in `goldfish_compared_step5_sets-1_run1.txt`. The first figure is over the pinned exporter and the second over the patched one; with a minus sign Blood takes that many times more. In brackets, what Blood takes less (-) or more (+) than each.
+
+| One core, one process of Blood, an answer of figures | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Load before a sample; quiet rounds, and the load in them | 7 to 22; 8, 7 to 14 | 9 to 26; 8, 9 to 18 | 5 to 12; 10 |
+| **Own shuffles, CPU time, the 10 rounds** | **133x and 93x less** (-99.2% and -98.9%) | **182x and 127x less** (-99.4% and -99.2%) | **118x and 91x less** (-99.1% and -98.9%) |
+| quiet rounds | 136x and 91x less | 178x and 127x less | the same |
+| Seconds: pinned, patched, Blood | 22.1, 14.1, 0.158 | 47.3, 30.8, 0.248 | 34.5, 26.7, 0.295 |
+| Own shuffles, wall time, the 10 rounds; quiet | 131x and 93x faster (-99.2% and -98.9%); 133x and 91x | 182x and 127x faster (-99.5% and -99.2%); 176x and 127x | 118x and 91x faster (-99.2% and -98.9%); the same |
+| Python's games, CPU time | 14.0x and 9.5x less | 25.1x and 17.4x less | 21.9x and 16.8x less |
+| Own shuffles, peak, added, an upper bound | 1.01x and 1.02x less (-0.5% and -1.8%) | -1.04x and -1.04x (+3.8% and +4.3%) | -1.06x and -1.05x (+5.5% and +5.1%) |
+| Python's share of Blood's CPU time, own shuffles | 32% | 32% | 24% |
+
+| 16 processes, an answer of figures | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Load before a sample; quiet rounds | 15 to 18; 10 | 11 to 24; 4 | 8 to 18; 10 |
+| **Own shuffles, wall time, the 10 rounds** | **5.4x and 4.1x faster** (-81.4% and -75.7%) | **5.6x and 4.1x faster** (-82.1% and -75.7%) | **6.6x and 5.1x faster** (-84.9% and -80.3%) |
+| quiet rounds | the same | 5.6x and 4.1x faster, of 4 (load 11 to 18) | the same |
+| Own shuffles, CPU time | 50x and 36x less (-98.0% and -97.2%) | 58x and 42x less (-98.3% and -97.6%) | 57x and 43x less (-98.2% and -97.7%) |
+| Python's games, wall time | 1.3x faster and -1.1x | 1.6x and 1.2x faster | 1.9x and 1.5x faster |
+| Own shuffles, peak, added, the process that asks with the 16, an upper bound for each side | 6.4x and 6.4x less | 6.1x and 6.1x less | 5.9x and 5.9x less |
+| the 16 alone, added, MiB: pinned to Blood | 707.4 to 55.9, 12.7x less | 696.1 to 58.6, 11.8x less | 695.7 to 59.1, 11.6x less |
+
+- **Beside `payable-1`** (quiet rounds, above: 125x and 79x, 107x and 75x, 94x and 68x of CPU time on one core) every multiple is higher. The two were not timed side by side, and the exporters' own seconds moved between the runs, so what the group gave is read from the pairs below and not from the two tables.
+- **With 16 processes the multiples of wall time beside `payable-1`'s** (the 10 rounds' medians of each run, seconds; `left_out.py`) fell on two decks, on anvil-chorus by much, though Blood took less time in this run on each: 12% less (1.14x faster), 1% (1.01x) and 7% (1.08x). The pinned exporter took 44% less (1.78x faster), 6% (1.06x) and 11% (1.12x): on anvil-chorus the ratio fell because Python's time moved.
+
+  | | pinned, `payable-1`'s run and this | patched | Blood | over pinned | over patched |
+  |---|---|---|---|---|---|
+  | anvil-chorus | 3.79 and 2.13 | 2.28 and 1.54 | 0.449 and 0.394 | 8.4x and 5.4x | 5.0x and 4.1x |
+  | zada-hedron-grinder | 3.90 and 3.68 | 2.73 and 2.73 | 0.655 and 0.648 | 5.9x and 5.6x | 4.2x and 4.1x |
+  | broodfire-hatchery | 3.76 and 3.35 | 2.78 and 2.66 | 0.565 and 0.525 | 6.4x and 6.6x | 4.7x and 5.1x |
+
+  The exporter's source is the same in both runs, so its 3.79 s against 2.13 s is no change of its own; what of the machine made it was not looked into. The multiples are the medians of the rounds' own ratios and not the quotients of these seconds. Two runs at different times cannot say what the group gave here; 65% to 76% of Blood's CPU time with 16 processes is Python's, which the group did not touch.
+
+**What the group gave, by arithmetic from the four paired runs** (the medians multiplied; no run compared `payable-1` with `sets-1` directly, and none timed the thirteen labels together: `sets-1` is the latest kept label, and what the source builds):
+
+| | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| Fewer cycles of the binary | 1.34x | 1.82x | 1.41x |
+| Fewer instructions | 1.14x | 1.51x | 1.22x |
+| Less CPU time end to end on one core, with the binary's share of `payable-1`'s, 75.0%, 80.0% and 82.9% | 1.23x | 1.56x | 1.31x |
+
+#### What of the gain is less work than Python's
+
+| Label | Less work than Python? | Gain, in fewer cycles of the binary |
+|---|---|---|
+| `fetches-1` | **yes, all of it**: no set is made of the library where no tutor for an open slot is in the hand | 1.35x / 1.34x / 1.29x |
+| `zones-1` | **yes, all of it**: the hand and the battlefield are read once for all lines and not once a line | within the noise / 1.09x / 1.06x |
+| `library-1` | in nothing that is counted: each piece is looked for and counted as often, in a set that is kept in place of a search. But the search is gone, and such a set is a structure that Python could keep as well (inferred) | within the noise / 1.11x / 1.01x |
+| `sets-1` | in part: of its fall in instructions, the passing over of what no card in the hand can bring is a share that cannot be told on anvil-chorus, where the change is too small to divide, 31.4% on zada-hedron-grinder and about a third, not firm, on broodfire-hatchery | within the noise / 1.12x / 1.02x |
+
+- **No counter sees any of it**: the 47 are equal to Python's in every game compared, and each of the four labels after `payable-1` makes as many tries as the label before it in the 160-game comparisons, a deck and kind of deal each. It is the kind of work of decisions 5 and 8, a container filled and a look-up that nothing counts.
+- **Leaving work out is no merit of the language. What Python could leave out too, in three rows**, each with the one before it, by the same arithmetic, from the unrounded medians (`left_out.py`, `goldfish_left_out_step5_sets-1_run1.txt`). That the exporter would gain as much by the same changes is inferred; it was not tried.
+
+  | | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+  |---|---|---|---|
+  | **(i) `fetches-1` and `zones-1` alone**, fewer cycles | 1.35x | 1.46x | 1.37x |
+  | **(ii) and all of `sets-1`** | 1.35x | 1.64x | 1.39x |
+  | **(iii) and `library-1`** | 1.35x | 1.82x | 1.41x |
+  | CPU time over the pinned exporter, as measured (own shuffles, one core, quiet rounds) | 136x | 178x | 118x |
+  | the same without this group's (i); (ii); (iii) | 109x; 109x; 109x | 136x; 124x; 115x | 92x; 90x; 90x |
+  | and without the first group's too, (i) | 98x to 96x | 126x to 123x | 80x to 77x |
+  | (ii) | 98x to 96x | 115x to 112x | 79x to 76x |
+  | (iii) | 98x to 96x | 106x to 103x | 78x to 76x |
+  | CPU time over the patched exporter, as measured | 91x | 127x | 91x |
+  | the same without this group's (i); (ii); (iii) | 73x; 73x; 73x | 97x; 89x; 82x | 71x; 70x; 69x |
+  | and without the first group's too, (i) | 66x to 64x | 90x to 88x | 62x to 60x |
+  | (ii) | 66x to 64x | 82x to 80x | 61x to 59x |
+  | (iii) | 66x to 64x | 75x to 74x | 60x to 58x |
+
+  On zada-hedron-grinder (iii) is the whole group, and on broodfire-hatchery too. The first group's part has two ends of its own, 1.15x, 1.11x, 1.17x and 1.19x, 1.14x, 1.22x (above); each pair of figures is for the one and the other. The multiples without a part are no runs: the binary's 69.1%, 67.9% and 77.4% of the CPU time end to end, taken that many times as long. For anvil-chorus `zones-1`, `library-1` and `sets-1` count as nothing, being within the noise.
+
+#### The profile at the end, and the candidates ranked again
+
+`sets-1`, as `payable-1` was profiled above, twice: 16:33 to 16:35 UTC at a load before a run of 7 to 11, and 17:21 to 17:22 UTC at 9 to 16, both for the build without `--lto thin` (`goldfish_profile_step5_sets-1_{deck}_run1` and `_run2`, `.txt`). Shares of the binary, run 1 and run 2, each sample under the innermost of the port's functions (`groups.py`, which stops at a function that it has in no group; `shares.py`, in the same files, names a few functions alone and files any other under "the rest of a game" or "outside the games" without saying so):
+
+| | anvil-chorus | zada-hedron-grinder | broodfire-hatchery |
+|---|---|---|---|
+| The lines and the assembly's costs | 6.3%, 7.0% | 30.2%, 30.9% | 7.8%, 8.0% |
+| of it, the hand and the battlefield read into sets (`Zones.of`) | 3.0%, 3.1% | 5.0%, 5.7% | 4.0%, 4.4% |
+| The board read for mana | 24.2%, 23.7% | 14.6%, 14.5% | 17.6%, 17.1% |
+| Casts | 22.8%, 23.8% | 19.3%, 19.2% | 11.7%, 11.9% |
+| The search for a payment | 13.4%, 11.9% | 11.9%, 12.6% | 23.0%, 23.0% |
+| Lands: played, searched, scored | 8.0%, 8.7% | 4.1%, 3.7% | 6.2%, 6.7% |
+| Combat | 5.9%, 5.0% | 3.7%, 3.6% | 9.5%, 9.3% |
+| The figures made and written | 4.8%, 5.2% | 3.5%, 3.5% | 3.3%, 3.2% |
+
+The lines had 24% to 26%, 56% to 60% and 30% to 32% in `payable-1`. What the other rows have gained in share is that the whole is smaller. Python's part end to end on one core, 16:35 UTC, load 10 to 11 (`goldfish_figures_parts_step5_sets-1_run1.txt`, `.json`): the binary has 69.1%, 67.9% and 77.4% of the CPU time, Python 30.9%, 32.1% and 22.6%.
+
+**Ranked by the most each could give end to end on one core with an answer of figures**, as if all of it went (the two multiplied; anvil-chorus, zada-hedron-grinder, broodfire-hatchery; the lower and the higher of the two profiles):
+
+1. All of Python's part: 1.45x, 1.47x, 1.29x; in it the second check of the request 1.07x, 1.09x, 1.05x and the tables 1.07x, 1.10x, 1.05x.
+2. The board read for mana: 1.20x, 1.11x, 1.15x to 1.16x.
+3. Casts: 1.19x to 1.20x, 1.15x, 1.10x.
+4. The search for a payment: 1.09x to 1.10x, 1.09x, 1.22x; on broodfire-hatchery the second.
+5. What is left of the lines and the assembly's costs: 1.05x, 1.26x to 1.27x, 1.06x to 1.07x; on zada-hedron-grinder the second. Of it, the sets of the hand and the battlefield kept as cards move, as the library's is since `library-1`: at most 1.02x, 1.04x and 1.03x, and no counter would change.
+6. Lands: 1.06x, 1.03x, 1.05x to 1.06x. Combat: 1.04x, 1.03x, 1.08x. The making of the figures: 1.03x to 1.04x, 1.02x, 1.03x.
+
+The group ends because four candidates were its limit, not because nothing over 2% is left in it.
+
+**Three things about the profile scripts.** `groups.py` has the four new functions of these labels' kind, `Library`'s and `Game.combo_is_open`, filed by name; a function in no group stops it, as before. `prof.py` makes a run again whose call graph `sample` left empty, and says so; one of `lines-e`'s on anvil-chorus was, and the scripts after it then divided by nothing (exit 1; its `.txt` is kept as it ended). No run of `sets-1`'s had to be made again.
+
+#### What was not built: a pricing remembered while nothing has moved
+
+A line is priced again though neither the hand, nor the library, nor the battlefield has changed since once before in the same chunk, for 35% of the assembly lines' pricings on anvil-chorus, 37% of both kinds on zada-hedron-grinder and 42% on broodfire-hatchery (`goldfish_line_work_step5_run1.txt`). Its costs could be remembered. But each pricing is a search that Python makes and that the trace counts (`combo_line_costs`, `assembly_tutor_cost`, and in them `open_slot`, `card_zone`, `payable_assignments_search`): five of the 47 counters would fall below Python's, and decision 13 lets only the tries differ. **It stays unbuilt, by the owner's decision 17 of 2027-01-01** ("yes, leave it unbuilt").
+
+**What it could give**, by arithmetic and as an upper bound: if those pricings cost as much as the others and all of it went, 1.02x, 1.08x and 1.03x end to end on one core. What is left out of that bound is the comparing of what was with what is. The combo lines' pricings are those of the same turn, since what is ready depends on it.
+
+#### The tests at the end, and what they found
+
+- **The suite, every test file**, 320 games a deck, every label, with coverage. **On the final state, run 9: 17,130 passed, none failed.** Only these documents were edited while it ran, which no test reads.
+
+  | Run | State | Time, UTC | Load before, after | Result | Raw |
+  |---|---|---|---|---|---|
+  | 1 | the four labels, before the corrections to this group's tests and scripts | 2027-01-01, 17:23 to 18:41 | 8, 20 | 17,081 passed, **1 failed**, 4,663 s | `goldfish_tests_step5_sets-1_run1.txt` |
+  | 5 | with them | 2027-01-01, 19:44, cut by a restart of the machine at 61% | 35, none | none: the file stands as it ended and counts for nothing | `_run5.txt` |
+  | 6 | the same | 2027-01-01, 22:46 to 23:56 | 29, 7 | 17,129 passed, **1 failed**, 4,173 s: the count before that one test was corrected | `_run6.txt` |
+  | **9** | the final state: the tests corrected, the four commits named in `STAGES` | 2027-01-02, 00:20 to 01:24 | 7, 9 | **17,130 passed**, none failed, 3,837 s | `_run9.txt` |
+
+  Runs 2, 3, 7 and 8 are of single files or tests, below. There is no run 4.
+- **Run 1's failure reads the source, not a binary**: `test_each_statement_that_makes_a_rule_true_is_in_the_port` looks in the port for each statement that the comments of the figures' rules quote, and `zones-1` had moved "no combo line, or one was ready" out of `play_turn` into `Game.combo_is_open`. The two rules that rest on it were read again and hold as they are; the comments of `goldfish_figures.py` say where it stands now. That file's tests passed after it, 121 (`_run2.txt`), and passed in run 6. As with the early exits, a run of the tests by label leaves that test out.
+- **Run 6's failure was the test, not what it tests**: `test_a_run_that_is_stopped_tells_the_samples_it_had` sends Ctrl-C to its own process, and a shell starts a program in the background with Ctrl-C ignored, which Python leaves so. It sets the handler itself now. Its file, started in the background as run 6 was, passed then, 15 (`_run7.txt`).
+- **After run 6** that test and the source test of the library changed, and `mutate_held.py` was added. 00:06 UTC on 2027-01-02, load 7 before and after (`_run8.txt`): all of the stopped run's file, `test_goldfish_pairs.py`, 15 passed in 7 s; and 99 tests of `test_goldfish_blood.py`, passed in 6 s, each for every label that it is for: the 60 cases of `test_a_line_s_card_that_is_cast_is_looked_for_in_the_library`, the 33 of `test_a_line_s_card_that_hatches_and_is_no_permanent_is_gone_from_the_library` and the six that read the source. Run 8 did not run the third test that this group added, `test_a_second_copy_of_a_piece_that_is_out_is_not_paid_for`; that one is in run 3, for its twelve labels.
+- **What the new checks fail on**, 00:14 to 00:15 UTC on 2027-01-02, load 6 before and 8 after (`mutate_held.py`, `mutations_goldfish_step5_held_run2.txt`): 11 edits, each by itself, each failing the test that it is for: ten at an assertion, and SIGTERM not heard at the test's own `pytest.fail`. Seven are for the source test of the library; three for the stopped run: the handler before it not put back, the samples not told, SIGTERM not heard; and one reads the turn of a question by its first digit, which calls turn 10 turn 1. Ctrl-C ignored, as in run 6, is in that run's file.
+- **Run 1 of it** (`mutations_goldfish_step5_held_run1.txt`, 00:05 to 00:06 UTC, load 9 before and 7 after) is kept, and has one edit in another form: the lines handed the library to change had the parameter's new name where it is declared and not where it is read, so that source would not have compiled, and it took a slot to have a fetch. In run 2 the name is changed at both places and the edit empties the library's list; `blood check` passes on that source (raw output not kept). The source test fails on either, at the same assertion. Since run 2 the script ends with exit code 1 where a title is none of its own, a test passes under an edit or fails otherwise than at an assertion or a `pytest.fail`, or one fails under no edit; an edit made to change nothing and a test that is not there each gave that (raw output not kept).
+- **Run 3**, 01:36 UTC on 2027-01-02, load 9 before and 7 after (`mutations_goldfish_step5_held_run3.txt`): the same 11 edits, each failing as in run 2. Until then the script took any exit code 1 under an edit whose failed tests, if there were any, failed at an assertion, so a fixture that failed would have passed for a failure of the test: pytest names it in an `ERROR` line and no `FAILED` one. Now each test is run by its full name, and under an edit at least one failure is asked for, each of that test and at an assertion or a `pytest.fail`, and no error. A case made by hand, in which a fixture of the stopped run's test fails, is refused: two `ERROR` lines, no failure, exit code 1 (`mutations_goldfish_step5_held_hand_made_run1.txt`). The first form of this check read a bare `E` line as a failure and refused 8 of the 11 edits; it was corrected before run 3 (output not kept).
+- **Run 4**, 01:45 UTC on 2027-01-02, load 7 before and after (`mutations_goldfish_step5_held_run4.txt`): the same 11 edits, each failing as in run 3. Until then a failure of any case of the test that is meant would do: of the stopped run's, that of Ctrl-C alone would have passed for SIGTERM not heard. Now each edit names the cases that have to fail, and those are asked for, each and no other. Two runs made by hand are refused, with exit code 1 (`mutations_goldfish_step5_held_hand_made_run2.txt`): the fixture that fails, as before, and SIGTERM not heard with Ctrl-C's case named as the one meant, where SIGTERM's fails. A limit: how a case failed, at an assertion or a `pytest.fail`, is read from the text of pytest's summary line.
+- **The edits of the four labels, 57 in all**: 55 fail at an assertion, 6 of 6, 7 of 7, 12 of 14 and 30 of 30; 2 stop the binary. None is left standing.
+- **Allocations a game are the same before and after each label, to two decimals**: 9.61, 13.98 and 78.50, after a chunk's first game (`goldfish_allocations_step5_{payable-1,fetches-1,zones-1,library-1,sets-1}_{deck}_figures_run1.txt`).
+- **The first two tests written for edits that survived** pass on every label that they are for, the twelve from `zada-3` on, with the tests that read the source: 65 passed (`_run3.txt`). Each test was seen to fail on an edit that it is for.
+- **Early exits**: 228 places and 159 loops have a verdict (`goldfish_exits_step5_sets-1_run1.txt`); three places more differ from Python in what nothing counts, those of `sets-1` in `lines.blood`.
+- **Lines covered** (run 9; the same in run 6): 100% of each file of `adapter/` and `bench/` that this group touches, which are `goldfish_run.py`, `compare_stages.py` and, by a comment, `goldfish_figures.py`. 20 data files of processes could not be read, corrupt or empty; what those ran is not counted.
+
+**The commits and the rebuilds from them, 2027-01-02.** Each label's `goldfish/` unpacked by `git archive` from its commit and built with `--lto thin` into a file named `goldfish`. Begun and ended within 00:12 UTC, one-minute load 10.50 at the start and 11.34 at the end; the output is in no file here.
+
+| Label | Commit | sha1 | |
+|---|---|---|---|
+| `fetches-1` | `16bc5a17` | `0ab5f4da606ea4890da89d7f1c0e0ccd82ad5af2` | rebuilt from the commit's archive: equal |
+| `zones-1` | `ce9736f9` | `a7077519df1278f6fcae6d15b8b6a2c1aa782c3f` | rebuilt from the commit's archive: equal |
+| `library-1` | `ecc4f5ad` | `dbcaa338cd7e9cd3548c871f9e8047274ed2e91b` | rebuilt from the commit's archive: equal |
+| `sets-1` | `db131c66` | `15227df3a7597c6f27ccad90d8fea44cb13675c2` | rebuilt from the commit's archive: equal |
+
+The four entries of `STAGES` name these commits since.
+
+**A second run of the tests on the state that is committed, 2027-01-02**, apart from run 9's: `BLOOD_PARITY_GAMES=320`, no coverage, the nine files `test_goldfish_blood.py`, `test_goldfish_same_answers.py`, `test_goldfish_bench.py`, `test_goldfish_pairs.py`, `test_compare_stages.py`, `test_stages.py`, `test_goldfish_figures_blood.py`, `test_goldfish_wire.py` and `test_goldfish_figures.py`: 14,323 passed in 1,529 s, from 01:26 to 01:52 UTC, one-minute load 4.44 before and 6.35 after; its output is in no file here. No Python file of `tests/`, `adapter/` or `bench/` changed after it began but `bench/results/goldfish_step5_scripts/mutate_held.py`, which no test reads; the documents changed too. `test_stages.py` alone ran once more after those: 14 passed.

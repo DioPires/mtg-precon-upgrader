@@ -1,0 +1,211 @@
+Command, zsh, from the repository root: uv run python experiments/blood-engine/bench/results/goldfish_step5_scripts/compared.py experiments/blood-engine/bench/results/goldfish_compare_step5_sets-1_anvil-chorus_run1.json experiments/blood-engine/bench/results/goldfish_compare_step5_sets-1_zada-hedron-grinder_run1.json experiments/blood-engine/bench/results/goldfish_compare_step5_sets-1_broodfire-hatchery_run1.json
+Settings: nothing is timed
+Fri Jan  1 17:23:47 UTC 2027
+17:23  up 15 days,  8:24, 13 users, load averages: 7.84 9.57 10.37
+# goldfish_compare_step5_sets-1_anvil-chorus_run1.json: anvil-chorus, 10000 games, 10 rounds, sets-1 15227df3, 2027-01-01T16:35:58+00:00 to 2027-01-01T16:45:45+00:00
+
+## one_core: load before a sample 7 to 22; 8 of 10 rounds quiet
+patched:
+  The engine alone, CPU s: 14.117 (13.191 to 23.140); pinned over it 1.50x (1.00x to 1.72x)
+  End to end, CPU s: 14.120 (13.194 to 23.151); pinned over it 1.50x (1.00x to 1.72x), quiet 1.55x (1.39x to 1.72x)
+  End to end, wall s: 14.478 (13.309 to 34.761); pinned over it 1.51x (-1.46x to 1.73x), quiet 1.55x (1.37x to 1.73x)
+  End to end, peak MiB, added, an upper bound: 67.805 (59.922 to 73.141); pinned over it -1.01x (-1.11x to 1.09x)
+  Peak MiB of what plays: 54.633 (50.531 to 57.641); pinned over it -1.03x (-1.13x to 1.04x)
+  Peak MiB of the Python process that asks: 67.805 (59.922 to 73.141); pinned over it -1.01x (-1.11x to 1.09x)
+pinned:
+  The engine alone, CPU s: 22.124 (19.219 to 23.507)
+  End to end, CPU s: 22.128 (19.223 to 23.513)
+  End to end, wall s: 22.722 (19.387 to 24.469)
+  End to end, peak MiB, added, an upper bound: 66.836 (65.578 to 69.734)
+  Peak MiB of what plays: 52.453 (50.938 to 54.391)
+  Peak MiB of the Python process that asks: 66.836 (65.578 to 69.734)
+shuffled-figures:
+  The engine alone, CPU s: 0.105 (0.096 to 0.136); pinned over it 196x (171x to 220x); patched over it 137x (116x to 174x)
+  End to end, CPU s: 0.158 (0.137 to 0.204); pinned over it 133x (114x to 153x), quiet 136x (126x to 153x); patched over it 93.3x (79.2x to 114x), quiet 91.1x (79.2x to 97.4x)
+  End to end, wall s: 0.162 (0.138 to 0.320); pinned over it 131x (74.2x to 157x), quiet 133x (117x to 157x); patched over it 93.4x (75.4x to 134x), quiet 91.3x (75.4x to 100x)
+  End to end, peak MiB, added, an upper bound: 66.844 (64.984 to 69.359); pinned over it 1.01x (-1.06x to 1.06x); patched over it 1.02x (-1.16x to 1.09x)
+  Peak MiB of what plays: 4.352 (4.047 to 5.000); pinned over it 12.2x (10.2x to 13.2x); patched over it 12.2x (11.0x to 13.8x)
+  Peak MiB of the Python process that asks: 62.648 (60.938 to 64.922); pinned over it 1.07x (1.01x to 1.13x); patched over it 1.09x (-1.08x to 1.16x)
+  The games by their timer, s: 0.100 (0.090 to 0.194)
+  Python's part of the CPU time end to end: 32.3% (30.2% to 34.5%)
+recorded-figures:
+  The engine alone, CPU s: 0.154 (0.136 to 0.179); pinned over it 137x (130x to 151x); patched over it 97.0x (79.5x to 130x)
+  End to end, CPU s: 1.540 (1.405 to 1.824); pinned over it 14.0x (12.7x to 15.1x), quiet 14.3x (13.4x to 15.1x); patched over it 9.52x (8.41x to 12.7x), quiet 9.35x (8.41x to 9.70x)
+  End to end, wall s: 1.670 (1.422 to 3.234); pinned over it 13.5x (7.34x to 15.2x), quiet 13.7x (12.4x to 15.2x); patched over it 9.51x (7.15x to 11.4x), quiet 9.18x (7.15x to 9.72x)
+  End to end, peak MiB, added, an upper bound: 131.617 (117.391 to 137.141); pinned over it -1.93x (-2.06x to -1.75x); patched over it -1.94x (-2.17x to -1.60x)
+  Peak MiB of what plays: 36.656 (36.016 to 37.625); pinned over it 1.43x (1.37x to 1.50x); patched over it 1.47x (1.35x to 1.58x)
+  Peak MiB of the Python process that asks: 94.758 (80.953 to 99.516); pinned over it -1.40x (-1.50x to -1.22x); patched over it -1.41x (-1.55x to -1.11x)
+  The games by their timer, s: 0.116 (0.093 to 0.207)
+  Python's part of the CPU time end to end: 90.1% (89.4% to 90.3%)
+
+## processes: load before a sample 15 to 18; 10 of 10 rounds quiet
+patched:
+  The engine alone, CPU s: 18.609 (17.755 to 19.267); pinned over it 1.42x (1.38x to 1.49x)
+  End to end, CPU s: 18.614 (17.760 to 19.272); pinned over it 1.42x (1.38x to 1.49x), quiet 1.42x (1.38x to 1.49x)
+  End to end, wall s: 1.539 (1.432 to 1.947); pinned over it 1.34x (1.18x to 1.54x), quiet 1.34x (1.18x to 1.54x)
+  End to end, peak MiB, added, an upper bound: 766.898 (698.406 to 767.547); pinned over it 1.01x (1.01x to 1.07x)
+  Peak MiB of what plays: 701.312 (643.906 to 701.797); pinned over it 1.01x (1.01x to 1.08x)
+  Peak MiB of the Python process that asks: 65.727 (54.500 to 66.469); pinned over it -1.00x (-1.06x to 1.03x)
+pinned:
+  The engine alone, CPU s: 26.550 (25.721 to 26.941)
+  End to end, CPU s: 26.557 (25.725 to 26.946)
+  End to end, wall s: 2.126 (1.929 to 2.316)
+  End to end, peak MiB, added, an upper bound: 773.039 (745.031 to 776.297)
+  Peak MiB of what plays: 707.352 (693.844 to 708.266)
+  Peak MiB of the Python process that asks: 65.484 (51.188 to 68.766)
+shuffled-figures:
+  The engine alone, CPU s: 0.152 (0.129 to 0.177); pinned over it 175x (150x to 205x); patched over it 123x (109x to 141x)
+  End to end, CPU s: 0.532 (0.458 to 0.606); pinned over it 50.3x (44.0x to 57.8x), quiet 50.3x (44.0x to 57.8x); patched over it 35.6x (31.8x to 39.6x), quiet 35.6x (31.8x to 39.6x)
+  End to end, wall s: 0.394 (0.336 to 0.462); pinned over it 5.39x (4.91x to 6.21x), quiet 5.39x (4.91x to 6.21x); patched over it 4.11x (3.56x to 4.46x), quiet 4.11x (3.56x to 4.46x)
+  End to end, peak MiB, added, an upper bound: 119.820 (118.219 to 122.750); pinned over it 6.43x (6.24x to 6.54x); patched over it 6.39x (5.85x to 6.48x)
+  Peak MiB of what plays: 55.906 (53.891 to 58.656); pinned over it 12.7x (12.1x to 13.0x); patched over it 12.4x (11.9x to 12.9x)
+  Peak MiB of the Python process that asks: 63.992 (63.047 to 65.594); pinned over it 1.03x (-1.28x to 1.05x); patched over it 1.02x (-1.20x to 1.04x)
+  Python's part of the CPU time end to end: 71.6% (70.5% to 71.8%)
+recorded-figures:
+  The engine alone, CPU s: 0.187 (0.161 to 0.236); pinned over it 141x (113x to 167x); patched over it 98.5x (81.8x to 116x)
+  End to end, CPU s: 1.825 (1.688 to 2.097); pinned over it 14.3x (12.7x to 15.9x), quiet 14.3x (12.7x to 15.9x); patched over it 10.1x (9.19x to 11.1x), quiet 10.1x (9.19x to 11.1x)
+  End to end, wall s: 1.672 (1.525 to 1.990); pinned over it 1.27x (1.15x to 1.38x), quiet 1.27x (1.15x to 1.38x); patched over it -1.07x (-1.29x to 1.08x), quiet -1.07x (-1.29x to 1.08x)
+  End to end, peak MiB, added, an upper bound: 168.047 (154.094 to 176.562); pinned over it 4.61x (4.38x to 5.02x); patched over it 4.56x (4.34x to 4.97x)
+  Peak MiB of what plays: 77.070 (76.516 to 78.562); pinned over it 9.18x (8.95x to 9.26x); patched over it 9.09x (8.31x to 9.16x)
+  Peak MiB of the Python process that asks: 90.984 (77.328 to 98.000); pinned over it -1.39x (-1.61x to -1.18x); patched over it -1.39x (-1.52x to -1.19x)
+  Python's part of the CPU time end to end: 89.8% (88.8% to 90.5%)
+
+# goldfish_compare_step5_sets-1_zada-hedron-grinder_run1.json: zada-hedron-grinder, 10000 games, 10 rounds, sets-1 15227df3, 2027-01-01T16:45:45+00:00 to 2027-01-01T17:05:38+00:00
+
+## one_core: load before a sample 9 to 26; 8 of 10 rounds quiet
+patched:
+  The engine alone, CPU s: 30.803 (28.348 to 38.798); pinned over it 1.43x (1.29x to 2.07x)
+  End to end, CPU s: 30.807 (28.351 to 38.804); pinned over it 1.43x (1.29x to 2.07x), quiet 1.43x (1.34x to 1.50x)
+  End to end, wall s: 33.574 (29.844 to 42.426); pinned over it 1.45x (1.13x to 2.53x), quiet 1.45x (1.13x to 1.51x)
+  End to end, peak MiB, added, an upper bound: 65.312 (64.984 to 70.812); pinned over it -1.00x (-1.06x to 1.05x)
+  Peak MiB of what plays: 50.609 (50.500 to 52.406); pinned over it -1.00x (-1.05x to 1.00x)
+  Peak MiB of the Python process that asks: 65.312 (64.984 to 70.812); pinned over it -1.00x (-1.06x to 1.05x)
+pinned:
+  The engine alone, CPU s: 47.268 (38.034 to 60.929)
+  End to end, CPU s: 47.271 (38.038 to 60.932)
+  End to end, wall s: 49.778 (38.649 to 77.336)
+  End to end, peak MiB, added, an upper bound: 65.188 (64.938 to 68.656)
+  Peak MiB of what plays: 50.531 (50.031 to 50.734)
+  Peak MiB of the Python process that asks: 65.188 (64.938 to 68.656)
+shuffled-figures:
+  The engine alone, CPU s: 0.171 (0.154 to 0.188); pinned over it 271x (242x to 342x); patched over it 187x (165x to 212x)
+  End to end, CPU s: 0.248 (0.222 to 0.283); pinned over it 182x (162x to 226x), quiet 178x (162x to 212x); patched over it 127x (109x to 144x), quiet 127x (111x to 141x)
+  End to end, wall s: 0.262 (0.224 to 0.307); pinned over it 182x (155x to 265x), quiet 176x (155x to 219x); patched over it 127x (105x to 152x), quiet 127x (106x to 152x)
+  End to end, peak MiB, added, an upper bound: 68.977 (66.719 to 71.312); pinned over it -1.04x (-1.10x to -1.02x); patched over it -1.04x (-1.10x to 1.02x)
+  Peak MiB of what plays: 5.125 (4.266 to 5.375); pinned over it 9.81x (9.40x to 11.8x); patched over it 10.0x (9.40x to 11.8x)
+  Peak MiB of the Python process that asks: 63.688 (62.234 to 66.125); pinned over it 1.04x (-1.02x to 1.06x); patched over it 1.03x (-1.02x to 1.11x)
+  The games by their timer, s: 0.172 (0.149 to 0.189)
+  Python's part of the CPU time end to end: 31.8% (30.5% to 33.8%)
+recorded-figures:
+  The engine alone, CPU s: 0.218 (0.191 to 0.233); pinned over it 217x (185x to 275x); patched over it 148x (127x to 166x)
+  End to end, CPU s: 1.795 (1.684 to 1.997); pinned over it 25.1x (22.6x to 34.3x), quiet 25.0x (22.6x to 28.1x); patched over it 17.4x (16.2x to 19.4x), quiet 17.4x (16.2x to 18.7x)
+  End to end, wall s: 1.904 (1.702 to 2.210); pinned over it 25.5x (22.7x to 40.2x), quiet 25.3x (22.7x to 29.1x); patched over it 17.9x (15.7x to 20.1x), quiet 17.9x (15.7x to 20.1x)
+  End to end, peak MiB, added, an upper bound: 139.656 (127.312 to 143.844); pinned over it -2.14x (-2.17x to -1.85x); patched over it -2.14x (-2.21x to -1.80x)
+  Peak MiB of what plays: 41.148 (40.172 to 41.781); pinned over it 1.23x (1.20x to 1.25x); patched over it 1.23x (1.21x to 1.30x)
+  Peak MiB of the Python process that asks: 99.156 (85.625 to 102.062); pinned over it -1.52x (-1.54x to -1.25x); patched over it -1.52x (-1.56x to -1.21x)
+  The games by their timer, s: 0.175 (0.144 to 0.190)
+  Python's part of the CPU time end to end: 88.2% (87.2% to 89.0%)
+
+## processes: load before a sample 11 to 24; 4 of 10 rounds quiet
+patched:
+  The engine alone, CPU s: 34.188 (33.366 to 36.662); pinned over it 1.40x (1.32x to 1.43x)
+  End to end, CPU s: 34.193 (33.373 to 36.667); pinned over it 1.40x (1.32x to 1.43x), quiet 1.39x (1.32x to 1.43x)
+  End to end, wall s: 2.729 (2.413 to 3.138); pinned over it 1.37x (1.09x to 1.58x), quiet 1.32x (1.09x to 1.58x)
+  End to end, peak MiB, added, an upper bound: 761.438 (707.266 to 765.125); pinned over it 1.00x (-1.06x to 1.08x)
+  Peak MiB of what plays: 695.367 (659.109 to 696.656); pinned over it 1.00x (-1.04x to 1.06x)
+  Peak MiB of the Python process that asks: 65.867 (48.156 to 69.797); pinned over it -1.00x (-1.21x to 1.37x)
+pinned:
+  The engine alone, CPU s: 47.778 (46.852 to 51.845)
+  End to end, CPU s: 47.782 (46.856 to 51.853)
+  End to end, wall s: 3.682 (3.368 to 4.527)
+  End to end, peak MiB, added, an upper bound: 761.844 (708.359 to 763.047)
+  Peak MiB of what plays: 696.125 (656.984 to 697.469)
+  Peak MiB of the Python process that asks: 65.773 (51.375 to 65.906)
+shuffled-figures:
+  The engine alone, CPU s: 0.200 (0.183 to 0.219); pinned over it 243x (216x to 256x); patched over it 173x (156x to 189x)
+  End to end, CPU s: 0.831 (0.765 to 0.919); pinned over it 57.9x (51.5x to 61.3x), quiet 59.4x (56.9x to 61.3x); patched over it 41.6x (37.2x to 45.7x), quiet 42.6x (41.0x to 45.7x)
+  End to end, wall s: 0.648 (0.597 to 0.780); pinned over it 5.60x (4.68x to 6.49x), quiet 5.60x (5.19x to 6.49x); patched over it 4.11x (3.55x to 5.09x), quiet 4.11x (4.10x to 5.09x)
+  End to end, peak MiB, added, an upper bound: 124.625 (123.359 to 127.422); pinned over it 6.11x (5.67x to 6.18x); patched over it 6.08x (5.69x to 6.18x)
+  Peak MiB of what plays: 58.578 (56.625 to 60.969); pinned over it 11.8x (11.4x to 12.3x); patched over it 11.9x (11.2x to 12.3x)
+  Peak MiB of the Python process that asks: 66.328 (64.891 to 67.812); pinned over it -1.01x (-1.31x to 1.01x); patched over it -1.00x (-1.36x to 1.03x)
+  Python's part of the CPU time end to end: 76.1% (75.5% to 76.3%)
+recorded-figures:
+  The engine alone, CPU s: 0.250 (0.225 to 0.254); pinned over it 192x (188x to 213x); patched over it 139x (133x to 154x)
+  End to end, CPU s: 2.375 (2.224 to 2.473); pinned over it 20.1x (19.1x to 21.5x), quiet 20.1x (19.7x to 21.0x); patched over it 14.4x (13.7x to 15.5x), quiet 14.6x (14.1x to 15.5x)
+  End to end, wall s: 2.168 (2.012 to 2.315); pinned over it 1.63x (1.56x to 2.00x), quiet 1.57x (1.56x to 2.00x); patched over it 1.24x (1.06x to 1.45x), quiet 1.25x (1.14x to 1.45x)
+  End to end, peak MiB, added, an upper bound: 180.742 (168.109 to 184.359); pinned over it 4.21x (3.84x to 4.54x); patched over it 4.21x (4.06x to 4.38x)
+  Peak MiB of what plays: 82.859 (82.219 to 85.062); pinned over it 8.39x (7.94x to 8.47x); patched over it 8.38x (7.82x to 8.46x)
+  Peak MiB of the Python process that asks: 98.258 (83.844 to 101.641); pinned over it -1.49x (-1.98x to -1.27x); patched over it -1.49x (-1.74x to -1.37x)
+  Python's part of the CPU time end to end: 89.7% (89.4% to 90.0%)
+
+# goldfish_compare_step5_sets-1_broodfire-hatchery_run1.json: broodfire-hatchery, 10000 games, 10 rounds, sets-1 15227df3, 2027-01-01T17:05:54+00:00 to 2027-01-01T17:21:05+00:00
+
+## one_core: load before a sample 5 to 12; 10 of 10 rounds quiet
+patched:
+  The engine alone, CPU s: 26.650 (24.045 to 37.679); pinned over it 1.29x (-1.02x to 1.40x)
+  End to end, CPU s: 26.654 (24.049 to 37.686); pinned over it 1.29x (-1.02x to 1.40x), quiet 1.29x (-1.02x to 1.40x)
+  End to end, wall s: 27.325 (24.191 to 41.502); pinned over it 1.28x (-1.10x to 1.42x), quiet 1.28x (-1.10x to 1.42x)
+  End to end, peak MiB, added, an upper bound: 67.117 (65.906 to 69.703); pinned over it -1.00x (-1.05x to 1.01x)
+  Peak MiB of what plays: 51.523 (51.047 to 54.312); pinned over it 1.00x (-1.05x to 1.11x)
+  Peak MiB of the Python process that asks: 67.117 (65.906 to 69.703); pinned over it -1.00x (-1.05x to 1.01x)
+pinned:
+  The engine alone, CPU s: 34.490 (32.118 to 37.456)
+  End to end, CPU s: 34.494 (32.121 to 37.459)
+  End to end, wall s: 35.194 (32.304 to 38.437)
+  End to end, peak MiB, added, an upper bound: 66.375 (66.031 to 68.219)
+  Peak MiB of what plays: 51.609 (51.500 to 59.453)
+  Peak MiB of the Python process that asks: 66.375 (66.031 to 68.219)
+shuffled-figures:
+  The engine alone, CPU s: 0.225 (0.214 to 0.270); pinned over it 152x (125x to 168x); patched over it 118x (112x to 141x)
+  End to end, CPU s: 0.295 (0.278 to 0.363); pinned over it 118x (92.7x to 128x), quiet 118x (92.7x to 128x); patched over it 90.7x (82.8x to 107x), quiet 90.7x (82.8x to 107x)
+  End to end, wall s: 0.299 (0.278 to 0.397); pinned over it 118x (86.2x to 128x), quiet 118x (86.2x to 128x); patched over it 90.6x (82.5x to 109x), quiet 90.6x (82.5x to 109x)
+  End to end, peak MiB, added, an upper bound: 70.094 (69.188 to 72.172); pinned over it -1.06x (-1.09x to -1.03x); patched over it -1.05x (-1.08x to 1.01x)
+  Peak MiB of what plays: 4.969 (4.641 to 5.312); pinned over it 10.7x (9.71x to 11.5x); patched over it 10.5x (9.69x to 11.7x)
+  Peak MiB of the Python process that asks: 65.156 (64.547 to 67.188); pinned over it 1.02x (-1.01x to 1.05x); patched over it 1.02x (-1.00x to 1.08x)
+  The games by their timer, s: 0.219 (0.206 to 0.280)
+  Python's part of the CPU time end to end: 23.9% (21.8% to 27.3%)
+recorded-figures:
+  The engine alone, CPU s: 0.273 (0.252 to 0.314); pinned over it 127x (107x to 137x); patched over it 100x (91.9x to 121x)
+  End to end, CPU s: 1.564 (1.484 to 1.851); pinned over it 21.9x (18.2x to 24.2x), quiet 21.9x (18.2x to 24.2x); patched over it 16.8x (16.1x to 20.5x), quiet 16.8x (16.1x to 20.5x)
+  End to end, wall s: 1.592 (1.491 to 2.084); pinned over it 21.7x (16.8x to 24.4x), quiet 21.7x (16.8x to 24.4x); patched over it 16.8x (16.1x to 19.9x), quiet 16.8x (16.1x to 19.9x)
+  End to end, peak MiB, added, an upper bound: 131.891 (130.578 to 134.828); pinned over it -1.98x (-2.03x to -1.97x); patched over it -1.98x (-2.05x to -1.89x)
+  Peak MiB of what plays: 36.102 (35.750 to 37.344); pinned over it 1.43x (1.38x to 1.66x); patched over it 1.43x (1.38x to 1.52x)
+  Peak MiB of the Python process that asks: 95.945 (94.766 to 98.312); pinned over it -1.44x (-1.48x to -1.43x); patched over it -1.43x (-1.48x to -1.37x)
+  The games by their timer, s: 0.233 (0.213 to 0.294)
+  Python's part of the CPU time end to end: 82.9% (81.9% to 83.6%)
+
+## processes: load before a sample 8 to 18; 10 of 10 rounds quiet
+patched:
+  The engine alone, CPU s: 33.823 (32.080 to 35.186); pinned over it 1.34x (1.26x to 1.38x)
+  End to end, CPU s: 33.829 (32.085 to 35.191); pinned over it 1.34x (1.26x to 1.38x), quiet 1.34x (1.26x to 1.38x)
+  End to end, wall s: 2.657 (2.350 to 3.316); pinned over it 1.30x (1.09x to 1.61x), quiet 1.30x (1.09x to 1.61x)
+  End to end, peak MiB, added, an upper bound: 756.664 (670.953 to 770.234); pinned over it -1.02x (-1.09x to 1.16x)
+  Peak MiB of what plays: 699.227 (618.141 to 704.125); pinned over it -1.00x (-1.07x to 1.15x)
+  Peak MiB of the Python process that asks: 62.477 (48.406 to 66.188); pinned over it -1.12x (-1.36x to 1.25x)
+pinned:
+  The engine alone, CPU s: 44.555 (43.039 to 47.368)
+  End to end, CPU s: 44.560 (43.044 to 47.373)
+  End to end, wall s: 3.351 (3.066 to 4.435)
+  End to end, peak MiB, added, an upper bound: 746.266 (692.156 to 778.219)
+  Peak MiB of what plays: 695.688 (645.547 to 712.344)
+  Peak MiB of the Python process that asks: 51.117 (46.609 to 65.938)
+shuffled-figures:
+  The engine alone, CPU s: 0.271 (0.253 to 0.308); pinned over it 166x (147x to 171x); patched over it 123x (107x to 131x)
+  End to end, CPU s: 0.786 (0.739 to 0.878); pinned over it 57.1x (51.7x to 59.9x), quiet 57.1x (51.7x to 59.9x); patched over it 42.8x (37.6x to 44.9x), quiet 42.8x (37.6x to 44.9x)
+  End to end, wall s: 0.525 (0.500 to 0.605); pinned over it 6.63x (5.86x to 8.42x), quiet 6.63x (5.86x to 8.42x); patched over it 5.08x (4.33x to 6.30x), quiet 5.08x (4.33x to 6.30x)
+  End to end, peak MiB, added, an upper bound: 127.328 (125.906 to 129.922); pinned over it 5.88x (5.41x to 6.14x); patched over it 5.93x (5.29x to 6.12x)
+  Peak MiB of what plays: 59.117 (56.969 to 60.891); pinned over it 11.6x (10.9x to 12.4x); patched over it 11.7x (10.6x to 12.4x)
+  Peak MiB of the Python process that asks: 68.664 (66.578 to 70.906); pinned over it -1.37x (-1.48x to -1.03x); patched over it -1.10x (-1.43x to -1.02x)
+  Python's part of the CPU time end to end: 65.2% (63.7% to 66.4%)
+recorded-figures:
+  The engine alone, CPU s: 0.312 (0.292 to 0.370); pinned over it 143x (123x to 153x); patched over it 107x (94.5x to 114x)
+  End to end, CPU s: 2.145 (2.010 to 2.330); pinned over it 20.6x (19.5x to 22.6x), quiet 20.6x (19.5x to 22.6x); patched over it 15.7x (14.9x to 16.5x), quiet 15.7x (14.9x to 16.5x)
+  End to end, wall s: 1.849 (1.730 to 2.076); pinned over it 1.87x (1.57x to 2.43x), quiet 1.87x (1.57x to 2.43x); patched over it 1.48x (1.27x to 1.80x), quiet 1.48x (1.27x to 1.80x)
+  End to end, peak MiB, added, an upper bound: 173.289 (164.250 to 178.859); pinned over it 4.31x (3.96x to 4.50x); patched over it 4.32x (3.88x to 4.47x)
+  Peak MiB of what plays: 79.195 (78.125 to 80.578); pinned over it 8.73x (8.12x to 9.09x); patched over it 8.76x (7.89x to 9.01x)
+  Peak MiB of the Python process that asks: 94.375 (84.812 to 99.688); pinned over it -1.83x (-2.03x to -1.44x); patched over it -1.51x (-2.06x to -1.42x)
+  Python's part of the CPU time end to end: 85.2% (84.1% to 85.8%)
+
+Exit code: 0
+Fri Jan  1 17:23:47 UTC 2027
+17:23  up 15 days,  8:24, 13 users, load averages: 7.84 9.57 10.37

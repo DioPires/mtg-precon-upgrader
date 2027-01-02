@@ -1,0 +1,505 @@
+diff -ruN a/deals.blood b/deals.blood
+--- a/deals.blood
++++ b/deals.blood
+@@ -13,8 +13,6 @@
+     pub shuffles: u64
+     /// The chunk's one generator, for `Seeded`.
+     priv rng: std.rand.Rng
+-    /// By card, the copies that the decklist has.
+-    priv copies: goldfish.ids.CardTable<u32>
+ }
+ 
+ pub fn Dealer.new(deals: goldfish.wire.Deals, tables: Tables) -> Dealer fails { Refusal } {
+@@ -27,16 +25,10 @@
+     if !(deals is .Dealt { .. }) && tables.decklist.len() < SEVEN {
+         fail Refusal { message: "deal: a decklist of ${tables.decklist.len()} cards has no first $SEVEN" }
+     }
+-    let copies = tables.numbers.table(Vec.filled(tables.numbers.len(), 0u32))
+-    for card in tables.decklist {
+-        let counted = copies.at(card).to_owned()
+-        copies.set(card, counted + 1)
+-    }
+     Dealer {
+         game: 0,
+         shuffles: 0,
+         rng: std.rand.seeded(if deals is .Seeded { seed, .. } { seed } else { 0 }),
+-        copies,
+     }
+ }
+ 
+@@ -64,7 +56,7 @@
+ ) -> bool fails { Refusal } {
+     let .Dealt { games } = deals else { return false }
+     let place = dealer.game - 1
+-    let left = dealer.copies.clone()
++    let left = tables.copies.clone()
+     dealer.take(tables, games[place].hand, mut left, mut hand)?
+     dealer.take(tables, games[place].library, mut left, mut library)?
+     dealer.check_whole(tables, hand.len() + library.len())?
+@@ -92,7 +84,7 @@
+             if next >= orders.len() {
+                 fail Refusal { message: "deal: game ${dealer.game - 1} asks for a library after its ${orders.len()}" }
+             }
+-            let left = dealer.copies.clone()
++            let left = tables.copies.clone()
+             dealer.take(tables, orders[next], mut left, mut library)?
+             dealer.check_whole(tables, library.len())?
+         },
+diff -ruN a/game.blood b/game.blood
+--- a/game.blood
++++ b/game.blood
+@@ -6,8 +6,7 @@
+ namespace goldfish
+ 
+ pub struct Game {
+-    /// Drawn from the end.
+-    pub library: Vec<goldfish.ids.CardId>
++    pub library: Library
+     priv hand: Vec<goldfish.ids.CardId>
+     pub board: Board
+     pub pool: Pool
+@@ -33,6 +32,7 @@
+     priv candidates: Vec<CastOrder>
+     priv ways: Vec<TapWay>
+     priv found: Vec<goldfish.ids.CardId>
++    priv dealt: Vec<goldfish.ids.CardId>
+     priv lacking: Lacking
+     /// What each line still open costs, whether or not the pool can pay it.
+     priv gates: Holds
+@@ -46,9 +46,9 @@
+     priv costs: Vec<Cost>
+ }
+ 
+-pub fn Game.new(level: goldfish.wire.Trace) -> Game {
++pub fn Game.new(tables: Tables, level: goldfish.wire.Trace) -> Game {
+     Game {
+-        library: [],
++        library: Library.new(tables),
+         hand: [],
+         board: Board.new(),
+         pool: Pool.new(),
+@@ -65,6 +65,7 @@
+         candidates: [],
+         ways: [],
+         found: [],
++        dealt: [],
+         lacking: Lacking.new(),
+         gates: Holds.new(),
+         reached: Holds.new(),
+@@ -94,8 +95,10 @@
+     game.trace.begin()
+     dealer.next_game()
+     game.hand.clear()
+-    game.library.clear()
+-    if !dealer.dealt(deals, tables, mut game.hand, mut game.library)? {
++    game.dealt.clear()
++    if dealer.dealt(deals, tables, mut game.hand, mut game.dealt)? {
++        game.library.begin(tables, mut game.dealt, game.hand)
++    } else {
+         game.mulligan(tables, deals, mut dealer)?
+         dealer.check_used(deals)?
+     }
+@@ -118,9 +121,10 @@
+ ) fails { Refusal } {
+     let mulligans: u64 = 0
+     loop {
+-        game.library.clear()
+         game.hand.clear()
+-        dealer.shuffled(deals, tables, mut game.library)?
++        game.dealt.clear()
++        dealer.shuffled(deals, tables, mut game.dealt)?
++        game.library.begin(tables, mut game.dealt, game.hand)
+         for _ in 0..SEVEN { game.draw() }
+         let wanted = game.should_mulligan(tables)       // asked of the third hand too
+         if !wanted || mulligans == 2 { break }
+@@ -129,8 +133,7 @@
+     if mulligans == 2 {
+         let card = game.card_to_bottom(tables)
+         game.discard(card)
+-        let bottomed = game.library.insert_copy(0, card) catch { NotFound => assert false }
+-        bottomed
++        game.library.put_under(card)
+     }
+ }
+ 
+@@ -180,7 +183,7 @@
+ 
+ /// Draws a card while there is one.
+ pub fn Game.draw(mut game: Game) {
+-    if game.library.try_pop() is .Some(card) {
++    if game.library.draw() is .Some(card) {
+         game.hand.push(card)
+     }
+ }
+@@ -214,13 +217,15 @@
+     while game.cast_one(tables) {}
+     if tables.hatch_engine is .Some(engine) { game.hatch(tables, engine, turn) }
+     game.attack(tables, turn)
+-    if !tables.combo_lines.is_empty() && !game.combo_ready {
+-        game.price_combos(tables, .None)
++    let combo_open = game.combo_is_open(tables)
++    let zones = Zones.of(game.board, game.hand, .None, turn, combo_open)
++    if combo_open {
++        game.price_combos(tables, zones)
+         game.combo_ready = game.pays_one()
+     }
+     for index in 0..tables.lines.len() {
+         if game.assembled[index] != 0 { continue }
+-        game.price_assembly(tables, index, .None)
++        game.price_assembly(tables, index, zones)
+         if game.pays_one() { game.assembled[index] = turn }
+     }
+ }
+@@ -243,7 +248,7 @@
+         let found = game.crack(tables, search)
+         let fetch_land = game.board.put_land(tables, land, false, turn)
+         if found is .Some(target) {
+-            let _ = game.library.try_remove(target.place)
++            game.library.take(target.place)
+             game.board.leave_last(fetch_land)?
+             let _ = game.board.put_land(tables, target.land, target.tapped, turn)
+         }
+@@ -508,7 +513,7 @@
+ /// or none where there is none (`select_ramp_targets`).
+ priv fn Game.take_land(mut game: Game, tables: Tables, search: LandSearch, to_battlefield: bool) {
+     let .Some(best) = game.best_land(tables, search, to_battlefield) else { return }
+-    let _ = game.library.try_remove(best.1)
++    game.library.take(best.1)
+     game.found.push(best.0.land)
+ }
+ 
+@@ -525,8 +530,8 @@
+     let best: Option<LandScore> = .None
+     let at: u64 = 0
+     let present: Option<Colours> = .None        // what our lands make, once there is a land to find
+-    for place in 0..game.library.len() {
+-        let id = game.library[place]
++    for place in 0..game.library.cards().len() {
++        let id = game.library.cards()[place]
+         let card = tables.cards.at(id)
+         if !card.library_land || search.basic_only && !card.library_basic { continue }
+         if !search.types.is_empty() && !search.types.meets(card.library_types) { continue }
+@@ -545,20 +550,22 @@
+ 
+ // --- The lines ---
+ 
+-/// Leaves in `game.costs` what completes a combo line now. `cast`: a spell that is taken
+-/// for one on the battlefield.
+-priv fn Game.price_combos(mut game: Game, tables: Tables, cast: Option<goldfish.ids.CardId>) {
++/// Whether the deck has combo lines and none was ready yet.
++priv fn Game.combo_is_open(game: Game, tables: Tables) -> bool {
++    !tables.combo_lines.is_empty() && !game.combo_ready
++}
++
++/// Leaves in `game.costs` what completes a combo line now.
++priv fn Game.price_combos(mut game: Game, tables: Tables, zones: Zones) {
+     game.trace.combo_checks += 1
+     game.costs.clear()
+-    let zones = Zones.of(game.board, game.hand, cast, game.pool.turn, true)
+     combo_costs(tables, zones, game.library, mut game.lacking, mut game.costs, mut game.trace)
+ }
+ 
+ /// The same for one of the assembly lines.
+-priv fn Game.price_assembly(mut game: Game, tables: Tables, line: u64, cast: Option<goldfish.ids.CardId>) {
++priv fn Game.price_assembly(mut game: Game, tables: Tables, line: u64, zones: Zones) {
+     game.trace.assembly_checks += 1
+     game.costs.clear()
+-    let zones = Zones.of(game.board, game.hand, cast, game.pool.turn, false)
+     assembly_costs(tables.lines[line], zones, game.library, mut game.lacking, mut game.costs, mut game.trace)
+ }
+ 
+@@ -583,13 +590,15 @@
+ ) {
+     // Python prices every line, and then asks the pool for each.
+     game.gates.clear()
+-    if !tables.combo_lines.is_empty() && !game.combo_ready {
+-        game.price_combos(tables, cast)
++    let combo_open = game.combo_is_open(tables)
++    let zones = Zones.of(game.board, game.hand, cast, game.pool.turn, combo_open)
++    if combo_open {
++        game.price_combos(tables, zones)
+         game.gates.add(game.costs)
+     }
+     for line in 0..tables.lines.len() {
+         if game.assembled[line] != 0 { continue }
+-        game.price_assembly(tables, line, cast)
++        game.price_assembly(tables, line, zones)
+         game.gates.add(game.costs)
+     }
+     game.reached.clear()
+diff -ruN a/hatch.blood b/hatch.blood
+--- a/hatch.blood
++++ b/hatch.blood
+@@ -310,18 +310,7 @@
+     ready_from: Option<u32>,
+ ) -> Option<goldfish.ids.CardId> {
+     game.trace.searches.hatches += 1
+-    let passed: Vec<goldfish.ids.CardId> = []
+-    let hit: Option<goldfish.ids.CardId> = .None
+-    while game.library.try_pop() is .Some(card) {
+-        if engine.creatures.contains(card) {
+-            hit = .Some(card)
+-            break
+-        }
+-        passed.push(card)
+-    }
+-    passed.append_copy(game.library)
+-    game.library = move passed
+-    let .Some(card) = hit else { return .None }
++    let .Some(card) = game.library.dig(engine.creatures) else { return .None }
+     game.resolve(tables, card)
+     if ready_from is .Some(turn) { game.board.make_ready(card, turn, mut game.trace) }
+     .Some(card)
+diff -ruN a/ids.blood b/ids.blood
+--- a/ids.blood
++++ b/ids.blood
+@@ -76,6 +76,12 @@
+     table.rows[card.raw.to_u64()] = move row
+ }
+ 
++/// Its rows are those of the other, a table of as many.
++pub fn CardTable.become<T: std.Copy>(mut table: CardTable<T>, other: CardTable<T>) {
++    table.rows.clear()
++    table.rows.append_copy(other.rows)
++}
++
+ /// A row for each permanent of a game, `blank` until it is set.
+ pub struct PermanentTable<T: std.Copy> {
+     priv rows: Vec<T>
+@@ -139,7 +145,9 @@
+ }
+ 
+ pub fn CardSet.meets(set: CardSet, others: CardSet) -> bool {
+-    set.common(others) > 0
++    let common: u64 = 0
++    for word in 0..4 { common |= set.words[word] & others.words[word] }
++    common != 0
+ }
+ 
+ pub fn CardSet.remove(mut set: CardSet, card: CardId) {
+diff -ruN a/library.blood b/library.blood
+--- a/library.blood
++++ b/library.blood
+@@ -0,0 +1,82 @@
++/// The library: its cards in their order, drawn from the end, and which cards there are in
++/// it, kept as they leave. Everything that changes it is here, so the two stay one.
++namespace goldfish
++
++pub struct Library {
++    priv cards: Vec<goldfish.ids.CardId>
++    /// By card, its copies among `cards`, and the cards that have any.
++    priv copies: goldfish.ids.CardTable<u32>
++    priv held: goldfish.ids.CardSet
++}
++
++pub fn Library.new(tables: Tables) -> Library {
++    Library { cards: [], copies: tables.copies.clone(), held: tables.deck }
++}
++
++/// A new game's: `cards`, the deck in some order but for `out`. The list handed over has
++/// the buffer of the one before.
++pub fn Library.begin(
++    mut library: Library,
++    tables: Tables,
++    mut cards: Vec<goldfish.ids.CardId>,
++    out: Vec<goldfish.ids.CardId>,
++) {
++    std.mem.swap(mut library.cards, mut cards)
++    library.copies.become(tables.copies)
++    library.held = tables.deck
++    for card in out { library.leaves(card) }
++}
++
++/// Its cards, the one to be drawn first at the end.
++pub fn Library.cards(library: Library) -> [goldfish.ids.CardId] from { library } {
++    library.cards
++}
++
++pub fn Library.holds(library: Library, card: goldfish.ids.CardId) -> bool {
++    library.held.contains(card)
++}
++
++/// Takes the card that is drawn first, where there is one.
++pub fn Library.draw(mut library: Library) -> Option<goldfish.ids.CardId> {
++    let .Some(card) = library.cards.try_pop() else { return .None }
++    library.leaves(card)
++    .Some(card)
++}
++
++/// Takes the card at the place, counted from the bottom.
++pub fn Library.take(mut library: Library, place: u64) {
++    if library.cards.try_remove(place) is .Some(card) { library.leaves(card) }
++}
++
++/// Takes the first card drawn that is one of `wanted`, and puts those above it under the
++/// library, the topmost lowest; all of them where there is none of `wanted`.
++pub fn Library.dig(mut library: Library, wanted: goldfish.ids.CardSet) -> Option<goldfish.ids.CardId> {
++    let passed: Vec<goldfish.ids.CardId> = []
++    let hit: Option<goldfish.ids.CardId> = .None
++    while library.cards.try_pop() is .Some(card) {
++        if wanted.contains(card) {
++            hit = .Some(card)
++            library.leaves(card)
++            break
++        }
++        passed.push(card)
++    }
++    passed.append_copy(library.cards)
++    library.cards = move passed
++    hit
++}
++
++/// Puts the card at the bottom.
++pub fn Library.put_under(mut library: Library, card: goldfish.ids.CardId) {
++    let put = library.cards.insert_copy(0, card) catch { NotFound => assert false }
++    put
++    library.copies.set(card, library.copies.at(card).to_owned() + 1)
++    library.held.insert(card)
++}
++
++/// One copy of the card has left.
++priv fn Library.leaves(mut library: Library, card: goldfish.ids.CardId) {
++    let left = library.copies.at(card).to_owned() - 1
++    library.copies.set(card, left)
++    if left == 0 { library.held.remove(card) }
++}
+diff -ruN a/lines.blood b/lines.blood
+--- a/lines.blood
++++ b/lines.blood
+@@ -90,9 +90,9 @@
+     piece: goldfish.ids.CardId,
+     tables: Tables,
+     zones: Zones,
+-    library: Vec<goldfish.ids.CardId>,
++    library: Library,
+ ) -> Whereabouts {
+-    if library.contains(piece) { return .Library }
++    if library.holds(piece) { return .Library }
+     if zones.out.contains(piece) || piece == tables.commander { return .Elsewhere }
+     .Graveyard
+ }
+@@ -178,7 +178,7 @@
+ pub fn combo_costs(
+     tables: Tables,
+     zones: Zones,
+-    library: Vec<goldfish.ids.CardId>,
++    library: Library,
+     mut lacking: Lacking,
+     mut costs: Vec<Cost>,
+     mut trace: Trace,
+@@ -234,7 +234,7 @@
+     line: ComboLine,
+     tables: Tables,
+     zones: Zones,
+-    library: Vec<goldfish.ids.CardId>,
++    library: Library,
+     mut lacking: Lacking,
+     mut trace: Trace,
+ ) -> bool {
+@@ -267,7 +267,7 @@
+ pub fn assembly_costs(
+     line: AssemblyLine,
+     zones: Zones,
+-    library: Vec<goldfish.ids.CardId>,
++    library: Library,
+     mut lacking: Lacking,
+     mut costs: Vec<Cost>,
+     mut trace: Trace,
+@@ -277,26 +277,18 @@
+     lacking.open.clear()
+     for place in 0..line.slots.len() {
+         trace.searches.slots += 1
+-        if !line.slots[place].members.any({ card => zones.hand.contains(card) || zones.out.contains(card) }) {
++        let members = line.slots[place].members
++        if !members.meets(zones.hand) && !members.meets(zones.out) {
+             lacking.open.push(place)
+         }
+     }
+-    if !lacking.open.is_empty() {
+-        let there = set_of(library)
+-        for index in 0..lacking.open.len() {
+-            for fetch in line.slots[lacking.open[index]].fetches {
+-                if zones.hand.contains(fetch.tutor) && there.contains(fetch.member) {
+-                    lacking.ways.push(Way { cost: fetch.cost, card: .Some(fetch.tutor) })
+-                }
++    for index in 0..lacking.open.len() {
++        for fetch in line.slots[lacking.open[index]].fetches {
++            if zones.hand.contains(fetch.tutor) && library.holds(fetch.member) {
++                lacking.ways.push(Way { cost: fetch.cost, card: .Some(fetch.tutor) })
+             }
+-            if !lacking.close() { return }
+         }
++        if !lacking.close() { return }
+     }
+     lacking.cheapest(Cost.nothing(), mut costs, mut trace)
+-}
+-
+-priv fn set_of(cards: Vec<goldfish.ids.CardId>) -> goldfish.ids.CardSet {
+-    let set = goldfish.ids.CardSet.new()
+-    for card in cards { set.insert(card) }
+-    set
+ }
+diff -ruN a/main.blood b/main.blood
+--- a/main.blood
++++ b/main.blood
+@@ -64,7 +64,7 @@
+ /// The games of one chunk.
+ priv fn play(tables: Tables, deals: goldfish.wire.Deals, trace: goldfish.wire.Trace) -> Records fails { Refusal } {
+     let dealer = Dealer.new(deals, tables)?
+-    let game = Game.new(trace)
++    let game = Game.new(tables, trace)
+     let records = Records.new()
+     for _ in 0..deals.games() {
+         game.play(tables, deals, mut dealer, mut records)?
+diff -ruN a/tables.blood b/tables.blood
+--- a/tables.blood
++++ b/tables.blood
+@@ -179,7 +179,7 @@
+ 
+ /// It is filled by a member in the hand or out, or by one of the fetches.
+ pub struct Slot {
+-    pub members: Vec<goldfish.ids.CardId>
++    pub members: goldfish.ids.CardSet
+     pub fetches: Vec<Fetch>
+ }
+ 
+@@ -300,6 +300,9 @@
+     pub numbers: goldfish.ids.Numbers
+     /// Every copy, in the decklist's order.
+     pub decklist: Vec<goldfish.ids.CardId>
++    /// Of those, by card, its copies; and the cards that there are any of.
++    pub copies: goldfish.ids.CardTable<u32>
++    pub deck: goldfish.ids.CardSet
+     /// By card.
+     pub reducers: Vec<Reducer>
+     pub every_type: goldfish.ids.CardSet
+@@ -363,6 +366,9 @@
+     if given.combo_lines is .Some(combos) {
+         for combo in combos { combo_lines.push(combo_line_of(numbers, combo)?) }
+     }
++    let decklist = cards_at(numbers, given.decklist)?
++    let copies = numbers.table(Vec.filled(numbers.len(), 0u32))
++    for card in decklist { copies.set(card, copies.at(card).to_owned() + 1) }
+     let tables = Tables {
+         turns: given.turns,
+         lethal_damage: given.lethal_damage,
+@@ -371,7 +377,9 @@
+         commander_colours: colours_of(given.commander_colours)?,
+         cards,
+         numbers,
+-        decklist: cards_at(numbers, given.decklist)?,
++        decklist,
++        copies,
++        deck: card_set(numbers, given.decklist)?,
+         reducers,
+         every_type: card_set(numbers, given.every_type_cards)?,
+         lines,
+@@ -652,7 +660,7 @@
+ ) -> AssemblyLine fails { Refusal } {
+     let slots: Vec<Slot> = []
+     for members in given.slots {
+-        slots.push(Slot { members: cards_at(numbers, members)?, fetches: [] })
++        slots.push(Slot { members: card_set(numbers, members)?, fetches: [] })
+     }
+     if given.fetches is .Some(by_slot) {
+         if by_slot.len() != slots.len() {

@@ -58,19 +58,19 @@ STAGES = {
                        "ee9535ea83bc6379a93f12ac36675e0c20af2f6b"),
     # The same games, payments and tries; the library is looked through for an open slot of an assembly line only once
     # a tutor for it is in the hand.
-    FETCHES: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+    FETCHES: run.Stage("16bc5a17", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                        run.EXPERIMENT / "goldfish" / "build" / "fetches-1" / "goldfish",
                        "0ab5f4da606ea4890da89d7f1c0e0ccd82ad5af2"),
     # The same; the hand and the battlefield are read into sets once for all the lines that are priced together.
-    ZONES: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+    ZONES: run.Stage("ce9736f9", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                      run.EXPERIMENT / "goldfish" / "build" / "zones-1" / "goldfish",
                      "a7077519df1278f6fcae6d15b8b6a2c1aa782c3f"),
     # The same; which cards the library holds is kept as they leave it, and asked for a piece or a tutor's card.
-    LIBRARY: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+    LIBRARY: run.Stage("ecc4f5ad", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                        run.EXPERIMENT / "goldfish" / "build" / "library-1" / "goldfish",
                        "dbcaa338cd7e9cd3548c871f9e8047274ed2e91b"),
     # The same; a line's cards are sets, held against those of the hand, the battlefield and the library.
-    SETS: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+    SETS: run.Stage("db131c66", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                     run.EXPERIMENT / "goldfish" / "build" / "sets-1" / "goldfish",
                     "15227df3a7597c6f27ccad90d8fea44cb13675c2"),
 }

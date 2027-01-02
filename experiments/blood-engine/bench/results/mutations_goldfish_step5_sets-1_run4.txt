@@ -1,0 +1,19 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_label.py sets-1 'no edit' 'the last missing piece first' 'the last open slot first' "the last line of the turn's end first"
+Settings: 320 games, 2 random decks a draw; untimed; three edits more, of the order that pieces, slots and lines are gone through in
+Fri Jan  1 19:13:03 UTC 2027
+19:13  up 15 days, 10:13, 13 users, load averages: 34.43 36.10 33.00
+no edit: SURVIVES
+      627 passed, 6712 deselected in 150.00s (0:02:29)
+the last missing piece first: fails at an assertion
+      1 failed, 96 passed, 6712 deselected in 39.03s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[sets-1-zada-hedron-grinder]: AssertionError: chunk 0, game 1 assert Game(shuffles..._compared=0))) == Game(shuffles..._compared=0))) Omitting 3 identical items, use -vv to show Differing attributes: ['work'] Drill down into differing attribute w
+the last open slot first: fails at an assertion
+      1 failed, 96 passed, 6712 deselected in 46.22s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[sets-1-zada-hedron-grinder]: AssertionError: chunk 0, game 1 assert Game(shuffles..._compared=0))) == Game(shuffles..._compared=0))) Omitting 3 identical items, use -vv to show Differing attributes: ['work'] Drill down into differing attribute w
+the last line of the turn's end first: fails at an assertion
+      1 failed, 96 passed, 6712 deselected in 51.81s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[sets-1-zada-hedron-grinder]: AssertionError: chunk 1, game 15 assert Game(shuffles..._compared=0))) == Game(shuffles..._compared=0))) Omitting 3 identical items, use -vv to show Differing attributes: ['work'] Drill down into differing attribute
+Exit code: 0
+Fri Jan  1 19:18:17 UTC 2027
+19:18  up 15 days, 10:19, 14 users, load averages: 24.66 31.32 32.44
+Afterwards: names of temporary files masked, spaces at the ends of lines cut.

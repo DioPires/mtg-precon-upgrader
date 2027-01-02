@@ -1,0 +1,101 @@
+diff -ru a/game.blood b/game.blood
+--- a/game.blood
++++ b/game.blood
+@@ -214,13 +214,15 @@
+     while game.cast_one(tables) {}
+     if tables.hatch_engine is .Some(engine) { game.hatch(tables, engine, turn) }
+     game.attack(tables, turn)
+-    if !tables.combo_lines.is_empty() && !game.combo_ready {
+-        game.price_combos(tables, .None)
++    let combo_open = game.combo_is_open(tables)
++    let zones = Zones.of(game.board, game.hand, .None, turn, combo_open)
++    if combo_open {
++        game.price_combos(tables, zones)
+         game.combo_ready = game.pays_one()
+     }
+     for index in 0..tables.lines.len() {
+         if game.assembled[index] != 0 { continue }
+-        game.price_assembly(tables, index, .None)
++        game.price_assembly(tables, index, zones)
+         if game.pays_one() { game.assembled[index] = turn }
+     }
+ }
+@@ -545,20 +547,22 @@
+ 
+ // --- The lines ---
+ 
+-/// Leaves in `game.costs` what completes a combo line now. `cast`: a spell that is taken
+-/// for one on the battlefield.
+-priv fn Game.price_combos(mut game: Game, tables: Tables, cast: Option<goldfish.ids.CardId>) {
++/// Whether the deck has combo lines and none was ready yet.
++priv fn Game.combo_is_open(game: Game, tables: Tables) -> bool {
++    !tables.combo_lines.is_empty() && !game.combo_ready
++}
++
++/// Leaves in `game.costs` what completes a combo line now.
++priv fn Game.price_combos(mut game: Game, tables: Tables, zones: Zones) {
+     game.trace.combo_checks += 1
+     game.costs.clear()
+-    let zones = Zones.of(game.board, game.hand, cast, game.pool.turn, true)
+     combo_costs(tables, zones, game.library, mut game.lacking, mut game.costs, mut game.trace)
+ }
+ 
+ /// The same for one of the assembly lines.
+-priv fn Game.price_assembly(mut game: Game, tables: Tables, line: u64, cast: Option<goldfish.ids.CardId>) {
++priv fn Game.price_assembly(mut game: Game, tables: Tables, line: u64, zones: Zones) {
+     game.trace.assembly_checks += 1
+     game.costs.clear()
+-    let zones = Zones.of(game.board, game.hand, cast, game.pool.turn, false)
+     assembly_costs(tables.lines[line], zones, game.library, mut game.lacking, mut game.costs, mut game.trace)
+ }
+ 
+@@ -583,13 +587,15 @@
+ ) {
+     // Python prices every line, and then asks the pool for each.
+     game.gates.clear()
+-    if !tables.combo_lines.is_empty() && !game.combo_ready {
+-        game.price_combos(tables, cast)
++    let combo_open = game.combo_is_open(tables)
++    let zones = Zones.of(game.board, game.hand, cast, game.pool.turn, combo_open)
++    if combo_open {
++        game.price_combos(tables, zones)
+         game.gates.add(game.costs)
+     }
+     for line in 0..tables.lines.len() {
+         if game.assembled[line] != 0 { continue }
+-        game.price_assembly(tables, line, cast)
++        game.price_assembly(tables, line, zones)
+         game.gates.add(game.costs)
+     }
+     game.reached.clear()
+diff -ru a/lines.blood b/lines.blood
+--- a/lines.blood
++++ b/lines.blood
+@@ -281,22 +281,13 @@
+             lacking.open.push(place)
+         }
+     }
+-    if !lacking.open.is_empty() {
+-        let there = set_of(library)
+-        for index in 0..lacking.open.len() {
+-            for fetch in line.slots[lacking.open[index]].fetches {
+-                if zones.hand.contains(fetch.tutor) && there.contains(fetch.member) {
+-                    lacking.ways.push(Way { cost: fetch.cost, card: .Some(fetch.tutor) })
+-                }
++    for index in 0..lacking.open.len() {
++        for fetch in line.slots[lacking.open[index]].fetches {
++            if zones.hand.contains(fetch.tutor) && library.contains(fetch.member) {
++                lacking.ways.push(Way { cost: fetch.cost, card: .Some(fetch.tutor) })
+             }
+-            if !lacking.close() { return }
+         }
++        if !lacking.close() { return }
+     }
+     lacking.cheapest(Cost.nothing(), mut costs, mut trace)
+-}
+-
+-priv fn set_of(cards: Vec<goldfish.ids.CardId>) -> goldfish.ids.CardSet {
+-    let set = goldfish.ids.CardSet.new()
+-    for card in cards { set.insert(card) }
+-    set
+ }

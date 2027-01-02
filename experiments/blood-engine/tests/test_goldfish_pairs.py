@@ -7,7 +7,9 @@ file ``compare.py``'s (tests/test_bench.py).
 """
 
 import json
+import os
 import re
+import signal
 import subprocess
 import sys
 
@@ -79,6 +81,35 @@ def test_the_command_line_reports_every_deck_that_both_play_with_its_control(tmp
         # Another deck is another game, and has records of its own.
         assert len({deck["records_sha256"] for deck in report["decks"]}) == len(decks)
         assert done.stdout.count("the answers are the same bytes") == len(decks)
+
+
+@pytest.mark.parametrize("name", ["TERM", "INT"])
+def test_a_run_that_is_stopped_tells_the_samples_it_had(monkeypatch, tmp_path, capsys, name):
+    """The binary sends the signal as its third sample begins; the deck is in no results file yet."""
+    def unheard(*_):
+        pytest.fail("nobody hears the signal")
+    ran = tmp_path / "ran"
+    # A shell starts what it runs in the background with Ctrl-C ignored, and Python leaves it so.
+    left = {signal.SIGTERM: signal.signal(signal.SIGTERM, unheard),
+            signal.SIGINT: signal.signal(signal.SIGINT, signal.default_int_handler)}
+    stops = listed(monkeypatch, tmp_path / "stops",
+                   f'echo >> "{ran}"; [ $(wc -l < "{ran}") = 3 ] && kill -{name} {os.getpid()}; exec "$GOLDFISH"')
+    try:
+        with pytest.raises(KeyboardInterrupt) if name == "INT" else pytest.raises(SystemExit, match="^stopped$"):
+            monkeypatch.setattr(sys, "argv", ["goldfish_pairs.py", "--before", stops, "--now", stops, "--games", "32",
+                                              "--json", str(tmp_path / "pairs.json")])
+            goldfish_pairs.main()
+        assert signal.getsignal(signal.SIGTERM) is unheard      # the one before it again
+    finally:
+        for number, handler in left.items():
+            signal.signal(number, handler)
+    last = capsys.readouterr().out.splitlines()[-1:]
+    assert last and last[0].startswith('{"deck": ')
+    told = json.loads(last[0])
+    assert told["deck"] == "anvil-chorus"
+    assert [(each["pair"], each["kind"], each["side"]) for each in told["samples before it stopped"]] == [
+        (0, "change", "before"), (0, "change", "now")]
+    assert all(each["cycles"] > 10**6 for each in told["samples before it stopped"])
 
 
 def test_both_are_asked_for_figures(monkeypatch, tmp_path):

@@ -1,0 +1,21 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_label.py library-1 'no edit' 'a card that hatches is held on' 'the topmost card fills the place of one that is taken' 'a card put under it is not counted, and no count stops it' 'another library counts on from the one before, and no count stops it'
+Settings: 320 games, 2 random decks a draw; untimed; the edit that runs 1 and 2 let stand, with the test written for it, one edit more, and the two that stop the binary with the count that stops it going round
+Fri Jan  1 19:02:56 UTC 2027
+19:02  up 15 days, 10:03, 13 users, load averages: 28.86 29.27 24.92
+no edit: SURVIVES
+      639 passed, 6700 deselected in 206.15s (0:03:26)
+a card that hatches is held on: fails at an assertion
+      1 failed, 505 passed, 6700 deselected in 118.78s (0:01:58)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_line_s_card_that_hatches_and_is_no_permanent_is_gone_from_the_library[library-1-1-turns0]: AssertionError: assert ['can 1:m::: ...: 0 yes', ...] == ['can 1:m::: ...: 0 yes', ...] At index 15 diff: 'can 2:m::: 0W no' != 'can 3:m::: 30 no' Left contains 26 more items, first extra item: 'can 5:c::: 0W no' Use
+a card put under it is not counted, and no count stops it: SURVIVES
+      639 passed, 6700 deselected in 186.24s (0:03:06)
+another library counts on from the one before, and no count stops it: fails at an assertion
+      1 failed, 28 passed, 6700 deselected in 40.42s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_deck_drawn_at_random[library-1-zada-hedron-grinder-with_lines-0]: AssertionError: chunk 0 assert "dict{'lands'...ssembled':[]}" == "dict{'lands'...ssembled':[]}" Skipping 3186 identical leading characters in diff, use -v to show Skipping 37 identical trailing characters in diff, us
+the topmost card fills the place of one that is taken: fails at an assertion
+      1 failed, 6700 deselected in 6.72s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[library-1-anvil-chorus]: AssertionError: chunk 0 assert {'lands': [{'...]}, ...], ...} == {} Left contains 8 more items: {'available_mana': [{'counts': [54, 6], 'values': [1, 3]}, {'counts': [46, 8, 6], 'values': [2, 3, 4]}, {'counts': [1, 4
+Exit code: 0
+Fri Jan  1 19:13:03 UTC 2027
+19:13  up 15 days, 10:13, 13 users, load averages: 34.43 36.10 33.00
+Afterwards: names of temporary files masked, spaces at the ends of lines cut.

@@ -49,8 +49,8 @@ import goldfish_run
 import run
 from goldfish_records import GOLDFISH_GAMES, RANDOM_DECKS, published
 from goldfish_tables import (
-    MOST, AssemblyLine, CombatModifiers, ComboLine, Fetch, HasteSources, NeedsLandType, Piece, Reducer, Tables,
-    TokenMaker, tables_of)
+    MOST, AssemblyLine, CombatModifiers, ComboLine, Fetch, HasteSources, HatchEngine, NeedsLandType, Piece, Reducer,
+    Tables, TokenMaker, tables_of)
 from goldfish_wire import TURN_FIELDS, Dealt, Game, Orders, Request, Seeded, Start, encode, request_of
 
 DECKS = {deck_id: goldfish_reference.load(deck_id) for deck_id in goldfish_run.PLAYS[goldfish_run.BROODFIRE]}
@@ -323,16 +323,18 @@ def one_hand(binary, hand: list[int], cards: dict[int, dict], **changes) -> list
 
 
 def game_of_a_hand(binary, hand: list[int], cards: dict[int, dict], library: list[int] | None = None,
-                   **changes) -> Game:
+                   mulligans: bool = False, **changes) -> Game:
     """A game from a hand and no library, or this one, whose last card is its top, of cards of which only what is said
-    is not the Stoic Farmer's (or the Plains' and the commander's own): Python's, which the binary gives."""
+    is not the Stoic Farmer's (or the Plains' and the commander's own): Python's, which the binary gives. With
+    ``mulligans`` the seven cards are drawn three times, each time the same, and one of them is put under."""
     own = {PLAINS, TABLES.commander}
     said = {number: replace(TABLES.cards[number if number in own else STOIC], name=TABLES.cards[number].name, **values)
             for number, values in cards.items()}
     nothing = dict(reducers=[], convoke=[], every_type_cards=[], assembly_lines=[])
     changed = replace(TABLES, cards=[said.get(number, card) for number, card in enumerate(TABLES.cards)],
                       decklist=hand + (library or []), **nothing | changes)
-    deal = Dealt(games=[Start(hand=hand, library=library or [])])
+    deal = (Orders(games=[[library + hand] * 3]) if mulligans else
+            Dealt(games=[Start(hand=hand, library=library or [])]))
     with goldfish_fields.playing_from(changed) as deck:
         games, _ = goldfish_reference.play(deck, deal, "full")
     found = goldfish_run.played(binary, request_of(changed, [deal], "full")).answer.chunks[0][0]
@@ -614,8 +616,15 @@ def test_a_way_to_complete_a_line_that_a_later_one_betters_is_left_out(with_line
         "30", "2W", "2W"]
 
 
-@pytest.mark.parametrize("hand, library, turns", [(1, [], set()), (0, [1], set()), (0, [1, 1], {1}), (0, [0, 1], {1})],
-                         ids=["dealt", "drawn", "drawn with a second copy left", "left"])
+def turns_that_ask_for(game: Game, cost: str) -> set[int]:
+    """The turns in which the pool is asked whether it can pay this."""
+    return {int(question.split(" ")[1].split(":")[0]) for question in game.work.questions
+            if question.startswith("can") and question.split(" ")[2] == cost}
+
+
+@pytest.mark.parametrize("hand, library, turns", [
+    (1, [], set()), (0, [1], set()), (0, [1, 1], {1}), (0, [0, 1], {1}), (0, [0] * 10 + [1], set(range(1, 11)))],
+    ids=["dealt", "drawn", "drawn with a second copy left", "left", "left to the end"])
 def test_a_line_s_card_that_is_cast_is_looked_for_in_the_library(with_lines, hand, library, turns):
     # The line's one card is a spell for nothing, no permanent: it is cast the turn it is in the hand, and is out of
     # every zone that the line looks in. The tutor for it, {W}, is never paid: no land. The pool is asked for it in
@@ -627,8 +636,33 @@ def test_a_line_s_card_that_is_cast_is_looked_for_in_the_library(with_lines, han
             **{number: dict(cost=replace(FREE, generic=30)) for number in (blank, TABLES.commander)}},
         library=[blank] * 10 + [card if each else blank for each in reversed(library)], assembly_lines=[AssemblyLine(
             slots=[[card]], fetches=[[Fetch(tutor=tutor, member=card, cost=replace(FREE, W=1))]])])
-    assert {int(question.split(" ")[1][0]) for question in game.work.questions
-            if question.startswith("can") and question.split(" ")[2] == "0W"} == turns
+    assert turns_that_ask_for(game, "0W") == turns
+
+
+@pytest.mark.parametrize("copies, mulligans, turns", [(1, False, {1, 2}), (2, False, {1, 2, 3}), (1, True, {1, 2})],
+                         ids=["the last", "one of two", "the last, put under by a mulligan"])
+def test_a_line_s_card_that_hatches_and_is_no_permanent_is_gone_from_the_library(hatching, copies, mulligans, turns):
+    # The line's one card, no permanent, lies third from the top, a second copy at the bottom; or it is drawn with no
+    # land and put under, being the dearest. Its tutor, {W}, is in the hand and no mana is ever made. She, what kills an
+    # Egg and an Egg, for her {T}, cost nothing: one is made and hatches each turn from the second. The pool is asked
+    # for the {W} before it does, and after while a copy is left.
+    card, tutor, outlet, blank = OTHERS
+    dear = dict(cost=replace(FREE, generic=30), is_creature=False)
+    game = game_of_a_hand(
+        hatching, [tutor, outlet, card] + [blank] * 4 if mulligans else [tutor, outlet], {
+            card: dict(cost=FREE, mana_value=9, search=None, is_permanent=False, is_creature=False),
+            tutor: dict(reserved=True), outlet: CREATURE | dict(is_creature=False, combat=0), blank: dear,
+            TABLES.commander: dict(cost=FREE)},
+        library=[card if copies == 2 else blank] + [blank] * 8 + [blank if mulligans else card] + [blank] * 2,
+        mulligans=mulligans, assembly_lines=[AssemblyLine(
+            slots=[[card]], fetches=[[Fetch(tutor=tutor, member=card, cost=replace(FREE, W=1))]])],
+        hatch_engine=HatchEngine(
+            creatures=[card], activation_cost=FREE, most_activations=1, most_hatches=1, instant_outlets=[outlet],
+            limited_outlets=[], combat_outlets=[], sorcery_outlet=None, sorcery_outlet_cost=FREE,
+            sorcery_outlet_draws=0, entry_eggs=[], entry_doubler=None, landfall_eggs=[], token_doublers=[],
+            extra_hatches=[], combat_hatches=[], legendary_doubler=None, untapper=None, untapper_requires=None,
+            untap_step=None, untap_step_activations=0))
+    assert turns_that_ask_for(game, "0W") == turns
 
 
 def test_no_payment_keeps_each_of_two_lines(with_lines):
@@ -1315,3 +1349,19 @@ def test_a_number_becomes_an_id_in_one_place():
     assert times_named("cards_at") == {"tables": 10}
     assert times_named("card_set") == {"tables": 21}
     assert times_named("numbers") == {"deals": 3, "ids": 6, "tables": 87, "trace": 6}     # trace: its own list
+
+
+def test_the_library_is_changed_by_its_own_functions_alone():
+    """A pattern check on the source, as the one above: it counts spellings, and a way around library.blood that is
+    written otherwise passes. `priv` keeps the three fields of a `Library` in the namespace, which every file of the
+    game is in, and not in library.blood, whose functions hold them equal to each other: the compiler holds nothing."""
+    # Not reached end to end: a card put into the one and not into the others gives a wrong answer only where a line
+    # asks for that card. A field under the name that the game has for its library, or the lines for theirs:
+    assert times_named(r"library\.(?:cards|copies|held)(?!\()") == {"library": 17}
+    # The library by itself, not a call of one of its functions: the two that are handed it for the lines' costs.
+    assert times_named(r"\w+\.library(?![.\w])") == {"game": 2}
+    # Its type, as whoever takes one or makes one names it; and who takes one to change it.
+    assert times_named("Library") == {"library": 20, "game": 2, "lines": 3}
+    assert times_named(r"mut \w+: Library") == {"library": 6}
+    # A card that is counted out and not taken: the declaration, and the four ways that a card leaves.
+    assert times_named(r"leaves(?=\()") == {"library": 5}

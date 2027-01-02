@@ -5,8 +5,8 @@ Medians over the runs (least to most). Then, counted across the groups: sorting;
 grown and freed, counts of references, the system's allocator and memmove). Then the 15 functions of the port with the
 most samples in themselves and in the library's functions they call, and what of that is the library's. With --lto
 thin a function that was put into its caller is not told apart, so the groups are to be read off plain. `Pool`'s
-functions are each filed by name, and a function of the port in no group stops the script (exit 1, after the tables),
-so that a new one is not filed by the name of its type; a new function of `Game`, `Board`, `Search` or another type
+and `Library`'s functions are each filed by name, and a function of the port in no group stops the script (exit 1,
+after the tables), so that a new one is not filed by the name of its type; a new function of `Game`, `Board`, `Search` or another type
 that has a pattern of its own is still taken by that pattern."""
 import collections, gzip, re, statistics, sys, tempfile
 from pathlib import Path
@@ -22,7 +22,7 @@ GROUPS = [
      r"sort_kinds|kind_of|preference|is_from_a_used_source)|Payments\..*|Alike\..*|"
      r"Game\.(pay|pay_for|can_cast|is_payable|pay_with_tap)"),
     ("lines and assembly", r"combo_costs|assembly_costs|Zones\..*|Lacking\..*|ComboLine\..*|whereabouts|fixed_cost|"
-     r"set_of|Game\.price_.*"),
+     r"set_of|Game\.(price_.*|combo_is_open)"),
     ("holds", r"Game\.(find_holds|join|pays_one|engine_hold_cost|hold_for_engine)|Holds\..*"),
     ("hatches", r"Game\.(hatch.*|activate|kill_eggs|untapped_outlet|taps_outlet|run_hatches|engine_state|"
      r"commander_there|has_static_haste|gives_haste|on_entered|commander_entered|lay_landfall_eggs|"
@@ -35,12 +35,12 @@ GROUPS = [
     ("lands: played, searched, scored",
      r"Game\.(play_land|land_play_score|crack|found_enters_tapped|take_land|best_land)|"
      r"land_score|LandScore\..*|Board\.(enters_tapped|land_colours|put_land|looks_for)"),
-    ("set-up: shuffle, hands, a chunk's state", r"Dealer\..*|Game\.(new|mulligan|should_mulligan|card_to_bottom)|"
+    ("set-up: shuffle, hands, a chunk's state", r"Dealer\..*|Library\.(new|begin)|Game\.(new|mulligan|should_mulligan|card_to_bottom)|"
      r"(Pool|Search|Payments|Board|Trace|Records)\.new"),
     ("the answer written", r"Records\.write.*|Turn\.write"),
     ("the request read, the tables made", r"wire\..*|Tables\..*|.*\.read"),
     ("the rest of a game", r"Game\..*|Board\..*|Trace\..*|Searches\..*|Records\..*|Colours\..*|Cost\..*|Card.*|Permanent\..*|total|"
-     r".*\.trace\..*|play"),
+     r".*\.trace\..*|play|Library\.(draw|take|dig|put_under|leaves|cards|held)"),
 ]
 SORTS = re.compile(r"std\.(slice\.sort|sort_|merge_|insertion_sort)")
 MEMORY = re.compile(r"std\.rt\.(buf_|cache_|alloc|free)|__blood_(retain|drop)|.*(malloc|realloc|calloc)|_?free|"

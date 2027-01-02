@@ -14,6 +14,8 @@ import outcome
 BLOOD = Path.home() / ".blood/bin/blood"
 MANA = "Ranked { key: "
 CHOICES = "    search.choices.sort_by { a, b => a.combat.cmp(b.combat) }\n"
+# A count of copies that goes under nothing stops the binary: here it goes round, so that a test has to tell.
+NO_TRAP = (("library", "at(card).to_owned() - 1\n", "at(card).to_owned().wrapping_sub(1)\n"),)
 EDITS = {
     "strict-1": {
         "no edit": (),
@@ -193,6 +195,11 @@ EDITS = {
         "another library holds what the one before did": (("library", "    library.held = tables.deck\n", ""),),
         "another library counts on from the one before": (
             ("library", "    library.copies.become(tables.copies)\n", ""),),
+        "a card put under it is not counted, and no count stops it": (
+            ("library", "    library.copies.set(card, library.copies.at(card).to_owned() + 1)\n", ""), *NO_TRAP),
+        "another library counts on from the one before, and no count stops it": (
+            ("library", "    library.copies.become(tables.copies)\n", ""),
+            ("library", "at(card).to_owned() + 1)\n", "at(card).to_owned().wrapping_add(1))\n"), *NO_TRAP),
         "the hand that is dealt is held": (("library", "    for card in out { library.leaves(card) }\n", ""),),
         "the cards passed over by a hatch are lost": (
             ("library", "    passed.append_copy(library.cards)\n    library.cards = move passed\n", ""),),
@@ -202,6 +209,10 @@ EDITS = {
         "the topmost card passed over lies highest": (
             ("library", "    passed.append_copy(library.cards)\n",
              "    passed.reverse()\n    passed.append_copy(library.cards)\n"),),
+        "the topmost card fills the place of one that is taken": (
+            ("library", "    if library.cards.try_remove(place) is .Some(card) { library.leaves(card) }\n",
+             "    let last = library.cards.len() - 1\n    library.cards.swap(place, last)\n"
+             "    if library.cards.try_pop() is .Some(card) { library.leaves(card) }\n"),),
     },
     "sets-1": {
         "no edit": (),
@@ -248,6 +259,17 @@ EDITS = {
             ("lines", "        for supply in piece.supplies {\n",
              "        for back in 1..=piece.supplies.len() {\n"
              "            let supply = piece.supplies[piece.supplies.len() - back]\n"),),
+        "the last missing piece first": (
+            ("lines", "    for piece in line.pieces {\n        if !missing.contains(piece.card) { continue }\n",
+             "    for back in 1..=line.pieces.len() {\n"
+             "        let piece: view Piece = line.pieces[line.pieces.len() - back]\n"
+             "        if !missing.contains(piece.card) { continue }\n"),),
+        "the last open slot first": (
+            ("lines", "line.slots[lacking.open[index]]", "line.slots[lacking.open[lacking.open.len() - 1 - index]]"),),
+        "the last line of the turn's end first": (
+            ("game", "    for index in 0..tables.lines.len() {\n        if game.assembled[index] != 0 { continue }\n",
+             "    for back in 1..=tables.lines.len() {\n        let index = tables.lines.len() - back\n"
+             "        if game.assembled[index] != 0 { continue }\n"),),
         "a slot is filled from the hand alone": (
             ("lines", "if !members.meets(zones.hand) && !members.meets(zones.out) {",
              "if !members.meets(zones.hand) {"),),

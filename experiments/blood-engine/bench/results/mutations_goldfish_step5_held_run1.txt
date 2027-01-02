@@ -1,0 +1,106 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_held.py
+Settings: what each new check fails on: the source test of the library, the stopped run, the turns of the questions; untimed; host and temporary names masked
+Sat Jan  2 00:05:37 UTC 2027
+ 0:05  up  1:24, 14 users, load averages: 8.50 9.15 8.82
+no edit:
+  exit code 0; 1 passed, 9855 deselected in 1.36s
+  exit code 0; 2 passed, 13 deselected in 0.86s
+  exit code 0; 5 passed, 9851 deselected in 1.72s
+a field is written from another file:
+  exit code 1; 1 failed, 9855 deselected in 1.24s
+      E   AssertionError: assert {'library': 17, 'game': 1} == {'library': 17}
+      E
+      E     Omitting 1 identical items, use -vv to show
+      E     Left contains 1 more item:
+      E     {'game': 1}
+      E     Use -v to get more diff
+      FAILED tests/test_goldfish_blood.py::test_the_library_is_changed_by_its_own_functions_alone - AssertionError: assert {'library': 17, 'game': 1} == {'library': 17}
+the library under another name:
+  exit code 1; 1 failed, 9855 deselected in 1.22s
+      E   AssertionError: assert {'game': 3} == {'game': 2}
+      E
+      E     Differing items:
+      E     {'game': 3} != {'game': 2}
+      E     Use -v to get more diff
+      FAILED tests/test_goldfish_blood.py::test_the_library_is_changed_by_its_own_functions_alone - AssertionError: assert {'game': 3} == {'game': 2}
+a field is read from another file:
+  exit code 1; 1 failed, 9855 deselected in 1.55s
+      E   AssertionError: assert {'lines': 1, 'library': 17} == {'library': 17}
+      E
+      E     Omitting 1 identical items, use -vv to show
+      E     Left contains 1 more item:
+      E     {'lines': 1}
+      E     Use -v to get more diff
+      FAILED tests/test_goldfish_blood.py::test_the_library_is_changed_by_its_own_functions_alone - AssertionError: assert {'lines': 1, 'library': 17} == {'library': 17}
+a function of another file that empties one:
+  exit code 1; 1 failed, 9855 deselected in 1.26s
+      E   AssertionError: assert {'hatch': 1, ...20, 'game': 2} == {'library': 2...2, 'lines': 3}
+      E
+      E     Omitting 3 identical items, use -vv to show
+      E     Left contains 1 more item:
+      E     {'hatch': 1}
+      E     Use -v to get more diff
+      FAILED tests/test_goldfish_blood.py::test_the_library_is_changed_by_its_own_functions_alone - AssertionError: assert {'hatch': 1, ...20, 'game': 2} == {'library': 2...2, 'lines': 3}
+a card is counted out from another file:
+  exit code 1; 1 failed, 9855 deselected in 1.27s
+      E   AssertionError: assert {'library': 5, 'game': 1} == {'library': 5}
+      E
+      E     Omitting 1 identical items, use -vv to show
+      E     Left contains 1 more item:
+      E     {'game': 1}
+      E     Use -v to get more diff
+      FAILED tests/test_goldfish_blood.py::test_the_library_is_changed_by_its_own_functions_alone - AssertionError: assert {'library': 5, 'game': 1} == {'library': 5}
+a card that hatches is not counted out:
+  exit code 1; 1 failed, 9855 deselected in 1.29s
+      E   AssertionError: assert {'library': 4} == {'library': 5}
+      E
+      E     Differing items:
+      E     {'library': 4} != {'library': 5}
+      E     Use -v to get more diff
+      FAILED tests/test_goldfish_blood.py::test_the_library_is_changed_by_its_own_functions_alone - AssertionError: assert {'library': 4} == {'library': 5}
+the lines are handed the library to change:
+  exit code 1; 1 failed, 9855 deselected in 1.24s
+      E   AssertionError: assert {'lines': 1, 'library': 6} == {'library': 6}
+      E
+      E     Omitting 1 identical items, use -vv to show
+      E     Left contains 1 more item:
+      E     {'lines': 1}
+      E     Use -v to get more diff
+      FAILED tests/test_goldfish_blood.py::test_the_library_is_changed_by_its_own_functions_alone - AssertionError: assert {'lines': 1, 'library': 6} == {'library': 6}
+the handler before it is not put back:
+  exit code 1; 2 failed, 13 deselected in 0.80s
+      E   assert <function in_pairs.<locals>.<lambda> at 0x1099442c0> is <function test_a_run_that_is_stopped_tells_the_samples_it_had.<locals>.unheard at 0x10974d300>
+      E    +  where <function in_pairs.<locals>.<lambda> at 0x1099442c0> = <function getsignal at 0x108e111c0>(<Signals.SIGTERM: 15>)
+      E    +    where <function getsignal at 0x108e111c0> = signal.getsignal
+      E    +    and   <Signals.SIGTERM: 15> = signal.SIGTERM
+      E   assert <function in_pairs.<locals>.<lambda> at 0x109a5e520> is <function test_a_run_that_is_stopped_tells_the_samples_it_had.<locals>.unheard at 0x10974dee0>
+      E    +  where <function in_pairs.<locals>.<lambda> at 0x109a5e520> = <function getsignal at 0x108e111c0>(<Signals.SIGTERM: 15>)
+      E    +    where <function getsignal at 0x108e111c0> = signal.getsignal
+      E    +    and   <Signals.SIGTERM: 15> = signal.SIGTERM
+      FAILED tests/test_goldfish_pairs.py::test_a_run_that_is_stopped_tells_the_samples_it_had[TERM] - assert <function in_pairs.<locals>.<lambda> at 0x1099442c0> is <function test_a_run_that_is_stopped_tells_the_samples_it_had.<locals>.unheard at 0x10974d300>
+      FAILED tests/test_goldfish_pairs.py::test_a_run_that_is_stopped_tells_the_samples_it_had[INT] - assert <function in_pairs.<locals>.<lambda> at 0x109a5e520> is <function test_a_run_that_is_stopped_tells_the_samples_it_had.<locals>.unheard at 0x10974dee0>
+the samples of a deck that is stopped are not told:
+  exit code 1; 2 failed, 13 deselected in 0.80s
+      E   assert (['threads: 1'] and False)
+      E    +  where False = <built-in method startswith of str object at 0x10b6ed130>('{"deck": ')
+      E    +    where <built-in method startswith of str object at 0x10b6ed130> = 'threads: 1'.startswith
+      E   assert (['threads: 1'] and False)
+      E    +  where False = <built-in method startswith of str object at 0x10bbc4270>('{"deck": ')
+      E    +    where <built-in method startswith of str object at 0x10bbc4270> = 'threads: 1'.startswith
+      FAILED tests/test_goldfish_pairs.py::test_a_run_that_is_stopped_tells_the_samples_it_had[TERM] - assert (['threads: 1'] and False)
+      FAILED tests/test_goldfish_pairs.py::test_a_run_that_is_stopped_tells_the_samples_it_had[INT] - assert (['threads: 1'] and False)
+SIGTERM is not heard:
+  exit code 1; 1 failed, 1 passed, 13 deselected in 0.85s
+      E   Failed: nobody hears the signal
+      FAILED tests/test_goldfish_pairs.py::test_a_run_that_is_stopped_tells_the_samples_it_had[TERM] - Failed: nobody hears the signal
+a turn is read as its first digit:
+  exit code 1; 1 failed, 4 passed, 9851 deselected in 1.47s
+      E   assert {1, 2, 3, 4, 5, 6, ...} == {1, 2, 3, 4, 5, 6, ...}
+      E
+      E     Extra items in the right set:
+      E     10
+      E     Use -v to get more diff
+      FAILED tests/test_goldfish_blood.py::test_a_line_s_card_that_is_cast_is_looked_for_in_the_library[sets-1-left to the end] - assert {1, 2, 3, 4, 5, 6, ...} == {1, 2, 3, 4, 5, 6, ...}
+Exit code: 0
+Sat Jan  2 00:06:01 UTC 2027
+ 0:06  up  1:24, 14 users, load averages: 7.11 8.80 8.70

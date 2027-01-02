@@ -27,11 +27,13 @@ are told, not refused: the contract gives an object's keys no order. macOS only:
 """
 
 import argparse
+import json
 import math
 import os
 import random
 import re
 import resource
+import signal
 import statistics
 import subprocess
 import sys
@@ -162,24 +164,33 @@ def in_pairs(deck_id: str, pairs: int, labels: dict[str, str], play: Callable[[s
     """The deck's samples in the order of the schedule and what they say: ``play``
     gives a label's sample and its records, of which ``fingerprint`` makes the
     digest, once for each of the label's answers. ``told_by`` is what of a sample tells
-    one answer from another."""
+    one answer from another. A deck that stops before its end, by SIGTERM or Ctrl-C too,
+    prints the samples it had as one line of JSON."""
     samples, kept = [], {kind: [] for kind in KINDS}
     answers, records = {label: [] for label in labels.values()}, None    # what tells each label's answers apart
-    for number in range(pairs + 1):
-        for kind, sides in schedule(number):
-            pair = {}
-            for side in sides:
-                label = labels[side]
-                pair[side], played = play(label)
-                samples.append({"pair": number, "warm_up": number == 0, "kind": kind, "side": side, **pair[side]})
-                if pair[side][told_by] not in answers[label]:
-                    answers[label].append(pair[side][told_by])
-                    found = fingerprint(played)
-                    records = records or found
-                    if found != records:
-                        sys.exit(f"{deck_id}: {label} gives other records than the first sample, {labels['before']}'s")
-            if number:
-                kept[kind].append((pair["before"], pair[KINDS[kind]]))
+    heard = signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped"))
+    try:
+        for number in range(pairs + 1):
+            for kind, sides in schedule(number):
+                pair = {}
+                for side in sides:
+                    label = labels[side]
+                    pair[side], played = play(label)
+                    samples.append({"pair": number, "warm_up": number == 0, "kind": kind, "side": side, **pair[side]})
+                    if pair[side][told_by] not in answers[label]:
+                        answers[label].append(pair[side][told_by])
+                        found = fingerprint(played)
+                        records = records or found
+                        if found != records:
+                            sys.exit(f"{deck_id}: {label} gives other records than the first sample, "
+                                     f"{labels['before']}'s")
+                if number:
+                    kept[kind].append((pair["before"], pair[KINDS[kind]]))
+    except BaseException:       # the results file gets a deck once it is whole: what was measured is told here
+        print(json.dumps({"deck": deck_id, "samples before it stopped": samples}), flush=True)
+        raise
+    finally:
+        signal.signal(signal.SIGTERM, heard)
     return {"records_sha256": records, told_by: answers,
             "same_bytes": len(set().union(*answers.values())) == 1, "figures": figures_of(kept, **figures),
             "samples": samples}
