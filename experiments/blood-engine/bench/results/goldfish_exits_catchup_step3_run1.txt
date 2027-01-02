@@ -1,0 +1,627 @@
+loop      game.blood:95: for _ in tables.lines { game.assembled.push(0) }
+loop      game.blood:102: for turn in 1..=tables.turns {
+loop      game.blood:120: for place in 0..game.hand.len() {
+stops     game.blood:123: return
+          7388: hand.remove(card)  [list.remove takes the first]
+loop      game.blood:151: while game.cast_one(tables)? {}
+loop      game.blood:161: for index in 0..tables.lines.len() {
+stops     game.blood:162: if game.assembled[index] != 0 { continue }
+          11841: if assembly_turn[idx] is not None:  [a line assembled before]
+stops     game.blood:171: let .Some(land) = game.land_to_play(tables) else { return }
+          11099: if land_name:  [no land in the hand]
+loop      game.blood:199: for id in game.hand {
+stops     game.blood:205: if lands.len() < 2 { return only }
+          7474: if len(land_names) < 2:  [no land, or one and its copies: put in no order, so none is placed nor counted there either]
+loop      game.blood:209: for index in 0..game.hand.len() {
+otherwise game.blood:211: if !lands.contains(id) { continue }
+          7471: land_names = ordered_unique(  [no land, or a copy of one placed already: each name once]
+form      game.blood:220: if best is .Some(most) && place <= most { continue }
+          7478: return max(land_names, key=ranks.__getitem__)  [max; no two places are equal, the card being the last of them]
+loop      game.blood:233: for place in 0..game.library.cards().len() {
+otherwise game.blood:235: if !left.contains(id) { continue }
+          7420: legal = [target for target in set(library) if search_may_take(profiles[target], crack, cra  [a copy of a card seen already: the set of the library, whose order the max below does not show]
+stops     game.blood:238: if !search.may_take(card) { continue }
+          7420: legal = [target for target in set(library) if search_may_take(profiles[target], crack, cra  [the filter]
+form      game.blood:241: if best is .Some(most) && found <= most { continue }
+          7421: return max((land_place(target, turn, crack_target_tapped(  [max; no two places are equal]
+stops     game.blood:251: if game.candidates.is_empty() { return false }
+          11183: if not candidates:  [nothing payable: break]
+stops     game.blood:255: if held is .Some(cost) && !game.can_cast(.Nobody, cost) { held = .None }
+          11211: if held is not None and not pool.can_cast(held):  [what the pool cannot pay is not held]
+loop      game.blood:257: for index in 0..game.candidates.len() {
+stops     game.blood:259: let .Some(tapped) = game.pay_for(tables, spell, held) else { continue }
+          11251: if found is None:  [no payment: the next candidate]
+loop      game.blood:262: for id in tapped {
+loop      game.blood:266: for permanent in game.board.permanents {
+loop      game.blood:267: for colours in tables.cards.at(permanent.card).on_cast { game.pool.add(colours) }
+stops     game.blood:276: if tables.hatch_engine is .Some(engine) && !game.commander_out { game.commander_entered(engine) }
+          11392: if commander_play_turn is None:  [the first copy alone]
+loop      game.blood:279: for _ in 0..copies {
+stops     game.blood:283: return true
+          11255: break  [one cast a turn of the loop]
+stops     game.blood:292: if !game.commander_out || spell == tables.commander || !copying.is_spell { return 0 }
+          11310: if (copy_engine is not None and commander_in_play  [the three tests before the count]
+loop      game.blood:306: for place in 0..game.hand.len() {
+stops     game.blood:308: if seen.contains(id) { continue }
+          3400: continue  [ordered_unique]
+stops     game.blood:311: if card.is_land || card.is_interaction || card.reserved { continue }
+          11137: if goldfish_never_casts(name, profile, context) and not ping_finisher_tried(name, profile,  [goldfish_never_casts]
+stops     game.blood:312: if card.copying.is_copied && !game.commander_out { continue }
+          11162: if (copy_engine is not None  [waits for the commander]
+loop      game.blood:324: for option in game.options {
+loop      game.blood:329: for option in game.options {
+loop      game.blood:342: for index in 0..game.ways.len() {
+stops     game.blood:344: if game.can_cast(payer, left) { return true }
+          10795: return any(paying.can_cast(rest) for rest, _, _ in tap_ways(profile, cost))  [any]
+form      game.blood:360: let never_held = spell == tables.commander || card.line_member || card.is_mana_source()
+          10817: for rest, records, tokens in tap_ways(profile, cost):  [a value of the card]
+loop      game.blood:363: for index in 0..game.ways.len() {
+stops     game.blood:369: if game.pay(tables, payer, cost, kept) || any && never_held && game.pay(tables, payer, cost, .Nothin
+          9929: if paid is None and keep and not strict:  [the second try, in find_payment, by the same view of the pool]
+stops     game.blood:370: return .Some(game.ways[index].tapped.clone())
+          10821: return paid, (records, tokens, rest)  [the first way that is paid]
+stops     game.blood:404: if game.board.at(source).tapped { return false }
+          9924: if taps.get("tapped"):  [find_payment: a permanent that is tapped pays no {T}]
+stops     game.blood:409: return false
+          10633: if left is None:  [no payment: nothing changes]
+loop      game.blood:423: for _ in 0..search.to_battlefield { game.take_land(tables, search, true) }
+loop      game.blood:424: for index in 0..game.found.len() {
+stops     game.blood:427: || game.board.enters_tapped(tables, tables.cards.at(land), mut game.trace)
+          9256: return search["entersTapped"] or land_enters_tapped(  [or: the search says so]
+loop      game.blood:432: for _ in 0..search.to_hand { game.take_land(tables, search, false) }
+loop      game.blood:439: for _ in 0..card.draws { game.draw() }
+loop      game.blood:450: for permanent in game.board.permanents {
+stops     game.blood:451: if !triggers.see.contains(permanent.card) || permanent.id == entered { continue }
+          9871: if source["name"] in CREATURE_ENTRY_TRIGGERS and source is not record]  [the filter, of every permanent]
+loop      game.blood:452: for each in triggers.cards {
+stops     game.blood:457: if seeing.is_empty() || !game.board.is_creature(tables, card, mut game.trace) { return }
+          9872: if not sources or not creature_now(profile, permanents, profiles):  [no source, asked before the creature]
+loop      game.blood:459: for each in seeing {
+loop      game.blood:461: for _ in 0..each.draws * times { game.draw() }
+stops     game.blood:474: let .Some(best) = game.best_land(tables, search, to_battlefield) else { return }
+          4870: return None if best_idx is None else library.pop(best_idx)  [no land to find]
+loop      game.blood:492: for place in 0..game.library.cards().len() {
+stops     game.blood:495: if !search.may_take(card) { continue }
+          4864: return search_may_take(profiles[name], ramp_profile, types)  [fits]
+form      game.blood:499: let tapped = to_battlefield && search.enters_tapped
+          4820: tapped = (tapped_test(library[idx]) if tapped_test is not None  [the search's own test, or]
+stops     game.blood:500: || game.board.enters_tapped(tables, card, mut game.trace)
+          4821: else land_enters_tapped(profile["landEntry"], battlefield_lands, permanents,  [the land's entry rule]
+form      game.blood:502: if best is .Some(most) && score <= most { continue }
+          4832: if best_score is None or score > best_score:  [the best so far]
+stops     game.blood:513: !tables.combo_lines.is_empty() && !game.combo_ready
+          11828: if not combo_ready_ever and combo_lines:  [no combo line, or one was ready before; 10589 the same]
+loop      game.blood:532: for index in 0..game.costs.len() {
+stops     game.blood:534: if game.can_cast(.Nobody, cost) { return true }
+          8626: return any(pool.can_cast(cost) for cost in assembly_tutor_cost(  [any; 10608 and 8395 the same]
+loop      game.blood:557: for line in 0..tables.lines.len() {
+stops     game.blood:558: if game.assembled[line] != 0 { continue }
+          10593: if assembly_turn[idx] is not None:  [a line assembled before]
+loop      game.blood:563: for gate in 0..game.gates.len() {
+loop      game.blood:565: for cost in game.gates.at(gate) { game.costs.push(cost) }
+loop      game.blood:581: for line in 0..game.reached.len() {
+loop      game.blood:583: for cost in game.reached.at(line) { game.costs.push(held.plus(cost)) }
+loop      game.blood:593: for line in 0..game.gates.len() { game.reached.add(game.gates.at(line)) }
+loop      game.blood:605: for permanent in game.board.permanents {
+form      game.blood:625: meaningful_board: pressure >= least || threats >= 2 || game.commander_out && pressure + 1 >= least,
+          8805: "meaningfulBoard": 1 if meaningful else 0,  [a value of the record]
+stops     hatch.blood:52: if game.commander_out && commander is .Some(she) && !she.tapped {
+          10523: commander_in_play and commander_play_turn is not None  [the first tests of commander_ready]
+stops     hatch.blood:53: ready = game.eggs.commander_since < game.pool.turn || she.is_ready(game.pool.turn)
+          10525: and (commander_play_turn < turn  [out since an earlier turn, or hasted; the second is read before in Python, a value of her record]
+stops     hatch.blood:54: || game.has_static_haste(tables)
+          10528: and static_haste_active(haste_sources, permanents))))  [the last of the three]
+differs   hatch.blood:57: let outlet = instant_outlet || engine.limited_outlets.meets(out)
+          10536: "outletOnline": instant_outlet or limited_outlet,  [both sets are met in Python (10529, 10530), always; here the second only without the first]
+form      hatch.blood:63: online: ready && outlet,
+          10537: "online": commander_ready and (instant_outlet or limited_outlet),  [a value of two]
+stops     hatch.blood:77: let .Some(sources) = tables.haste_sources else { return false }
+          10527: or (haste_sources is not None  [no haste sources: not asked]
+stops     hatch.blood:80: sources.pairs.any { pair => out.contains(pair.0) && out.contains(pair.1) }
+          9783: return any(set(pair) <= names for pair in haste_sources["staticPairs"])  [any]
+stops     hatch.blood:85: let .Some(sources) = tables.haste_sources else { return false }
+          11508: haste_now = (haste_sources is not None  [no haste sources: not asked]
+stops     hatch.blood:87: game.has_static_haste(tables) || sources.entering.meets(game.board.cards())
+          9792: if static_haste_active(haste_sources, permanents):  [a static one is found: the others are not read]
+stops     hatch.blood:94: if sources.printed.contains(card) || game.gives_haste(tables) {
+          10413: if (name in haste_sources["printedHasteNames"]  [or]
+stops     hatch.blood:98: let .Some(engine) = tables.hatch_engine else { return }
+          10416: if hatch_engine is None:  [no hatch engine]
+loop      hatch.blood:99: for maker in engine.entry_eggs {
+otherwise hatch.blood:100: if maker.0 != card { continue }
+          9846: base = hatch_engine["entryEggNames"].get(name, 0)  [the dict's one entry: a list gone through]
+otherwise hatch.blood:104: if engine.landfall_eggs.contains(card) && !game.eggs.layers.any({ layer => layer.0 == card }) {
+          10419: if name in hatch_engine["landfallEggNames"]:  [setdefault]
+loop      hatch.blood:118: for index in 0..game.eggs.layers.len() {
+stops     hatch.blood:120: if turn > since && game.board.looks_for(goldfish.ids.CardSet.of(maker), mut game.trace.searches.egg_
+          10661: if turn > entry_turn and any(  [and]
+stops     hatch.blood:140: if tables.hatch_engine is .Some(engine) && game.engine_state(tables, engine).online {
+          10550: if hatch_engine is not None and hatch_engine_state()["online"]:  [and]
+stops     hatch.blood:152: let .Some(modifiers) = tables.combat_modifiers else { return .None }
+          10564: if combat_modifiers is None:  [no modifiers; 10552 the same]
+stops     hatch.blood:154: if !modifiers.paid_combat.meets(board.cards()) || board.ready(turn) == 0 { return .None }
+          10568: if (combat_modifiers["paidCombatName"] in board and ready_attackers(permanents, turn)  [and, after the names of the board are gathered (10566); 10553 and 10554 the same]
+stops     hatch.blood:163: if held is .Some(cost) && !game.can_cast(.Nobody, cost) { held = .None }
+          10569: and current_pool.can_cast(cost)):  [the last of the three]
+stops     hatch.blood:175: let untaps = game.eggs.untapper_attached && engine.untapper.meets(state.out)
+          11525: staff_attached = untapper_attached and hatch_engine["untapperName"] in board  [and]
+stops     hatch.blood:176: if state.online && state.commander is .Some(she) {
+          11534: if engine_online:  [online only with her out]
+differs   hatch.blood:177: game.activate(tables, engine, she, untaps && engine.untapper_requires.meets(state.out))?
+          11535: thornbite = (untapper_attached  [three tests in Python; its second, whether the Staff is out, is that of 11525 here, not made anew]
+stops     hatch.blood:179: if game.commander_out && state.outlet && game.eggs.small + game.eggs.tough > 0 {
+          11553: if (commander_in_play and outlet_online  [and]
+stops     hatch.blood:184: if untaps && deaths.main + deaths.in_combat > 0 && state.commander is .Some(she) { game.board.untap(
+          11606: if staff_attached and commander_record is not None and main_deaths + combat_outlet_deaths   [and: values that are there, in another order]
+stops     hatch.blood:190: if state.online && engine.untap_step.meets(out)
+          11627: if (engine_online and hatch_engine["untapStepName"] in board  [and]
+stops     hatch.blood:191: && (engine.instant_outlets.meets(out) || engine.limited_outlets.meets(out)) {
+          11628: and (hatch_engine["instantOutletNames"] & board  [or]
+loop      hatch.blood:219: for activation in 0..most {
+stops     hatch.blood:222: if !game.pay_with_tap(tables, engine.activation_cost, commander)? { break }
+          11545: break  [not paid]
+loop      hatch.blood:240: while game.eggs.small > clamped {
+stops     hatch.blood:242: if !game.pay_ability(tables, engine.sorcery_outlet_cost) { break }
+          11559: and spend(hatch_engine["sorceryOutletCost"], holds(pool, assault_hold(pool)))):  [not paid: the loop's condition]
+loop      hatch.blood:245: for _ in 0..engine.sorcery_outlet_draws { game.draw() }
+stops     hatch.blood:254: let limited: u64 = if outlet is .Some(id) && free > 0 && game.taps_outlet(tables, id)? { 1 } else {
+          11587: market is not None and free_deaths > 0  [and: the outlet is looked for before it (11583), whether or not there is an Egg]
+loop      hatch.blood:268: for permanent in game.board.permanents {
+stops     hatch.blood:269: if engine.limited_outlets.contains(permanent.card) && !permanent.tapped { return .Some(permanent.id)
+          11583: market = next((permanent for permanent in permanents  [next: the first]
+loop      hatch.blood:293: for _ in 0..count {
+stops     hatch.blood:294: if game.eggs.hatches_left == 0 { return }
+          10443: if hatches_left <= 0:  [the turn's most]
+stops     hatch.blood:297: let .Some(card) = hatched else { return }
+          10449: if hatched is None:  [no creature left]
+stops     hatch.blood:313: let .Some(card) = game.library.dig(engine.creatures) else { return .None }
+          9824: if hit is None:  [no creature in the library]
+loop      hatch.blood:329: for card in engine.combat_hatches {
+otherwise hatch.blood:330: if !out.contains(card) { continue }
+          10480: for name in sorted(hatch_engine["combatHatchNames"] & board):  [the names that are out: a list gone through]
+stops     hatch.blood:331: let .Some(attacker) = game.board.first(card) else { continue }
+          10483: if record is None or record["combatReadyTurn"] > turn:  [none]
+stops     hatch.blood:332: if attacker.attacks_from > turn { continue }
+          10483: if record is None or record["combatReadyTurn"] > turn:  [it cannot attack yet]
+stops     hatch.blood:341: let .Some(engine) = tables.hatch_engine else { return }
+          10466: if hatch_engine is None:  [no hatch engine]
+differs   hatch.blood:343: let outlet = engine.instant_outlets.meets(out) || engine.limited_outlets.meets(out)
+          10469: outlet_online = bool((hatch_engine["instantOutletNames"]  [Python makes one set of the two and meets it with the board; here the second only without the first]
+stops     hatch.blood:345: if engine.combat_outlets.meets(out) && game.commander_out && outlet && game.eggs.small + game.eggs.t
+          10472: if (hatch_engine["combatOutletNames"] & board  [and]
+stops     combat.blood:11: if tables.combat_modifiers is .Some(modifiers) && modifiers.sells_combat(game.board.cards()) {
+          11666: paid_combat = (combat_modifiers is not None  [and]
+loop      combat.blood:16: for permanent in game.board.permanents {
+form      combat.blood:17: if !permanent.tapped && permanent.is_ready(turn) { attackers.push(permanent.id) }
+          3034: return [permanent for permanent in ready_attackers(permanents, turn) if not permanent.get(  [the fields of a filter]
+loop      combat.blood:27: loop {
+loop      combat.blood:34: for permanent in game.board.permanents {
+form      combat.blood:35: if permanent.is_ready(turn) && !home.contains(permanent.id) { attackers.push(permanent.id) }
+          11742: attackers = [p for p in ready_attackers(permanents, turn)  [the fields of a filter]
+loop      combat.blood:39: for id in attackers {
+loop      combat.blood:42: for id in spent_by(tables, game.board, attackers) {
+stops     combat.blood:48: let .Some(modifiers) = tables.combat_modifiers else { break }
+          11759: if combat_modifiers is None:  [one combat]
+stops     combat.blood:50: if combat + 1 >= modifiers.most_phases { break }
+          11781: if phase_index + 1 >= max_phases:  [the turn's most]
+stops     combat.blood:54: if !modifiers.sells_combat(out) { break }
+          11785: elif (combat_modifiers["paidCombatName"] in board_now  [no such card]
+stops     combat.blood:56: if !game.pay_ability(tables, modifiers.paid_combat_cost) { break }
+          11786: and spend(combat_modifiers["paidCombatCost"], holds(pool))):  [not paid]
+loop      combat.blood:76: for id in candidates {
+stops     combat.blood:79: if first.any({ each => candidate.is_as(game.board.at(each)) }) { continue }
+          11741: id(p) for p in candidates_to_attack if p not in first_attackers}  [`in`: the first that is as it is; every candidate is asked for]
+differs   combat.blood:80: if game.pool.mana.any({ mana => mana.source == .Some(id) }) { home.push(id) }
+          11740: held_home = {atom_source_id(atom) for atom in pool.sources} & {  [a set of the pool's sources in Python, made once in each added combat before anyone is looked for; here the pool is gone through for each who stayed home, and for nobody where all attacked]
+loop      combat.blood:100: for id in attackers { attacking.insert(board.at(id).card) }
+stops     combat.blood:104: if modifiers.gated_combats.meets(attacking) && modifiers.has_power(tables, board, attackers, mut tra
+          11769: if (combat_modifiers["powerGatedCombatNames"] & attacker_names  [and]
+loop      combat.blood:119: for id in attackers {
+stops     combat.blood:121: if tables.cards.at(board.at(id).card).power >= modifiers.gate_power { return true }
+          11770: and any(profiles[permanent["name"]]["printedPower"]  [any: the first of the power]
+stops     combat.blood:137: if attackers.is_empty() { return 0 }
+          3046: if modifiers is None or not values:  [nothing attacks]
+loop      combat.blood:140: for id in attackers { damage += game.board.at(id).combat.to_u64() }
+stops     combat.blood:141: return damage
+          3047: return sum(values)  [no modifiers: the sum]
+loop      combat.blood:146: for id in attackers {
+form      combat.blood:149: if doubled && permanent.combats_missed <= combat {
+          3055: values[idx] *= 2 ** max(0, phase_index - entry_phase)  [2 to the power of 0 else]
+form      combat.blood:152: if doubles_one && !modifiers.largest_doublers.contains(permanent.card)
+          3063: if permanent["name"] not in modifiers["largestDoublerNames"]  [the fields of a filter]
+form      combat.blood:153: && permanent.combats_missed <= combat {
+          3064: and permanent.get("combatEntryPhase", -1) < phase_index  [the same]
+stops     combat.blood:168: return
+          11684: return (tuple(any(test_pool.can_cast(cost) for cost in costs) for costs in combat_keep)  [a loop over no holds]
+loop      combat.blood:172: for kept in game.holds_kept(game.pool.clone()) {
+stops     combat.blood:176: if !any_kept || !game.loses_hold(tables, kept_now, attackers) { return }
+          11716: if any(hold_baseline) and loses_hold(hold_baseline, candidates_to_attack):  [the whole condition]
+loop      combat.blood:178: for id in attackers {
+loop      combat.blood:184: for each in order {
+loop      combat.blood:204: for hold in 0..kept.len() {
+otherwise combat.blood:205: if kept_now[hold] && !kept[hold] { lost = true }
+          11688: return any(was and not now for was, now in zip(baseline, held_reach(after_attack(attacking  [any stops at the first; both lists are made before in both]
+loop      combat.blood:214: for hold in 0..game.holds.len() {
+loop      combat.blood:215: let paid = for cost in game.holds.at(hold) {
+stops     combat.blood:216: if pool.can_cast(mut game.search, mut game.trace, .Nobody, cost) { break true }
+          11684: return (tuple(any(test_pool.can_cast(cost) for cost in costs) for costs in combat_keep)  [any]
+loop      combat.blood:232: for id in attackers {
+form      combat.blood:234: if !card.vigilance && card.taps_for_mana { spent.push(id) }
+          11677: return not profile["vigilance"] and profile["manaTapsSelf"]  [the fields of a filter]
+loop      library.blood:28: for card in out { library.leaves(card) }
+stops     library.blood:43: let .Some(card) = library.cards.try_pop() else { return .None }
+          9405: if library:  [none is left]
+loop      library.blood:55: for place in 0..library.cards.len() {
+stops     library.blood:58: return
+          9336: library.remove(found.name)  [list.remove takes the first]
+loop      library.blood:68: while library.cards.try_pop() is .Some(card) {
+stops     library.blood:72: break
+          9821: break  [the first creature]
+loop      casts.blood:9: for reducer in tables.reducers {
+stops     casts.blood:12: if copies > 0 && matched.contains(spell) {
+          5933: if not copies or (entry.get("other") and profile["name"] == name):  [no copy out: the next reducer]
+stops     casts.blood:64: if tappers.is_empty() || cost.total == 0 {
+          6023: if not units or cost["total"] == 0:  [no units, or a total of 0]
+stops     casts.blood:66: return
+          6023: if not units or cost["total"] == 0:  [no units, or a total of 0]
+loop      casts.blood:70: for cover in covers {
+stops     casts.blood:71: if !covers.any({ other => other.pips != cover.pips && is_within(cover, other) }) {
+          6036: if not any(other != key and all(dict(other).get(c, 0) >= n for c, n in key) for other in w  [any]
+loop      casts.blood:76: for cover in best {
+loop      casts.blood:85: for permanent in board.permanents {
+stops     casts.blood:87: if permanent.tapped || permanent.is_ready(pool.turn) || card.tap_used { continue }
+          5979: if (record.get("tapped") or id(record) in ready or id(record) in in_pool  [tap_eligible, in its order]
+otherwise casts.blood:88: if pool.mana.any({ mana => mana.source == .Some(permanent.id) }) { continue }
+          5979: if (record.get("tapped") or id(record) in ready or id(record) in in_pool  [Python has the pool's sources as a set]
+stops     casts.blood:89: if !board.is_creature(tables, card, mut trace) { continue }
+          5984: return (record["kind"] != "land" and "Artifact" in profile["typeWords"] and not own_mana(r  [creature_now, asked last]
+loop      casts.blood:99: for index in 0..tappers.len() {
+loop      casts.blood:101: for place in 0..before {
+loop      casts.blood:102: for symbol in BY_LETTER {
+stops     casts.blood:104: if !tappers[index].colours.has(symbol) || pips[symbol] >= cost.pips[symbol] { continue }
+          6032: if have.get(colour, 0) < cost[colour]:  [a colour the creature lacks, or a pip that is covered]
+stops     casts.blood:106: if covers.any({ cover => cover.pips == pips }) { continue }
+          6034: ways.setdefault(key, used + ((index, colour),))  [setdefault: the way before stays]
+loop      casts.blood:117: for symbol in BY_LETTER {
+stops     casts.blood:118: if cover.pips[symbol] > other.pips[symbol] { return false }
+          6036: if not any(other != key and all(dict(other).get(c, 0) >= n for c, n in key) for other in w  [all]
+form      casts.blood:128: if by_size != .Equal { return by_size }
+          6038: for key in sorted(best, key=lambda key: (-sum(n for _, n in key), key)):  [the sort's key]
+loop      casts.blood:129: for symbol in BY_LETTER {
+form      casts.blood:131: if first == second { continue }
+          6038: for key in sorted(best, key=lambda key: (-sum(n for _, n in key), key)):  [the sort's key]
+form      casts.blood:132: if first == 0 { return .Greater }
+          6038: for key in sorted(best, key=lambda key: (-sum(n for _, n in key), key)):  [the sort's key]
+form      casts.blood:133: if second == 0 { return .Less }
+          6038: for key in sorted(best, key=lambda key: (-sum(n for _, n in key), key)):  [the sort's key]
+form      casts.blood:134: return first.cmp(second)
+          6038: for key in sorted(best, key=lambda key: (-sum(n for _, n in key), key)):  [the sort's key]
+loop      casts.blood:143: for index in 0..tappers.len() {
+otherwise casts.blood:144: if cover.used.any({ each => each.0 == index }) {
+          6040: taken = {index for index, _ in coloured}  [a set in Python]
+form      casts.blood:150: continue
+          6041: generic_units = [index for index in range(len(units)) if index not in taken][:cost["generi  [generic[:n]]
+loop      casts.blood:154: for symbol in BY_LETTER {
+form      casts.blood:181: if card.early && first >= 5 {
+          7571: if name in early and key[0] >= 5:  [the priority]
+form      casts.blood:182: return CastOrder { first: 0, second: card.mana_value.to_i64(), third: 0, spell }
+          7575: return key  [the priority]
+form      casts.blood:184: let waits = !commander_out && dearer.contains(spell) && !card.early && first == 0
+          7573: if not commander_cast and name in dearer and name not in early and key[0] == 0:  [the priority]
+form      casts.blood:193: if card.is_interaction { return (99, 99, 99) }
+          7594: if profile["isInteraction"]:  [the priority]
+form      casts.blood:196: return (0, mana_value, 0 - (card.makes.len() + found).to_i64())
+          7596: if is_mana_source(profile):  [the priority]
+form      casts.blood:198: if spell == tables.commander && !commander_out { return (1, 0, 0 - impact) }
+          7601: if name == commander_name and not commander_cast:  [the priority]
+form      casts.blood:199: if card.line_member { return (2, mana_value, 0 - impact) }
+          7603: if name in line_members:  [the priority]
+form      casts.blood:200: if card.is_threat { return (3, 0 - impact, 0 - mana_value) }
+          7605: if profile["isThreat"]:  [the priority]
+form      casts.blood:201: if card.is_draw { return (4, mana_value, 0 - card.draws.to_i64()) }
+          7607: if profile["isDraw"]:  [the priority]
+form      casts.blood:202: if card.is_permanent { return (5, 0 - impact, 0 - mana_value) }
+          7609: if profile["isPermanent"]:  [the priority]
+loop      holds.blood:23: for cost in costs { holds.costs.push(cost) }
+loop      lines.blood:34: for card in hand {
+loop      lines.blood:42: for permanent in board.permanents {
+otherwise lines.blood:44: if permanent.kind is .Land || !for_combo { continue }
+          8481: battlefield_names = {permanent["name"] for permanent in permanents if permanent["kind"] !=  [the sets are filled in one pass; an assembly line reads two of them]
+stops     lines.blood:96: if from == lacking.ways.len() { return false }
+          8595: if not piece_options:  [no way for it]
+stops     lines.blood:109: return
+          8301: if index == len(options):  [nothing lacks: search ends at its first call with what is fixed]
+loop      lines.blood:128: for place in from..costs.len() {
+stops     lines.blood:129: if costs[place].is_within(cost) { return }
+          8299: if covered(vector):  [covered]
+loop      lines.blood:133: for place in from..costs.len() {
+stops     lines.blood:135: if cost.is_within(other) { continue }
+          8303: frontier[:] = [(other, kept) for other, kept in frontier  [what the new cost makes needless]
+stops     lines.blood:141: return
+          8305: frontier.append((vector, cost))  [a way for every piece: no more to choose]
+loop      lines.blood:143: for place in lacking.start(index)..lacking.ends[index] {
+stops     lines.blood:147: if used.contains(card) { continue }
+          8308: if option["uses"] & used:  [a card used already]
+loop      lines.blood:164: for line in tables.combo_lines {
+otherwise lines.blood:166: if line.from_hand.meets(zones.out_as_spell) { continue }
+          8513: if piece in line["castFromHand"]:  [cast from the hand, but out: sets met, where Python comes to it in its loop of the pieces]
+stops     lines.blood:167: if !line.can_be_supplied(zones) { continue }
+          8527: if not all(any(delivery["card"] in hand_names or delivery["role"] in ROLES_FROM_NO_CARD  [the same test at the same place: before the haste sources and the zones, which alone are counted]
+stops     lines.blood:169: if line.add_haste(zones, mut lacking) && line.add_supplies(tables, zones, library, mut lacking, mut
+          8552: if not ready:  [not ready: the next line]
+stops     lines.blood:180: if missing.len() == 0 { return true }
+          8527: if not all(any(delivery["card"] in hand_names or delivery["role"] in ROLES_FROM_NO_CARD  [all, of no missing piece]
+loop      lines.blood:181: for piece in line.pieces {
+otherwise lines.blood:182: if missing.contains(piece.card) && !piece.tutors.meets(zones.hand) && !piece.recursions.meets(zones.
+          8528: for delivery in line["deliveries"][piece]) for piece in missing):  [any of the piece's deliveries: its tutors and recursion cards as sets, met with the hand; the adapter refuses the one role that needs no card there (ROLES_FROM_NO_CARD)]
+stops     lines.blood:183: return false
+          8527: if not all(any(delivery["card"] in hand_names or delivery["role"] in ROLES_FROM_NO_CARD  [all: a piece that no card of the hand brings]
+loop      lines.blood:193: for piece in line.pieces {
+loop      lines.blood:202: for piece in line.ready {
+stops     lines.blood:203: if zones.settled.contains(piece) { continue }
+          8540: if piece in records and records[piece].get("enteredTurn", turn) < turn:  [ready already]
+loop      lines.blood:204: for card in line.haste_static {
+loop      lines.blood:207: for equipment in line.haste_equip {
+loop      lines.blood:212: for instant in line.haste_instants {
+stops     lines.blood:217: if !lacking.close() { return false }
+          8548: if not grants:  [no haste for it]
+loop      lines.blood:239: for piece in line.pieces {
+otherwise lines.blood:240: if !missing.contains(piece.card) { continue }
+          8512: if piece in battlefield_names:  [out or in the hand]
+differs   lines.blood:246: return false
+          8595: if not piece_options:  [out as a land, or the commander: Python looks at each supply first]
+differs   lines.blood:249: if !suppliers.meets(zones.hand) { return false }
+          8595: if not piece_options:  [none of them is in the hand: Python looks at each supply first]
+loop      lines.blood:250: for supply in piece.supplies {
+stops     lines.blood:251: if supply.role == role && zones.hand.contains(supply.card) {
+          8576: if card not in hand_names:  [this role brings nothing from there (8566), or it is not in the hand]
+stops     lines.blood:255: if !lacking.close() { return false }
+          8595: if not piece_options:  [no way to have it]
+loop      lines.blood:273: for place in 0..line.slots.len() {
+otherwise lines.blood:276: if !members.meets(zones.hand) && !members.meets(zones.out) {
+          8653: if not slot["isCommander"] and not any(member in drawn for member in slot["members"])]  [any: sets met]
+loop      lines.blood:280: for index in 0..lacking.open.len() {
+differs   lines.blood:282: if !slot.tutors.meets(zones.hand) { return }
+          8663: if not slot_options:  [none of them is in the hand: Python looks at each fetch first]
+loop      lines.blood:283: for fetch in slot.fetches {
+stops     lines.blood:284: if zones.hand.contains(fetch.tutor) && library.held().contains(fetch.member) {
+          8662: if fetch["card"] in hand_names and fetch["member"] in library_set]  [and]
+stops     lines.blood:288: if !lacking.close() { return }
+          8663: if not slot_options:  [no tutor for the slot]
+loop      payments.blood:77: for number in 0..payments.found.len() / need {
+loop      payments.blood:94: for mana in pool.mana {
+loop      payments.blood:96: let known = for each in mut payments.kinds {
+otherwise payments.blood:99: break true
+          5606: kinds.setdefault((rank, self.breadth(i, False), tuple(sorted(atom)), own, limit), []).appe  [setdefault]
+loop      payments.blood:112: for index in 0..payments.kinds.len() {
+loop      payments.blood:115: for place in 0..pool.mana.len() {
+otherwise payments.blood:117: if !kind.is_as(pool.kind_of(mana)) { continue }
+          5606: kinds.setdefault((rank, self.breadth(i, False), tuple(sorted(atom)), own, limit), []).appe  [the kind's own list]
+loop      payments.blood:119: for other in pool.mana {
+form      payments.blood:120: if other.source == mana.source && kind.is_as(pool.kind_of(other)) { same += 1 }
+          5608: sizes = Counter(atom_source_id(atoms[i]) for i in kinds[key])  [the fields of a kind; Python counts by source]
+loop      payments.blood:131: for each in payments.order { payments.members.push(each.place) }
+loop      payments.blood:135: for kind in payments.kinds {
+form      payments.blood:148: kind.rank == other.rank && kind.colours == other.colours && kind.creature == other.creature
+          5606: kinds.setdefault((rank, self.breadth(i, False), tuple(sorted(atom)), own, limit), []).appe  [the fields of a kind]
+loop      payments.blood:156: for index in 0..payments.picks.len() {
+loop      payments.blood:158: for at in kind.from..kind.from + payments.picks[index] {
+stops     payments.blood:162: return
+          5623: if left == 0:  [walk: nothing left to pay]
+stops     payments.blood:165: if next == payments.kinds.len() || payments.room[next] < left { return }
+          5626: if pos == len(items) or room[pos] < left:  [walk: no kind, or too little]
+loop      payments.blood:167: loop {
+form      payments.blood:171: if taken == 0 { break }
+          5630: for n in range(min(item[2], left), -1, -1):  [the range's end]
+loop      payments.blood:178: for at in 0..places.len() {
+stops     payments.blood:183: if rank < ATTACKER { continue }
+          5666: creatures = [rank for rank in ranks.values() if rank > 2]  [the filter]
+loop      payments.blood:186: for before in places[..at] {
+otherwise payments.blood:189: if counted { continue }
+          5664: if sid is not None and sid not in self.tapped:  [a dict by source]
+stops     pool.blood:104: if pool.read_as_it_stands(board) { return }
+          8256: if key == pool.board_key:  [the same board]
+loop      pool.blood:106: for place in 0..pool.mana.len() {
+form      pool.blood:108: if mana.source is .Some(id) && !pool.sources.at(id).used {
+          5267: if (source := atom_source_id(atom)) is None or source in self.tapped]  [a field of the mana's source]
+loop      pool.blood:118: for permanent in board.permanents {
+stops     pool.blood:125: if source.used || permanent.mana_from > pool.turn || permanent.tapped && card.taps_for_mana { contin
+          8213: sources = [p for p in present  [board_mana's filter]
+loop      pool.blood:128: for colours in card.makes {
+loop      pool.blood:149: for permanent in board.permanents {
+form      pool.blood:160: let tapped: u64 = if permanent.tapped && !source.used { 1 } else { 0 }
+          8239: return tuple([(id(p), bool(p.get("tapped")) and id(p) not in used,  [a value of the key]
+stops     pool.blood:165: if !card.is_creature || !card.taps_for_mana || card.vigilance || !permanent.is_ready(turn) { return
+          7922: if ("Creature" not in profile["typeWords"] or not profile["manaTapsSelf"] or profile["vigi  [spend_order]
+otherwise pool.blood:171: pool.mana.retain { mana => !(mana.source is .Some(source) && attackers.contains(source)) }
+          11681: return pool.without(lambda atom: atom_source_id(atom) not in gone)  [Python has the attackers' ids as a set]
+stops     pool.blood:275: found = pool.keeps(mut search, mut trace, holds) || pool.find_keeping(mut search, mut trace, cost, h
+          5378: if self._keeps(first, keep):  [the preferred payment, else the search]
+loop      pool.blood:279: for id in search.tapped {
+form      pool.blood:282: if !(card.vigilance && card.is_creature) { board.tap(id) }
+          9898: if not (profile["vigilance"] and "Creature" in profile["typeWords"]):  [two fields of the card]
+stops     pool.blood:291: if holds.is_empty() { return true }
+          5393: return all(any(pool.can_cast(cost) for cost in costs) for costs in keep)  [all, of none]
+loop      pool.blood:294: for hold in 0..holds.len() {
+stops     pool.blood:295: if !left.pays_any(mut search, mut trace, holds.at(hold), Cost.nothing()) { return false }
+          5393: return all(any(pool.can_cast(cost) for cost in costs) for costs in keep)  [all]
+loop      pool.blood:302: for cost in costs {
+stops     pool.blood:303: if pool.is_payable(mut search, mut trace, beside.plus(cost)) { return true }
+          5393: return all(any(pool.can_cast(cost) for cost in costs) for costs in keep)  [any]
+loop      pool.blood:311: for hold in 0..holds.len() {
+stops     pool.blood:312: if !pool.pays_any(mut search, mut trace, holds.at(hold), cost) { return false }
+          5382: if not all(any((self.whole or self).can_cast(combine_mana_costs([pips, cost])) for cost in  [all(any)]
+loop      pool.blood:316: let found = for index in 0..pool.list_payments(mut payments, mut trace, cost) {
+stops     pool.blood:318: if !pool.pays_pips(mut search, mut trace, places, cost) { continue }
+          5656: if _plain_payable(mana, colours):  [_plain_payable]
+loop      pool.blood:320: for _ in pool.mana { search.taken.push(false) }
+loop      pool.blood:321: for place in places { search.taken[place] = true }
+stops     pool.blood:322: if pool.keeps(mut search, mut trace, holds) { break true }
+          5387: if self._keeps(option, keep):  [the first that keeps the holds]
+loop      pool.blood:335: for place in places { search.usable.push(Ranked { key: 0, place }) }
+loop      pool.blood:344: for place in 0..pool.mana.len() {
+form      pool.blood:349: continue
+          5495: if i in used:  [the mana left]
+form      pool.blood:351: let .Some(id) = mana.source else { continue }
+          5399: sids = {atom_source_id(atoms[i]) for i in used} - {None}  [mana of no source]
+form      pool.blood:353: if mana.taps && !source.tapped_for_it { search.tapped.push(id) }
+          5400: tapping = {atom_source_id(atoms[i]) for i in used if getattr(atoms[i], "taps", False)} - {  [a set in Python: once each]
+form      pool.blood:355: source.tapped_for_it = source.tapped_for_it || mana.taps
+          5400: tapping = {atom_source_id(atoms[i]) for i in used if getattr(atoms[i], "taps", False)} - {  [a value]
+stops     pool.blood:369: if mana.source is .None || pool.is_from_a_used_source(mana) { return 0 }
+          5308: sid = atom_source_id(atom)  [rank]
+form      pool.blood:370: if mana.order >= 2 { return if pool.after_combat { 2 } else { 2 * mana.order.to_u64() + 2 } }
+          5312: if order >= 2:  [a value of the rank]
+stops     pool.blood:381: if pool.mana.len() < cost.total { return false }
+          5430: if self.total < need:  [less mana than the cost]
+stops     pool.blood:382: if cost.total == 0 { return true }
+          5432: if need == 0:  [a cost of nothing]
+loop      pool.blood:387: for place in 0..pool.mana.len() {
+otherwise pool.blood:391: if rank >= ATTACKER && mana.source is .Some(source) && !search.chosen.contains(source) {
+          5482: by_source.setdefault(atom_source_id(atom), []).append(index)  [a dict by source]
+stops     pool.blood:404: if !pool.is_payable(mut search, mut trace, cost) { return false }
+          5435: if first is None:  [all the sources together do not pay]
+loop      pool.blood:407: for _ in pool.mana { search.used.push(false) }
+stops     pool.blood:408: return true
+          5432: if need == 0:  [a cost of nothing]
+stops     pool.blood:412: return true
+          5441: if not (once or creatures):  [no creature that could attack, and so one choice: the payment just found]
+loop      pool.blood:414: for size in 0..=search.creatures.len() {
+loop      pool.blood:416: for choice in search.choices {
+loop      pool.blood:418: for at in choice.from..choice.from + size {
+tries     pool.blood:427: return true
+          5466: count, payment = fewest_once(chosen)  [fewest_once, and then the choices of as much combat]
+loop      pool.blood:441: for place in 0..size {
+loop      pool.blood:445: loop {
+loop      pool.blood:447: for at in from..from + size {
+otherwise pool.blood:454: while moves > 0 && search.places[from + moves - 1] == all - size + moves - 1 {
+          5458: ordered = sorted(itertools.combinations(sorted(creatures, key=lambda s: combat[s]), size),  [itertools.combinations]
+otherwise pool.blood:457: if moves == 0 { break }
+          5458: ordered = sorted(itertools.combinations(sorted(creatures, key=lambda s: combat[s]), size),  [itertools.combinations]
+loop      pool.blood:459: for at in 0..size {
+loop      pool.blood:474: for each in search.ordered {
+otherwise pool.blood:476: if each.key >= ATTACKER << 3 && mana.source is .Some(source) && !search.chosen.contains(source) { co
+          5509: return self._match(colours, need, [i for sid in allowed for i in by_source[sid]])  [the sources allowed, listed]
+loop      pool.blood:478: for pip in 0..PIPS {
+stops     pool.blood:482: if search.usable.len() < cost.total { return false }
+          5549: if len(usable) < need:  [less usable than the cost]
+loop      pool.blood:493: for place in 0..pool.mana.len() {
+loop      pool.blood:499: for each in search.usable {
+stops     pool.blood:500: if generic == 0 { break }
+          5576: used |= set(rest[:generic])  [rest[:generic]]
+otherwise pool.blood:501: if search.pays[each.place] == 0 && is_paying(search.paying, pool.mana[each.place].source) {
+          5571: rest = sorted((i for i in usable if i not in used),  [a set in Python]
+loop      pool.blood:507: for each in search.usable {
+stops     pool.blood:508: if generic == 0 { break }
+          5576: used |= set(rest[:generic])  [rest[:generic]]
+loop      pool.blood:521: for each in paying {
+otherwise pool.blood:522: if each == source { return true }
+          5571: rest = sorted((i for i in usable if i not in used),  [a set in Python]
+loop      pool.blood:533: for _ in pool.mana {
+loop      pool.blood:537: for pip in 0..search.pips.len() {
+stops     pool.blood:539: return false
+          5565: if not all(augment(p, set()) for p in range(len(pips))):  [all(augment)]
+loop      pool.blood:550: for pip in 0..PIPS {
+loop      pool.blood:551: for _ in 0..cost.pips[pip] { put_in_order(mut search.pips, Ranked { key: makers[pip], place: pip })
+otherwise pool.blood:562: while at > 0 && list[at - 1].key > new.key {
+          5551: order = sorted(usable, key=cost)  [sorted, here and at 5458 and 5552: each put in its place as it comes, behind its equals]
+loop      pool.blood:581: for each in usable {
+stops     pool.blood:583: if seen[place] == path || !mana[place].colours.pays(pips[pip].place) { continue }
+          5558: if pip_pays(pips[p], colours_of(i)) and i not in seen:  [augment]
+stops     pool.blood:586: if paid == 0 || augment(mana, usable, pips, mut pays, mut seen, path, paid - 1) {
+          5561: match[i] = p  [augment: free, or its pip moves on]
+stops     pool.blood:588: return true
+          5562: return True  [augment]
+form      board.blood:68: && permanent.kind == other.kind
+          11741: id(p) for p in candidates_to_attack if p not in first_attackers}  [a comparison's fields]
+form      board.blood:69: && permanent.entered == other.entered
+          11741: id(p) for p in candidates_to_attack if p not in first_attackers}  [a comparison's fields]
+form      board.blood:70: && permanent.mana_from == other.mana_from
+          11741: id(p) for p in candidates_to_attack if p not in first_attackers}  [a comparison's fields]
+form      board.blood:71: && permanent.attacks_from == other.attacks_from
+          11741: id(p) for p in candidates_to_attack if p not in first_attackers}  [a comparison's fields]
+form      board.blood:72: && permanent.combat == other.combat
+          11741: id(p) for p in candidates_to_attack if p not in first_attackers}  [a comparison's fields]
+form      board.blood:73: && permanent.tapped == other.tapped
+          11741: id(p) for p in candidates_to_attack if p not in first_attackers}  [a comparison's fields]
+form      board.blood:74: && permanent.combats_missed == other.combats_missed
+          11741: id(p) for p in candidates_to_attack if p not in first_attackers}  [a comparison's fields]
+form      board.blood:79: permanent.combat > 0 && permanent.attacks_from <= turn
+          3024: if permanent["combat"] > 0 and permanent["combatReadyTurn"] <= turn  [the fields of a filter]
+stops     board.blood:135: let .Some(place) = board.latest(card) else { return }
+          9765: for permanent in reversed(permanents):  [no copy of the card: nothing to change]
+stops     board.blood:137: if permanent.combat == 0 { return }
+          9768: if permanent["combat"] > 0:  [one with no combat is left alone]
+stops     board.blood:144: let .Some(place) = board.latest(card) else { return }
+          9765: for permanent in reversed(permanents):  [no copy of the card: nothing to change]
+loop      board.blood:151: while place > 0 {
+stops     board.blood:153: if board.permanents[place].card == card { return .Some(place) }
+          9766: if permanent["name"] != name:  [the last copy, from the end]
+loop      board.blood:160: for permanent in board.permanents {
+stops     board.blood:161: if permanent.card == card { return .Some(permanent) }
+          10515: commander_record = next(  [next: the first copy]
+loop      board.blood:169: for permanent in board.permanents { cards.insert(permanent.card) }
+loop      board.blood:176: for permanent in board.permanents {
+loop      board.blood:183: for permanent in mut board.permanents {
+loop      board.blood:196: for permanent in board.permanents {
+stops     board.blood:197: if cards.contains(permanent.card) { return true }
+          9858: return 2 if any(permanent["name"] == doubler for permanent in permanents) else 1  [any: 10661 and 11398 the same; at 5907 the names out are a Counter in Python]
+loop      board.blood:206: for permanent in board.permanents {
+loop      board.blood:215: for permanent in board.permanents {
+loop      board.blood:225: for permanent in board.permanents {
+loop      board.blood:241: for permanent in board.permanents {
+left      board.blood:243: if card.is_legendary && card.is_creature { return false }
+          4762: return not any({"Legendary", "Creature"} <= profile["typeWords"] for profile in others)  [any stops here too; Python lists the others first]
+loop      board.blood:248: for permanent in board.permanents {
+left      board.blood:249: if permanent.kind is .Land && types.meets(tables.cards.at(permanent.card).land_types) { return false
+          4757: return not any(rule[1] & types for types in land_types)  [any stops here too; Python lists the types first]
+loop      board.blood:255: for permanent in board.permanents {
+stops     board.blood:266: && (card.library_basic || !search.basic_only)
+          4842: if not profile["libraryLand"] or (search["basicOnly"] and not profile["libraryBasic"]):  [or: the fields of a card]
+stops     board.blood:267: && (search.types.is_empty() || search.types.meets(card.library_types))
+          4844: return not types or bool(profile["librarySubtypes"] & types)  [or: the fields of a card]
+form      board.blood:288: at_once: if tapped || card.is_creature { 0 } else { 1 },
+          4790: return not tapped and "Creature" not in profile["typeWords"]  [a value of the score]
+form      board.blood:321: if kinds.len() == 0 && card.makes_any.len() != 0 { Colours.colourless() } else { kinds }
+          7771: return made & (mana_bits([commander_colors]) | COLOURLESS) or COLOURLESS * (made != 0)  [a value of the land]
+form      board.blood:338: let usable = kinds.len() != 0 && !tapped && !card.is_creature
+          7805: return LandPlace.of(kinds, (kinds != 0 or mulligan) and usable_this_turn(profile, tapped),  [a value of the place; usable_this_turn is 4790]
+form      board.blood:342: free: if found && usable && !card.pays_life { 1 } else { 0 },
+          -  [a value of the place, of a land that is found: LandPlace.found in mana_engine_lib.py]
+form      board.blood:354: return LandPlace { usable: 0, new_colours: NO_FIND, free: 0, real_land: 1, our_colours: 0, kinds: 0,
+          7521: place = LandPlace(False, -1, True, 0, 0, name) if found is None else found._replace(name=n  [nothing to find: a place after every other]
+loop      board.blood:363: for permanent in board.permanents {
+stops     board.blood:365: if permanent.kind is .Land && !card.placed_as_colourless {
+          7779: if permanent["kind"] == "land" and not profiles[permanent["name"]].get("placedAsColourless  [the filter]
+stops     board.blood:375: if !card.is_creature { return false }
+          8323: return "Creature" in profile["typeWords"] and (not profile["conditionalCreature"] or (  [no creature by its types]
+stops     board.blood:376: let .Some(devotion) = card.devotion else { return true }
+          8323: return "Creature" in profile["typeWords"] and (not profile["conditionalCreature"] or (  [a creature on no condition]
+loop      board.blood:385: for permanent in board.permanents {
+stops     board.blood:386: if permanent.kind is .Land { continue }
+          4956: return sum(1 for record in permanents if record["kind"] != "land"  [the filter]
+loop      board.blood:387: for symbol in tables.cards.at(permanent.card).symbols {
+loop      board.blood:398: for permanent in board.permanents {
+form      board.blood:409: if last is .Some(permanent) && permanent.id == id { return }
+          -  [the one that is to leave: another is refused]
+form      board.blood:454: let later = tapped || tables.cards.at(land).is_creature
+          8847: "manaActiveTurn": turn + (1 if tapped or "Creature" in profile["typeWords"] else 0),  [a value of the land]
+loop      mana.blood:39: for letter in text {
+loop      mana.blood:41: for symbol in 0..6 {
+form      mana.blood:47: if !found { return .None }
+          -  [a letter that is none: a request refused]
+loop      mana.blood:79: for symbol in BCGRUW {
+form      mana.blood:80: if colours.has(symbol) != others.has(symbol) { return if colours.has(symbol) { .Less } else { .Great
+          5612: items = [("kind", key, len(kinds[key])) for key in sorted(kinds, key=lambda k: k[:3])]  [the order of two kinds]
+loop      mana.blood:114: for pip in 0..PIPS { pips[pip] += other.pips[pip] }
+loop      mana.blood:120: for pip in 0..PIPS {
+stops     mana.blood:121: if cost.pips[pip] > other.pips[pip] { return false }
+          8294: return any(all(a <= b for a, b in zip(other, vector)) for other, _ in frontier)  [all]
+form      deals.blood:25: if !(deals is .Dealt { .. }) && tables.decklist.len() < SEVEN {
+          -  [which deals a request has]
+form      deals.blood:57: let .Dealt { games } = deals else { return false }
+          -  [which deals a request has]
+form      deals.blood:97: let .Orders { games } = deals else { return }
+          -  [which deals a request has]
+loop      deals.blood:113: for number in numbers {
+233 places: {'stops': 139, 'otherwise': 24, 'form': 60, 'differs': 7, 'tries': 1, 'left': 2} and 160 loops; 2 more loop stands among the places, for an exit in its condition

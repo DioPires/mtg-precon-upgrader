@@ -4,9 +4,12 @@ import json
 import os
 import random
 import re
+from pathlib import Path
 
 import goldfish_reference
+import goldfish_step3
 import python_baseline
+from goldfish_wire import Seeded
 
 
 def games_a_deck() -> int:
@@ -18,6 +21,16 @@ def games_a_deck() -> int:
 
 GOLDFISH_GAMES = min(games_a_deck(), goldfish_reference.exporter.GOLDFISH_GAMES)     # the export's 10,000 at most
 EXPORTED = 10_000               # the games a deck of the committed figures
+
+
+def recorded_chunks(deck_id: str, games: int = EXPORTED,
+                    path: Path = goldfish_step3.RECORD) -> list[tuple[Seeded, dict]]:
+    """Each chunk of so many of the export's games, with what the record of the catch-up's step 2 tells of it, or of the
+    longer one that begins as it does. By the check's own reader, which ends the run where the record is not of the
+    export's chunks (``told_by``)."""
+    chunks = goldfish_reference.export_chunks(games)
+    told = goldfish_step3.told_by(path)[deck_id, goldfish_step3.rules_of(deck_id)]
+    return [*zip(chunks, told[:len(chunks)], strict=True)]
 
 
 def canon(value) -> str:

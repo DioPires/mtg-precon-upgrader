@@ -1,0 +1,25 @@
+/// The rules of the tables and the deals that no game here is played by yet: each is read
+/// whole, and then a request that needs it is refused, since its games would be others than
+/// Python's. This is the one list of them; a rule leaves it when its step is built
+/// (roadmap.md, The catch-up).
+namespace goldfish
+
+@derive(Copy, Eq)
+pub enum Unplayed {
+    /// A hand drawn and kept by the game itself: of a seed, or of libraries (step 6).
+    Mulligan
+    /// A tutor cast for the next draw (step 5).
+    TopTutors
+    /// Mana for one kind of spell, in the pool: a deck that has such a card is played
+    /// until the first game in which it makes mana (step 4).
+    LimitedMana
+}
+
+pub fn Unplayed.refused(rule: Unplayed) -> Refusal {
+    let what = match rule {
+        .Mulligan => "deals: a mulligan",
+        .TopTutors => "tables: top_tutors: a tutor for the next draw",
+        .LimitedMana => "tables: limited_mana: mana for one kind of spell, in a pool",
+    }
+    Refusal { message: "$what: this binary does not play that yet" }
+}

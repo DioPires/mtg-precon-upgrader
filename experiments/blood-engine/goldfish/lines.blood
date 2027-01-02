@@ -164,11 +164,26 @@ pub fn combo_costs(
     for line in tables.combo_lines {
         // One is out that has to be cast.
         if line.from_hand.meets(zones.out_as_spell) { continue }
+        if !line.can_be_supplied(zones) { continue }
         lacking.clear()
         if line.add_haste(zones, mut lacking) && line.add_supplies(tables, zones, library, mut lacking, mut trace) {
             lacking.cheapest(line.in_hand(zones), mut costs, mut trace)
         }
     }
+}
+
+/// Whether each piece that is neither out nor in the hand has a card in the hand that could
+/// supply it, wherever the piece is: Python leaves the line here where one has none, before it
+/// looks for what gives haste or for where a piece is (`combo_line_costs`).
+priv fn ComboLine.can_be_supplied(line: ComboLine, zones: Zones) -> bool {
+    let missing = line.cards.without(zones.out_as_spell).without(zones.hand)
+    if missing.len() == 0 { return true }
+    for piece in line.pieces {
+        if missing.contains(piece.card) && !piece.tutors.meets(zones.hand) && !piece.recursions.meets(zones.hand) {
+            return false
+        }
+    }
+    true
 }
 
 /// What the pieces in the hand cost that are not out.

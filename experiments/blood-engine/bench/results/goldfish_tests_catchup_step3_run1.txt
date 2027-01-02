@@ -1,0 +1,81 @@
+Command, zsh, from the repository root: the three lines under "Coverage of the adapter and the benchmark's Python" in README.md, the first with -p no:cacheprovider. Left out here: warnings of data files that could not be read, which name folders of the machine.
+Settings: BLOOD_PARITY_GAMES=320
+Sat Jan  2 09:05:05 UTC 2027
+ 9:05  up 10:23, 15 users, load averages: 23.95 22.59 14.52
+........................................................................ [  5%]
+........................................................................ [ 11%]
+........................................................................ [ 17%]
+........................................................................ [ 23%]
+........................................................................ [ 29%]
+..............F......................................................... [ 35%]
+........................................................................ [ 41%]
+........................................................................ [ 47%]
+........................................................................ [ 53%]
+........................................................................ [ 59%]
+........................................................................ [ 65%]
+........................................................................ [ 71%]
+........................................................................ [ 77%]
+........................................................................ [ 83%]
+........................................................................ [ 89%]
+........................................................................ [ 95%]
+.....................................................                    [100%]
+=================================== FAILURES ===================================
+__________ test_each_statement_that_makes_a_rule_true_is_in_the_port ___________
+
+    def test_each_statement_that_makes_a_rule_true_is_in_the_port():
+        # Not reached end to end: a change of the port that keeps every game may take one away, and the rule is then to be
+        # read again. The comments of the rules quote them.
+        def words(text: str) -> str:
+            return " ".join(text.split())
+        source = (run.EXPERIMENT / "adapter" / "goldfish_figures.py").read_text().split("# --- The rules ---")[1]
+        comments = words(" ".join(line.removeprefix("#") for line in source.splitlines() if line.startswith("#")))
+        port = words(" ".join(file.read_text() for file in (run.EXPERIMENT / "goldfish").glob("*.blood")))
+        quoted = re.findall('"([^"]+)"', comments)
+        assert len(quoted) > 15
+>       assert [statement for statement in quoted if statement not in port] == []
+E       AssertionError: assert ['game.board....apped, turn)'] == []
+E
+E         Left contains one more item: 'game.board.put_land(tables, target.land, target.tapped, turn)'
+E         Use -v to get more diff
+
+experiments/blood-engine/tests/test_goldfish_figures.py:381: AssertionError
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_goldfish_figures.py::test_each_statement_that_makes_a_rule_true_is_in_the_port
+1 failed, 1204 passed in 1197.54s (0:19:57)
+pytest: exit code 1
+Combined 168 files, skipped 2324, 12 files errored
+Combined 0 files, 12 files errored
+Name                                                        Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------------------------------
+experiments/blood-engine/adapter/goldfish_figures.py          126      0   100%
+experiments/blood-engine/adapter/goldfish_merge.py             48      0   100%
+experiments/blood-engine/adapter/goldfish_reference.py         80      0   100%
+experiments/blood-engine/adapter/goldfish_run.py               41      0   100%
+experiments/blood-engine/adapter/goldfish_schema.py           210      0   100%
+experiments/blood-engine/adapter/goldfish_tables.py           684      0   100%
+experiments/blood-engine/adapter/goldfish_trace.py            237      6    97%   335, 413, 416-419
+experiments/blood-engine/adapter/goldfish_wire.py             171      0   100%
+experiments/blood-engine/adapter/run.py                       162      1    99%   157
+experiments/blood-engine/adapter/wire.py                      183      2    99%   311, 323
+experiments/blood-engine/bench/compare.py                     291      1    99%   546
+experiments/blood-engine/bench/compare_layouts.py             125      0   100%
+experiments/blood-engine/bench/compare_stages.py              142      1    99%   262
+experiments/blood-engine/bench/goldfish_answers.py             68      1    99%   125
+experiments/blood-engine/bench/goldfish_baseline.py            68      0   100%
+experiments/blood-engine/bench/goldfish_compare.py            205      0   100%
+experiments/blood-engine/bench/goldfish_fields.py             193      0   100%
+experiments/blood-engine/bench/goldfish_pairs.py               39      1    97%   78
+experiments/blood-engine/bench/goldfish_parity.py             106      0   100%
+experiments/blood-engine/bench/goldfish_reach.py              149      0   100%
+experiments/blood-engine/bench/goldfish_recorded.py           124      1    99%   232
+experiments/blood-engine/bench/goldfish_step3.py               91      4    96%   100-101, 103, 146
+experiments/blood-engine/bench/goldfish_test_inventory.py     142      0   100%
+experiments/blood-engine/bench/held_memory.py                  66      0   100%
+experiments/blood-engine/bench/old_suite.py                   130      1    99%   124
+experiments/blood-engine/bench/python_baseline.py             130      1    99%   220
+experiments/blood-engine/bench/recompute_memory.py             44      0   100%
+experiments/blood-engine/bench/shuffle_share.py                47      1    98%   80
+-----------------------------------------------------------------------------------------
+TOTAL                                                        4102     21    99%
+Sat Jan  2 09:25:04 UTC 2027
+ 9:25  up 10:43, 15 users, load averages: 2.86 4.38 7.28

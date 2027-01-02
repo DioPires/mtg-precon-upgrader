@@ -32,6 +32,11 @@ pub struct PermanentId {
 /// How many cards a byte tells apart.
 priv const MOST_CARDS: u64 = 256
 
+/// Its number in the request, for the trace, which writes it. No id is made of it but by `Numbers.mint_card`.
+pub fn CardId.number(card: CardId) -> u64 {
+    card.raw.to_u64()
+}
+
 /// How many different cards the deck has: what a number is held against before it
 /// is a card's.
 @derive(Copy)

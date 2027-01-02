@@ -27,6 +27,11 @@ pub fn Colours.none() -> Colours {
     Colours { bits: 0 }
 }
 
+/// {C} alone.
+pub fn Colours.colourless() -> Colours {
+    Colours { bits: 32 }
+}
+
 /// Those of a text of the letters, or `.None` for a text with another letter.
 pub fn Colours.of(letters: str) -> Option<Colours> {
     let bits: u8 = 0

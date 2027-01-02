@@ -1,5 +1,6 @@
 """Labels of the tests' own for the benchmarks of the goldfish (bench/goldfish_*.py), which time none but a label that
-reads the contract as it is: there is no Blood one yet, and a stand-in (goldfish_stand_in.py) plays in its place."""
+plays today's rules whole: there is no Blood one yet (those of ``goldfish_run.STEPS`` play a part), and a stand-in
+(goldfish_stand_in.py) plays in its place."""
 
 from pathlib import Path
 

@@ -4259,3 +4259,114 @@ They are values of today's engine: when its records change, the script is run ag
 - The work of a mulligan is counted as the exporter does it. Its sources are numbered line by line (`OpeningLine`): a copied line has sources of its own, which step 6 has to give the port.
 - `everyCreatureType` is not carried: it is read beside a limited mana alone, and the two are refused together.
 - A change inside `DECKS` by one of the exporter's tests is not seen by the inventory, whose copy of it never equals it: another `DECKS` in its place is.
+
+### Step 3, in Blood: who a payment is for, the order of lands, the find that costs no life
+
+2027-01-02, on `5b074496` and the change that this section comes with. Checked on games dealt from after Python's mulligan, by the exporter without the tutors for the next draw (`without_top_tutors`). Nothing was timed; the times and loads below are those that the files record. Decks in the order anvil-chorus, zada-hedron-grinder, broodfire-hatchery.
+
+**What was built** (each abstraction with its place):
+
+| | What | Where |
+|---|---|---|
+| Version 2, read whole | `VERSION` 2; per card `placed_as_colourless`, `pays_life`, `mulligan_source`; `mulligan_lands`, `mulligan_source_lands`, `limited_mana`, `top_tutors`; a game's `mulligan`, which is `null` of a game that is dealt | `goldfish/wire.blood`, `tables.blood` (`LimitedMana`), `record.blood` |
+| Who is paid for | `Payer`: `Nobody`, `Ability` or `Spell { card }`, an argument of `Pool.can_cast` and `Pool.pay`, so no call can leave it out. Today it goes into the trace alone: the mana that depends on it comes with step 4 | `goldfish/pool.blood`; counted in `Game.paying_for` (`game.blood`) |
+| The order of lands | `LandPlace`, whose fields are compared in the order that they are declared in: usable, new colours, costs no life (of a land that is found), a real land, our colours, kinds of mana, the card. For the land drop and for what a fetch land finds. The old order, `LandScore`, stays beside it for the lands that spells and abilities find, as in the exporter | `goldfish/board.blood` |
+| What is not played yet | `Unplayed`, the list of what is refused for it: a mulligan (step 6), a tutor for the next draw (step 5), mana for one kind of spell (step 4). A step takes its entry out. One rule more of step 4 is played as before and not refused (For step 4's build, below) | `goldfish/unplayed.blood` |
+| The counts of version 2 | 55. `allocate` is counted where a payment is made and not where a cost is only asked about; `any_payment` once the pool has as much mana as the cost; `land_ranks`, `land_place`, `colours_out`, `paying_for` | `goldfish/trace.blood`, `pool.blood` |
+| The early exit in the lines' costs | a line of which a missing piece has no card in the hand that could bring it, wherever the piece is, is left before its haste sources and its pieces' zones are looked at (`ComboLine.can_be_supplied`), where the exporter leaves it | `goldfish/lines.blood` |
+| The labels of the steps | `STEPS`, a table of its own beside `STAGES`: no benchmark takes a label of it | `adapter/goldfish_run.py` |
+| Gone | the old mulligan's three functions. They play rules that are `main`'s no more, and step 6 writes today's | `goldfish/game.blood` |
+
+**The check** (`bench/goldfish_step3.py`, the export's 10,000 games a deck, `goldfish_catchup_step3_run2.txt`, 09:01 to 09:01 UTC, load 26.1 before, 20.6 after). Each chunk is first held to the record of step 2, and the games with a mana for one kind of spell that Python finds in it to those that the record names, by number. Of each other game the record, the number and digest of its questions and 54 of the 55 counts are equal to Python's; the 55th, the tries of a search (`match`), is held to be no more.
+
+| | Games | Equal: records, questions, counts | Refused, each one that the record names | Tries, of Python's with nothing remembered | Fewer tries in |
+|---|---|---|---|---|---|
+| anvil-chorus | 10,000 | 10,000 | 0 | 305,637 of 305,637, 100.0% | 0 games |
+| zada-hedron-grinder | 10,000 | 8,064 | 1,936 | 347,020 of 347,020, 100.0% | 0 games |
+| broodfire-hatchery | 10,000 | 10,000 | 0 | 527,817 of 582,333, 90.6% | 5,090 games |
+
+Python now stops where the port did: whether a cost is payable takes it one try, and a payment from a pool with no creature that could attack no second one. What is left is the choice of attackers, where the port ends with the first that pays (Tries of the search that the port leaves out). That makes the numbers inferred in step 2 (30.6 / 43.0 / 52.9 a game) those of the binary on anvil-chorus and broodfire-hatchery: 30.6 and 52.8, without the mulligan's.
+
+**Two faults of the check, mended after run 2**, neither of which its numbers rest on. (1) It took a chunk for the beginning of a longer one, and compared none of its five hashes, whenever its number of games was not the record's; so a record that said 624 games for 625 had its hashes passed over, and a limited game numbered past the chunk's last was filtered out. Now the record's chunks have to be the export's own, each by its seed and its number of games, as `goldfish_reference.export_chunks` lays them out, and no limited game may be past its chunk's last, or the check stops before a game is played (`told_by`); and only a chunk of fewer games than the record's is the beginning of one (`held`). The record of step 2 is right in all of this. (2) `--games 1` ended in a division by zero: zada-hedron-grinder's first game is a limited one, so none is played by both, and there are no tries to compare. It says "no ratio" now. And a game that differs is told by its number in the chunk, where it was its place among the games compared, which leaves out the limited ones. Run 3 (`goldfish_catchup_step3_run3.txt`, 10:07 to 10:08 UTC, load 25.7 before, 20.3 after) is the check with these two mended, on the same binary: the numbers of the table again.
+
+**What the check and its tests said too little of, mended after run 3**, and none of it changes a number. (1) The tests read the record as JSON and not through `told_by`, and paired its chunks with the export's only as far as the shorter list went: with a first chunk of 626 games and no right hash the 625 asked for passed for the beginning of it, and without the last chunk 9,375 games were played. Both test files now take it from `recorded_chunks` (`tests/goldfish_records.py`), which reads it by `told_by` and pairs strictly. (2) The check did not say when it compares no hash. A hash is of all the games of a chunk, and fewer than 10,000 games are spread over the 16 chunks: `--games 9999` is fifteen whole chunks and the beginning of one, `--games 700` twelve of 44 games and four of 43, so no hash at all. Each deck's line now counts both kinds. (3) The games with a mana for one kind of spell in a pool of their mulligan (`limited_mulligan`) were held to be in their chunk, and not compared. They are compared now, also where the beginning alone of a chunk is played, as far as that goes: the record has 10 of zada-hedron-grinder and none of the two others. (4) A limited game that the binary refuses otherwise than expected ended the check with the binary's own words alone; the deck and the game's number stand before them now. Run 4 (`goldfish_catchup_step3_run4.txt`, 10:44 to 10:45 UTC, load 3.9 before, 5.8 after) is the check as it is now: the numbers of the table again, each deck's 16 chunks whole.
+
+Run 1 (`goldfish_catchup_step3_run1.txt`, 08:41 to 08:41 UTC, load 4.0 before, 6.0 after) is the same check on the binary before this one, sha1 `8fa24c7e`, with the same numbers. Its source is kept as a patch on `goldfish/` at `5b074496`, `goldfish_catchup_step3_scripts/run1_binary.patch`: put on that commit's files and built by the label's flags it gives that sha1 again (`goldfish_catchup_step3_run1_rebuild.txt`, the commands and what they said). That binary refused a game with such a mana only once it was over (below), and that version of the check did not hold the list of refused games to the record's: its 1,936 were those that Python found as it played.
+
+**The label**: `rules-1`, `--lto thin`, sha1 `750d6b506f6ac950cf573d1a1bbf3bcd74157026`, built from the working tree. A copy of the source in another folder gives the same file. Its commit is `PENDING` in `STEPS` until this change has one; then it is built again from that commit and the next commit writes its hash there, as for the labels before (`README.md`, Its binaries).
+
+**Mana for one kind of spell is refused where it would come into the pool.** `Pool.refresh` is the one place where a permanent's mana comes into a pool, and it fails there, before the mana is in and before any question could take it (`goldfish/pool.blood`); every function that reads the board for the pool hands the refusal on. At first the mana went in as if it paid for anything, the game was played to its end and was refused then. The run then ends with exit code 2 and the refusal as its last line, and nothing on stdout: neither that game nor one played before it in the request is told. So the check asks for each such game alone. It is refused there and not at set-up, so that the 8,064 other games of the deck can be played. By hand: a game with a Cavern of Souls in the library, and one with it on the battlefield and tapped for the one turn there is, are played as Python plays them; with one turn more, or with the Cavern untapped, they are refused, and Python's own trace has the limited mana in exactly those.
+
+**Six counters are written as 0** (`NOT_TAKEN` in `goldfish/trace.blood`). None is a guess: what each counts cannot happen in a game that the binary plays, and Python's count is 0 in every game of the check, which compares them.
+
+| Counter | Why it is 0 here | What the binary does where it would not be |
+|---|---|---|
+| `should_goldfish_mulligan`, `castable_sources`, `opening_turn`, `opening_casts` | they count the mulligan's work, and a game that is dealt begins after it; Python's sums over the part after the mulligan are 0 for each deck (`goldfish_recorded_catchup_run1.json`) | a seed or a game's libraries: refused, `Unplayed.Mulligan` |
+| `mana_left_over`, `top_tutor_choice` | no tutor for the next draw in the tables; Python's sums without those tutors are 0, and 10,297 and 6,183 on anvil-chorus and 8,490 and 4,744 on broodfire-hatchery with them | a request whose `top_tutors` has an entry: refused before a game, `Unplayed.TopTutors` |
+
+**The source test's counts.** `tests/test_goldfish_source.py` counts how often some names are in the source, so that an id made of a number or a change of the library somewhere else is seen. Eight of its numbers changed, each by code that is where the test wants it:
+
+| Name, file | Old | New | What accounts for it |
+|---|---|---|---|
+| `raw`, `ids` | 13 | 14 | `CardId.number`, by which the trace writes who is paid for. It reads an id and makes none. Since it gives any file a card's number, the test now also holds who asks for one: the trace alone |
+| `card_at`, `tables` | 21 | 23 | the card of a limited mana; that of a tutor for the next draw |
+| `cards_at`, `tables` | 10 | 11 | what such a tutor finds |
+| `card_set`, `tables` | 21 | 24 | the spells of a limited mana; the two lists of the mulligan's lands |
+| `numbers`, `tables` | 87 | 93 | the argument of these six |
+| a field of the library, `library` | 17 | 19 | the loop of `Library.take_card`, which takes the copy that Python's `remove` takes |
+| `Library`, `library` | 20 | 22 | its declaration |
+| one taken to be changed, `library` | 6 | 7 | the same |
+
+No number for a file that must not have the name changed.
+
+**Every early exit, beside today's Python** (`goldfish_catchup_scripts/exits.py`, its list `goldfish_exits_catchup_step3_run2.txt`): 233 places and 160 loops, each with its verdict: at 139 Python stops too, 60 pass nothing over, 24 ask the same by another structure, 7 differ in a search that nothing counts, 2 leave something out, and at 1 Python goes on with tries that are counted. The list of `sets-1` stays as it was, with the lines of the old exporter. In the new one each verdict has the line of today's, found by the text of the line, and read anew where that text has changed. One had another line than its own in run 1's list: where `Game.discard` stops at the first copy stood line 7388, `hand.remove(card)` of the mulligan's bottoming, which the port no longer has; it is 10150, `hand.remove(land_name)`, for the land drop and 11285, `hand.remove(chosen)`, for a spell. The others were then looked up again: each stands in a function that a game calls after its mulligan, and all but one, 5984, run in the first 60 games of the three decks (raw output not kept). What is new: a land alone in the hand is put in no order (Python: fewer than two names); a card's other copies are passed over, in the hand and in the library (Python: names once, and a set); the exit of the lines' costs, at the same place as Python's; `LandSearch.may_take`, which is in `board.blood` since, so that the list sees it. One verdict is another: a payment with no creature that could attack ended with the try just made where Python tried on, and now Python stops there too.
+
+**Violating cases** (`goldfish_catchup_step3_scripts/mutate_blood.py`, `mutations_goldfish_catchup_step3_run4.txt`, 10:45 to 10:47 UTC, load 5.5 before, 25.6 after): 111 of 111 edits fail the test named for them at an assertion of it, and under no edit each of those tests passes. 72 are of the Blood source, 34 of the check, one of the table of labels and four of the tests: their reader of the record, and two of the games of two terms. Run 3 (`_run3.txt`, 10:06 to 10:07 UTC) had 100, and the script was changed after it; the 11 came with what was mended after the check's run 3. After run 4 `places_beside_first` was changed to take its context without `playing_from`, which puts functions of its own in the place of two of the exporter's; the nine edits whose test it serves were made again (`_run5.txt`, 11:12 UTC, load 5.6 before, 10.6 after): 9 of 9. An edit of the source is built by the label's flags in a copy of the package.
+
+*The order of lands, two terms at a time.* Each of these edits puts two terms that stand beside each other the other way round, and is caught by a game in which the two lands differ in these two terms and in the name alone, which the test holds on Python's own places (`test_two_terms_of_the_order_beside_each_other`). It asks for them as the exporter does, and replaces no function of it: `land_ranks` for the hand, `crack_target` and `LandPlace.found` for a find, on a board on which `drop_land` has put FIRST. FIRST (4 mana) is out on turn 1; on turn 2 LOW (1) has to come before HIGH (2).
+
+| The two terms | The game: LOW, and HIGH |
+|---|---|
+| usable, new colours | in the hand, FIRST makes W or G: LOW untapped, W or G; HIGH tapped, W or R |
+| new colours, no life | found, FIRST W, G or {C}: LOW W or R, for life; HIGH W or G |
+| new colours, a real land | in the hand, FIRST W or G: LOW a spell // land card, W or R; HIGH a land, W or G |
+| no life, our colours | found, FIRST W, R or G: LOW W or {C}; HIGH W or R, for life |
+| a real land, our colours | in the hand, FIRST W or G: LOW a land, R or {C}; HIGH a spell // land card, W or R |
+| our colours, kinds | in the hand, FIRST W or G: LOW W or G; HIGH W, R or G, placed as colourless |
+| kinds, the name | in the hand, FIRST W or G: LOW W or {C}; HIGH W |
+
+No life and a real land have no such game: the first is the same of every land in a hand, and a land that is found always has a land on its front. So each of the two stands beside the new colours before it and our colours after it. In run 1 the edit "the new colours after the real land" put them behind the life too, and its game had two real lands, so the life alone caught it; and of the other five, three were caught by games in which more than two terms differed, and one moved the life behind three terms.
+
+*What counts as caught.* The test's own assertion, or a binary that traps, which is exit code 101 and no other. A built binary that ends with any code but 0, 2 and 101 is an error of the run, wherever the test then fails, and ends the script with 1; before, every code but 2 counted as a trap. No edit of run 1 rested on that: each of its 88 failed at an assertion. Run 2 (`_run2.txt`, 10:04 to 10:06 UTC) ended with 1: one edit made the check raise, where the test asserts, and was written otherwise. Made by hand, with their output and exit codes (`mutations_goldfish_catchup_step3_hand_made_run1.txt`): found wrong are an edit that does not build, one that changes nothing, a title that there is not, one where the test's set-up fails, one where the binary refuses what is right, and two binaries that end with exit 1, one of them where an assertion looks at the code; found right is a binary that traps. These were made before the script's last edit, which added edits and changed the texts of others, and were not repeated.
+
+Written or changed because an edit passed, or failed otherwise than at an assertion: the cases for a land that makes no mana, for one that makes another's colours alone and for the colours before the kinds, each of which the name decided the same way; a land of the hand that costs life; a fetch land with nothing to find beside a spell // land card that enters tapped; that a game with the Cavern tapped is not refused; that the binary is not asked where the record is of other games.
+
+**The tests** (320 games a deck, with coverage, `goldfish_tests_catchup_step3_run4.txt`, 10:47 to 11:07 UTC, load 17.3 before, 4.2 after): 1233 passed in 1191 s. The goldfish's files: 2,806 statements of 18 files, 12 not covered, 99.6%; the least `bench/goldfish_step3.py`, `bench/goldfish_pairs.py` and `adapter/goldfish_trace.py`, 97% each; of the first the lines left out run in a process of a pool or as the command line. The others as in Step 2: 1,320 statements of 10 files, 8 not covered, 99.4%. No file is under 95%. `tests/test_goldfish_blood.py` was changed after it in `places_beside_first`, and comments of two files of `adapter/`; it and `tests/test_goldfish_step3.py` were run again at 320 games: 106 passed in 56 s (raw output not kept).
+
+Run 3 (`_run3.txt`, 10:08 to 10:28 UTC, load 20.3 before, 3.2 after) was before the check and its tests were mended for the second time: 1226 passed in 1205 s.
+
+Run 2 (`_run2.txt`, 09:25 to 09:45 UTC, load 3.6 before, 3.5 after) was before the check was mended and the seven games of two terms of the order were written: 1205 passed in 1180 s.
+
+Run 1 (`_run1.txt`, 09:05 to 09:25 UTC) ended with 1 failure and 1204 passed: a comment of `adapter/goldfish_figures.py` quotes the statement of the port by which a land that is found enters after the fetch land has left, and that statement is written otherwise since this step. The rule was read again and holds (`Game.play_land`: the one that leaves and the one that enters stand in the same block); the quotation is today's. Nothing else was changed between runs 1 and 2.
+
+**Departures**
+- *The mulligan's old functions are gone*, two steps before today's are written. `Library.put_under`, `Dealer.shuffled` and `Dealer.check_used`, which step 6 needs, stay and are called by nothing.
+- *`rules-1` is in no stage table*, since a label of `STAGES` that reads version 2 is one that the benchmarks would time.
+
+**Not shown by this step**
+- Mana that leaves a source and returns is counted as before, and not refused: the next paragraph and the next section.
+- Mana for one kind of spell, tutors for the next draw and the mulligan: refused.
+- What the binary makes of fields that it reads and holds to be of the deck's cards, and that nothing uses yet: a right value read into the wrong place would not be seen. The tests see that none can be left out or name a card that is not there. What is in `limited_mana`, its `spells` and `others`, step 4 will use, and its games of zada-hedron-grinder with a Cavern of Souls are the first to show a misreading; `mulligan_source`, `mulligan_lands` and `mulligan_source_lands` step 6 will, with the first games dealt from before their mulligans.
+- No deck drawn at random was played: those come with step 4.
+
+**Decided: how mana added is counted for each source stays as it is in `rules-1`.** Python counts what a source has against the most that it was ever credited with, the binary against what is in the pool now. The plan gives this to step 4 (`roadmap.md`, "Mana that pays one kind of spell only, and mana added counted by its source"). The binary does not refuse a game that needs it, since to tell such a game takes the accounting itself. `rules-1` is a label of `STEPS`: no benchmark takes it. `for_step_4.py`, which shows the difference, is step 4's first failing case.
+
+**For step 4's build**
+1. *Take today's accounting of a source's mana, or refuse what needs it.* Python adds to `availableMana` what a source has in the pool beyond the most that it was ever credited with (exporter, `credited`); the binary adds what it has beyond what is in the pool now (`Pool.refresh`), the old rule. So each time that a source's mana leaves and comes back the binary adds it again. No game of the check shows it: `availableMana` is one of the fields of each record that it compares, and all 28,064 are equal; of the 1,936 refused games nothing is known. In tables that the adapter takes it does happen: with a commander of broodfire-hatchery who makes {R} too and is untapped again, 10 of 300 games say one more `availableMana` on some turn, with no refusal (`goldfish_catchup_step3_scripts/for_step_4.py`, `goldfish_for_step_4_catchup_step3_run2.txt`, 10:44 UTC, load 3.9; `_run1.txt`, which names no time or load, says the same).
+2. *Correct the comment at the head of `unplayed.blood`*, "This is the one list of them": the rule above is not in it.
+3. *Correct the comment at the head of `ids.blood`*, "an id's number stays in here": `CardId.number` hands it out, to the trace alone (`test_a_number_becomes_an_id_in_one_place`).
+4. *Refuse in Blood what the adapter alone refuses of `limited_mana`*: an empty text in `others`, which the binary reads as a mana of no colour, and two entries for one card, of which it keeps the last (the same script: the binary plays both requests, the adapter refuses both).
+
+The binary of this step stays as it was checked, so none of these is made in it.
+
+**Names in the files**: as in Step 2. `TMP` or `$TMP` is the user's temporary folder, `...` in the edits' file the copy that the edit was made in, and what pytest leaves out.

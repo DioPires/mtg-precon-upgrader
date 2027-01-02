@@ -1,6 +1,6 @@
 """What is read off the source of the Blood goldfish (goldfish/) alone: that every search that can end early has a
 verdict, and who makes an id of a number and who changes the library. No game is played and no binary run; the
-source is that of the last label listed, which plays the rules of the exporter at commit 867d9008.
+source is that of the catch-up under way, the last label of ``goldfish_run.STEPS`` (roadmap.md).
 
     uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_goldfish_source.py
 """
@@ -26,7 +26,7 @@ def times_named(name: str) -> dict[str, int]:
     return {file: count for file, count in counts.items() if count}
 
 
-EXITS = run.EXPERIMENT / "bench/results/goldfish_step2_scripts/exits.py"
+EXITS = run.EXPERIMENT / "bench/results/goldfish_catchup_scripts/exits.py"
 # A search that ends before what Python counts of it; one fused into one loop where Python has two, with every exit line
 # as it stands; and a count that the port once left out.
 EARLY_STOPS = {
@@ -67,8 +67,10 @@ def test_a_number_becomes_an_id_in_one_place():
     assert times_named("namespace goldfish.ids") == {"ids": 1, "board": 1}  # who may write `CardId { raw }`
     # An id's number, which any file could read: the tables by id and the sets of ids; the making of a permanent's.
     # The wire's is no id's: it is the attribute of a field that is read as the text it stands in.
-    assert times_named("raw") == {"ids": 13, "board": 1, "wire": 1}
+    assert times_named("raw") == {"ids": 14, "board": 1, "wire": 1}
     assert times_named(r"std\.Json\(raw") == {"wire": 1}
+    # Who may have a card's number: its declaration, and the trace, which writes it.
+    assert times_named(r"number(?=\()") == {"ids": 1, "trace": 1}
     assert times_named("mint_card") == {"ids": 1, "deals": 1, "tables": 2}  # its declaration; the cards of a request
     assert times_named("mint_permanent") == {"board": 3}                    # its declaration, a spell, a land
     assert times_named("Entries") == {"board": 9}                           # its declaration, the board's, a new game's
@@ -76,10 +78,10 @@ def test_a_number_becomes_an_id_in_one_place():
     assert times_named("Numbers") == {"ids": 10, "tables": 14}
     # Free functions that make ids of numbers: `priv` keeps them in the namespace, not in the file. Each one's
     # declaration and calls, and every use of a `Numbers`, without which none of them can be called.
-    assert times_named("card_at") == {"tables": 21}
-    assert times_named("cards_at") == {"tables": 10}
-    assert times_named("card_set") == {"tables": 21}
-    assert times_named("numbers") == {"deals": 3, "ids": 6, "tables": 87, "trace": 6}     # trace: its own list
+    assert times_named("card_at") == {"tables": 23}
+    assert times_named("cards_at") == {"tables": 11}
+    assert times_named("card_set") == {"tables": 24}
+    assert times_named("numbers") == {"deals": 3, "ids": 6, "tables": 93, "trace": 6}     # trace: its own list
 
 
 def test_the_library_is_changed_by_its_own_functions_alone():
@@ -88,11 +90,11 @@ def test_the_library_is_changed_by_its_own_functions_alone():
     game is in, and not in library.blood, whose functions hold them equal to each other: the compiler holds nothing."""
     # Not reached end to end: a card put into the one and not into the others gives a wrong answer only where a line
     # asks for that card. A field under the name that the game has for its library, or the lines for theirs:
-    assert times_named(r"library\.(?:cards|copies|held)(?!\()") == {"library": 17}
+    assert times_named(r"library\.(?:cards|copies|held)(?!\()") == {"library": 19}
     # The library by itself, not a call of one of its functions: the two that are handed it for the lines' costs.
     assert times_named(r"\w+\.library(?![.\w])") == {"game": 2}
     # Its type, as whoever takes one or makes one names it; and who takes one to change it.
-    assert times_named("Library") == {"library": 20, "game": 2, "lines": 3}
-    assert times_named(r"mut \w+: Library") == {"library": 6}
+    assert times_named("Library") == {"library": 22, "game": 2, "lines": 3}
+    assert times_named(r"mut \w+: Library") == {"library": 7}
     # A card that is counted out and not taken: the declaration, and the four ways that a card leaves.
     assert times_named(r"leaves(?=\()") == {"library": 5}

@@ -2,7 +2,8 @@
 adapter/goldfish_run.py. Each binary that either lists is a record, which plays the rules
 that it was ported from and is held to them at the head of its branch (bench/old_suite.py);
 here it is held to its sha1, as built there and kept (README.md, Labelled binaries), and started
-on a request with nothing to play. What becomes of a binary that is not built, is another or
+on a request with nothing to play. Those of the catch-up's steps (``goldfish_run.STEPS``) are held
+to theirs here too, and to Python's games in tests/test_goldfish_blood.py. What becomes of a binary that is not built, is another or
 changes during a run is told by the benchmarks' command lines: tests/test_bench.py and
 tests/test_compare_stages.py. The request's deck is made up (mana_stand_in.py).
 
@@ -40,8 +41,8 @@ def test_a_listed_binary_of_the_mana_engine_plays_nothing(label):
     assert run.run_blood(nothing_to_play(), label).chunks == []
 
 
-@pytest.mark.parametrize("label, stages", [(label, stages) for stages in (run.STAGES, goldfish_run.STAGES)
-                                           for label in stages])
+@pytest.mark.parametrize("label, stages", [(label, stages) for stages in (
+    run.STAGES, goldfish_run.STAGES, goldfish_run.STEPS) for label in stages])
 def test_a_listed_binary_is_the_one_recorded(label, stages):
     assert run.binary_of(label, stages=stages) == stages[label].binary
     # And another would be told.

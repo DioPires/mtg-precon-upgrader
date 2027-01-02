@@ -3,8 +3,7 @@
 ///
 /// The search is Python's: its tries in the same order, each counted (`Trace.matched`),
 /// and the first among equals wins where it does there. It ends with the first payment
-/// found, or with the first try where only whether a cost is payable is asked; Python tries
-/// on, where nothing that it finds is taken (`Pool.allocate`, `Pool.is_payable`). Of its
+/// found, where Python tries on though nothing that it finds is taken (`Pool.allocate`). Of its
 /// pool this port has no one-shot mana and no mana made as one colour of several: the
 /// adapter refuses the cards that make them.
 ///
@@ -26,6 +25,16 @@ pub struct Mana {
     pub order: u32
     /// The turn has another use for the source's {T} (`reserve`).
     pub reserve: bool
+}
+
+/// Who a payment is for (`paying_for`): mana for one kind of spell pays by it, and the trace
+/// writes it.
+@derive(Copy, Eq)
+pub enum Payer {
+    /// The whole pool is asked: what is held back, what a line costs.
+    Nobody
+    Ability
+    Spell { card: goldfish.ids.CardId }
 }
 
 /// What a pool knows of a permanent.
@@ -88,8 +97,9 @@ pub fn Pool.begin(mut pool: Pool, turn: u32) {
 // --- Reading the board ---
 
 /// Reads the unspent mana from the board again, unless what it is read from has not
-/// changed (`refresh_pool`).
-pub fn Pool.refresh(mut pool: Pool, board: Board, tables: Tables, mut trace: Trace) {
+/// changed (`refresh_pool`). The one way for mana of a permanent to come into it: mana for
+/// one kind of spell is refused here, before any question of the pool can take it.
+pub fn Pool.refresh(mut pool: Pool, board: Board, tables: Tables, mut trace: Trace) fails { Refusal } {
     trace.refreshed += 1
     if pool.read_as_it_stands(board) { return }
     let left: u64 = 0
@@ -113,6 +123,7 @@ pub fn Pool.refresh(mut pool: Pool, board: Board, tables: Tables, mut trace: Tra
         pool.sources.set(permanent.id, source)
         let card = tables.cards.at(permanent.card)
         if source.used || permanent.mana_from > pool.turn || permanent.tapped && card.taps_for_mana { continue }
+        if card.limited is .Some(_) { fail Unplayed.LimitedMana.refused() }
         let order = spend_order(permanent, card, pool.turn)
         for colours in card.makes {
             pool.mana.push(Mana {
@@ -235,14 +246,14 @@ pub fn Search.new() -> Search {
     }
 }
 
-/// Whether the pool can pay `cost`.
-pub fn Pool.can_cast(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
+/// Whether the pool can pay `cost` for `payer`.
+pub fn Pool.can_cast(pool: Pool, mut search: Search, mut trace: Trace, payer: Payer, cost: Cost) -> bool {
     let found = pool.is_payable(mut search, mut trace, cost)
-    trace.can(pool, cost, found)
+    trace.can(pool, payer, cost, found)
     found
 }
 
-/// Pays `cost` and taps on the board what that taps (`pay`, with `spend_mana` and
+/// Pays `cost` for `payer` and taps on the board what that taps (`pay`, with `spend_mana` and
 /// `settle_tapped`, which follow it at once), or changes nothing where the pool cannot.
 ///
 /// Every one of `holds` must stay payable: by the preferred payment, else by the most
@@ -253,10 +264,11 @@ pub fn Pool.pay(
     mut trace: Trace,
     mut board: Board,
     tables: Tables,
+    payer: Payer,
     cost: Cost,
     holds: Holds,
 ) -> bool {
-    trace.pay(pool, cost, holds)
+    trace.pay(pool, payer, cost, holds)
     let found = pool.allocate(mut search, mut trace, cost)
     std.mem.swap(mut search.used, mut search.taken)
     if found {
@@ -363,12 +375,12 @@ pub fn Pool.rank(pool: Pool, mana: Mana) -> u64 {
 priv const ATTACKER: u64 = 6
 
 /// Whether the pool can pay `cost`: the first try of the search, with every creature's
-/// mana, says so by itself. Python looks for the preferred payment here too (`_allocate`).
+/// mana, says so by itself (`_any_payment`).
 /// What it lists of the pool, and that try, stay in `search` for `Pool.allocate`.
 priv fn Pool.is_payable(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
-    trace.searches.payments += 1
     if pool.mana.len() < cost.total { return false }
     if cost.total == 0 { return true }
+    trace.searches.payments += 1
     search.ordered.clear()
     search.creatures.clear()
     search.chosen.clear()
@@ -388,6 +400,7 @@ priv fn Pool.is_payable(pool: Pool, mut search: Search, mut trace: Trace, cost: 
 /// the fewest creatures that could attack, then the least of their combat, then the
 /// lowest ranks, the narrowest colours first (`_allocate`).
 priv fn Pool.allocate(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
+    trace.searches.allocations += 1
     if !pool.is_payable(mut search, mut trace, cost) { return false }
     if cost.total == 0 {
         search.used.clear()

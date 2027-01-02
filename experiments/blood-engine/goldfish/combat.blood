@@ -4,8 +4,8 @@ namespace goldfish
 
 /// Every creature that can, attacks, but for those whose mana a hold needs; after it the
 /// pool has no mana of theirs. Leaves the damage of the turn in `game.combat`.
-pub fn Game.attack(mut game: Game, tables: Tables, turn: u32) {
-    game.refresh(tables)
+pub fn Game.attack(mut game: Game, tables: Tables, turn: u32) fails { Refusal } {
+    game.refresh(tables)?
     // What a combat more costs is held whether or not the pool can pay it.
     let paid: Option<Cost> = .None
     if tables.combat_modifiers is .Some(modifiers) && modifiers.sells_combat(game.board.cards()) {
@@ -27,7 +27,7 @@ pub fn Game.attack(mut game: Game, tables: Tables, turn: u32) {
     loop {
         if combat > 0 {
             if combat == 1 { first.append_copy(attackers) }
-            game.hatch_in_combat(tables, combat)
+            game.hatch_in_combat(tables, combat)?
             let home = game.held_home(candidates, first)
             // An effect has untapped them all: one tapped for mana attacks too.
             attackers.clear()
@@ -43,7 +43,7 @@ pub fn Game.attack(mut game: Game, tables: Tables, turn: u32) {
             if !spent.contains(id) { spent.push(id) }
         }
         game.pool.without(spent)
-        game.refresh(tables)
+        game.refresh(tables)?
         game.combat += game.damage_of(tables, attackers, out, combat)
         let .Some(modifiers) = tables.combat_modifiers else { break }
         if combat == 0 { more = modifiers.added_by(tables, game.board, attackers, out, mut game.trace) }
@@ -53,14 +53,14 @@ pub fn Game.attack(mut game: Game, tables: Tables, turn: u32) {
         } else {
             if !modifiers.sells_combat(out) { break }
             game.find_holds(tables, .None, .None)
-            if !game.pay(tables, modifiers.paid_combat_cost, .Turn) { break }
-            game.refresh(tables)
+            if !game.pay_ability(tables, modifiers.paid_combat_cost) { break }
+            game.refresh(tables)?
         }
         combat += 1
     }
     game.damage += game.combat
     game.pool.after_combat = true
-    game.refresh(tables)
+    game.refresh(tables)?
 }
 
 /// Those of the creatures that did not attack first whose mana is still in the pool: they
@@ -213,7 +213,7 @@ priv fn Game.holds_kept(mut game: Game, pool: Pool) -> Vec<bool> {
     let kept: Vec<bool> = []
     for hold in 0..game.holds.len() {
         let paid = for cost in game.holds.at(hold) {
-            if pool.can_cast(mut game.search, mut game.trace, cost) { break true }
+            if pool.can_cast(mut game.search, mut game.trace, .Nobody, cost) { break true }
         } else {
             false
         }

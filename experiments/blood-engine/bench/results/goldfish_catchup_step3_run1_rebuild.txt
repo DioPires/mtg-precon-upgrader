@@ -1,0 +1,18 @@
+The binary of run 1 of the check (goldfish_catchup_step3_run1.txt), built again from run1_binary.patch. The commands, zsh, from the repository root:
+
+ENGINE=$PWD/experiments/blood-engine; export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+TMP=$(mktemp -d)
+git archive 5b074496 experiments/blood-engine/goldfish | tar -x -C $TMP
+cd $TMP && git apply $ENGINE/bench/results/goldfish_catchup_step3_scripts/run1_binary.patch; echo "git apply: exit code $?"
+cd $TMP/experiments/blood-engine/goldfish && mkdir $TMP/out
+$HOME/.blood/bin/blood --version
+$HOME/.blood/bin/blood build --lto thin -o $TMP/out/goldfish </dev/null; echo "blood build: exit code $?"
+cd $TMP && shasum out/goldfish
+
+What they said ($TMP: that temporary folder):
+
+git apply: exit code 0
+blood 0.0.26 (#26b18274, store vintage #33f2e756)
+ok: built goldfish.main -> $TMP/out/goldfish
+blood build: exit code 0
+8fa24c7e789250b3a656848df4daf93dfbffe789  out/goldfish

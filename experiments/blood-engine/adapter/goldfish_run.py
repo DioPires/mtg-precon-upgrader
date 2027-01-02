@@ -73,6 +73,18 @@ STAGES = {
                     run.EXPERIMENT / "goldfish" / "build" / "sets-1" / "goldfish",
                     "15227df3a7597c6f27ccad90d8fea44cb13675c2"),
 }
+# The binaries of the catch-up's steps (roadmap.md), which read version 2 of the contract, in a table of their own in the
+# same form: each plays a part of today's rules and refuses the rest (goldfish/unplayed.blood), but for one rule, how mana
+# added is counted (README.md, The binaries of the catch-up's steps). No benchmark takes a label of this table
+# (``of_today``): its tests and its step's check run it. The binary that plays all of today's rules gets its
+# row in ``STAGES``.
+RULES = "rules-1"
+STEPS = {
+    # Step 3: who a payment is for, the order of lands, the tie by life; games dealt from after their mulligan.
+    RULES: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+                     run.EXPERIMENT / "goldfish" / "build" / "rules-1" / "goldfish",
+                     "750d6b506f6ac950cf573d1a1bbf3bcd74157026"),
+}
 # The decks whose tables each reads: a binary refuses the fields that came after it.
 PLAYS = {ANVIL: ("anvil-chorus",), ZADA: ("anvil-chorus", "zada-hedron-grinder"),
          **dict.fromkeys((BROODFIRE, FIGURES, STRICT, INSERT, PASSES, TRIES, PAYABLE, FETCHES, ZONES, LIBRARY, SETS),

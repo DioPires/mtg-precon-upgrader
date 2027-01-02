@@ -27,24 +27,26 @@ pub struct Trace {
 /// nothing (`goldfish_trace.Searches`): each is made here as often, and counted by the
 /// function that makes it. Counts of 64 bits, as the others.
 pub struct Searches {
-    /// The hands looked through for a mulligan.
-    pub mulligans: u64
-    /// The lands of a hand scored on the board (`Game.land_play_score`), and our lands gone
-    /// through for the colours that they make, for each.
-    pub lands_scored: u64
-    pub colours_to_play: u64
+    /// The lands of a hand put in order (`Game.land_to_play`), each land placed in an order, one that
+    /// a fetch land can find too (`LandPlace.of`), and our lands gone through for the colours
+    /// that they make, for an order.
+    pub land_orders: u64
+    pub lands_placed: u64
+    pub colours_out: u64
     /// The searches of the library for its best land, and the same of our lands, for a search
     /// that has any to choose from.
     pub best_lands: u64
     pub colours_to_find: u64
     /// How a land would enter (`Board.enters_tapped`).
     pub entries_asked: u64
-    /// The fetch lands that looked for a land, and how that land enters, asked once more.
+    /// The fetch lands that looked for a land.
     pub cracks: u64
-    pub found_entries: u64
-    /// `cast_cost`, `tap_ways`, `Pool.is_payable`, `Pool.pays_pips` and `Lacking.try_from`.
+    /// `cast_cost`, `tap_ways`, `Game.paying_for`, `Pool.allocate`, the tries of `Pool.is_payable`,
+    /// `Pool.pays_pips` and `Lacking.try_from`.
     pub reductions: u64
     pub tap_ways: u64
+    pub payers: u64
+    pub allocations: u64
     pub payments: u64
     pub colours_tried: u64
     pub ways_tried: u64
@@ -103,16 +105,17 @@ pub struct Searches {
 
 priv fn Searches.none() -> Searches {
     Searches {
-        mulligans: 0,
-        lands_scored: 0,
-        colours_to_play: 0,
+        land_orders: 0,
+        lands_placed: 0,
+        colours_out: 0,
         best_lands: 0,
         colours_to_find: 0,
         entries_asked: 0,
         cracks: 0,
-        found_entries: 0,
         reductions: 0,
         tap_ways: 0,
+        payers: 0,
+        allocations: 0,
         payments: 0,
         colours_tried: 0,
         ways_tried: 0,
@@ -149,6 +152,16 @@ priv fn Searches.none() -> Searches {
         powers: 0,
     }
 }
+
+/// The mulligan's counts, and those of a tutor for the next draw.
+priv const NOT_TAKEN: [str; 6] = [
+    "should_goldfish_mulligan",
+    "castable_sources",
+    "opening_turn",
+    "opening_casts",
+    "mana_left_over",
+    "top_tutor_choice",
+]
 
 /// What a trace leaves of a game.
 pub struct Work {
@@ -210,9 +223,10 @@ pub fn Trace.work(mut trace: Trace) -> Option<Work> {
 }
 
 /// `Pool.can_cast` was asked, and answered `found`.
-pub fn Trace.can(mut trace: Trace, pool: Pool, cost: Cost, found: bool) {
+pub fn Trace.can(mut trace: Trace, pool: Pool, payer: Payer, cost: Cost, found: bool) {
     if trace.level is .Off { return }
     trace.line.push_str("can ")
+    trace.payer(payer)
     trace.pool(pool)
     trace.line.push_str(" ")
     trace.cost(cost)
@@ -221,9 +235,10 @@ pub fn Trace.can(mut trace: Trace, pool: Pool, cost: Cost, found: bool) {
 }
 
 /// `Pool.pay` is asked to leave `holds` payable.
-pub fn Trace.pay(mut trace: Trace, pool: Pool, cost: Cost, holds: Holds) {
+pub fn Trace.pay(mut trace: Trace, pool: Pool, payer: Payer, cost: Cost, holds: Holds) {
     if trace.level is .Off { return }
     trace.line.push_str("pay ")
+    trace.payer(payer)
     trace.pool(pool)
     trace.line.push_str(" ")
     trace.cost(cost)
@@ -256,6 +271,15 @@ priv fn Trace.end_line(mut trace: Trace) {
     trace.line.push_str("\n")
     trace.crc = std.hash.crc32_from(trace.crc, trace.line.view_of())
     trace.line.clear()
+}
+
+priv fn Trace.payer(mut trace: Trace, payer: Payer) {
+    match payer {
+        .Nobody => trace.line.push_str("-"),
+        .Ability => trace.line.push_str("a"),
+        .Spell { card } => trace.line.push_u64(card.number()),
+    }
+    trace.line.push_str(" ")
 }
 
 priv fn Trace.pool(mut trace: Trace, pool: Pool) {
@@ -336,17 +360,18 @@ pub fn Work.write(work: Work, mut out: std.json.Writer) {
 
 priv fn Searches.write(searches: Searches, mut out: std.json.Writer) {
     out.begin_object()
-    out.field_u64("should_goldfish_mulligan", searches.mulligans)
-    out.field_u64("land_play_score", searches.lands_scored)
-    out.field_u64("present_colors_played", searches.colours_to_play)
+    out.field_u64("land_ranks", searches.land_orders)
+    out.field_u64("land_place", searches.lands_placed)
+    out.field_u64("colours_out", searches.colours_out)
     out.field_u64("choose_best_land_index", searches.best_lands)
     out.field_u64("present_colors_searched", searches.colours_to_find)
     out.field_u64("land_enters_tapped", searches.entries_asked)
     out.field_u64("crack_target", searches.cracks)
-    out.field_u64("crack_target_entry", searches.found_entries)
     out.field_u64("spell_cost_reduction", searches.reductions)
     out.field_u64("tap_payments", searches.tap_ways)
-    out.field_u64("allocate", searches.payments)
+    out.field_u64("paying_for", searches.payers)
+    out.field_u64("allocate", searches.allocations)
+    out.field_u64("any_payment", searches.payments)
     out.field_u64("plain_payable", searches.colours_tried)
     out.field_u64("payable_assignments_search", searches.ways_tried)
     out.field_u64("card_zone", searches.zones)
@@ -380,5 +405,7 @@ priv fn Searches.write(searches: Searches, mut out: std.json.Writer) {
     out.field_u64("first_attackers", searches.first_attackers)
     out.field_u64("combat_phase_damage", searches.combats)
     out.field_u64("powers_compared", searches.powers)
+    // The steps of the rules that no game here is played by yet (unplayed.blood).
+    for step in NOT_TAKEN { out.field_u64(step, 0) }
     out.end_object()
 }

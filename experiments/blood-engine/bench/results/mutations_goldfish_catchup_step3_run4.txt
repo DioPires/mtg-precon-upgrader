@@ -1,0 +1,230 @@
+Command, zsh, from the repository root, BLOOD_CACHE_DIR set: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_catchup_step3_scripts/mutate_blood.py
+Sat Jan  2 10:45:06 UTC 2027
+10:45  up 12:03, 15 users, load averages: 5.52 5.76 6.61
+no edit: 74 tests, exit codes [0]
+usable: a land that enters tapped is (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-usable: untapped before two colours]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index
+usable: a creature is (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-usable: no creature]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(sh
+usable: one that makes no mana is (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-usable: makes some mana]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Gam
+new colours: one that a land out makes is new (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-colours that no land out makes, before all its colours]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_ch
+free: one that costs life is (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_what_a_fetch_land_finds[rules-1-of equals the one that costs no life]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(s
+free: one that enters tapped is (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_of_two_finds_that_enter_tapped_life_says_nothing[rules-1]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shuffles=0, t
+free: a land of the hand is (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-life says nothing of a land in the hand]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At i
+real land: every card is (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-a real land, before all its colours]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index
+our colours: not counted (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-all its colours, before its kinds]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0
+kinds: not counted (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-the kinds of mana]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shuf
+kinds: a colour that is not ours is one (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-the kinds: a colour that is not ours is none]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))]
+kinds: of other colours alone it has none (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-the kinds: of another's colours alone it is {C}]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)
+the name: of two alike the first in the hand (goldfish/game.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-the name, the last]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shu
+swapped: usable and the new colours (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-usable-new_colours]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(sh
+swapped: the new colours and no life (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-new_colours-free]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shuf
+swapped: the new colours and a real land (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-new_colours-real_land]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game
+swapped: no life and our colours (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-free-colours]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shuffles
+swapped: a real land and our colours (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-real_land-colours]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shu
+swapped: our colours and the kinds (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-colours-kinds]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shuffle
+swapped: the kinds and the name (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-kinds-name]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shuffles=0
+the life of a find is asked after all its kinds (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_what_a_fetch_land_finds[rules-1-no life, before all its kinds]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shuffles
+a land placed as colourless is placed by its colours (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-a land placed as colourless]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff:
+what a land placed as colourless makes is out (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-what a land placed as colourless makes is not out]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=
+a fetch land with nothing to find is as one that brings no colour (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_fetch_land_in_the_order_of_lands[rules-1]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shuffles=0, turns=[[1, 0, 0
+a fetch land keeps that its find costs no life (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_fetch_land_in_the_order_of_lands[rules-1]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shuffles=0, turns=[[1, 0, 0
+of a card's copies the one nearest the top is taken (goldfish/library.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-broodfire-hatchery-payers2]: AssertionError: assert [['can 64 1:m...o', ...], ...] == [['can 64 1:m...o', ...], ...] At index 28 diff: ['can
+a land alone is put in order (goldfish/game.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-anvil-chorus-payers0]: AssertionError: assert [Game(shuffle...ice=0))), ...] == [Game(shuffle...ice=0))), ...] At index 0 diff: Game(shuffle
+a spell is asked about for nobody (goldfish/game.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_spell_is_paid_for_by_its_number[rules-1]: AssertionError: assert ['can - 1:m:W...1t:0:0 3W no'] == ['can 55 1:m:...1t:0:0 3W no'] At index 0 diff: 'can - 1:m:W0t:: 1 yes' != 'can 5
+a spell is paid for as an ability (goldfish/game.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_spell_is_paid_for_by_its_number[rules-1]: AssertionError: assert ['can 55 1:m:...1t:0:0 3W no'] == ['can 55 1:m:...1t:0:0 3W no'] At index 2 diff: 'pay a 1:m:W0t:: 1 - 1:m::0:0' !=
+an ability is paid for as nobody (goldfish/game.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-broodfire-hatchery-payers2]: AssertionError: assert [['can 64 1:m...o', ...], ...] == [['can 64 1:m...o', ...], ...] At index 0 diff: ['can 
+what a line costs is asked for an ability (goldfish/game.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-zada-hedron-grinder-payers1]: AssertionError: assert [['can 72 1:m...0', ...], ...] == [['can 72 1:m...0', ...], ...] At index 0 diff: ['can
+the turn's hold is asked for an ability (goldfish/game.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-broodfire-hatchery-payers2]: AssertionError: assert [['can 64 1:m...o', ...], ...] == [['can 64 1:m...o', ...], ...] At index 0 diff: ['can 
+the engine's hold is asked for an ability (goldfish/hatch.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-broodfire-hatchery-payers2]: AssertionError: assert [['can 64 1:m...o', ...], ...] == [['can 64 1:m...o', ...], ...] At index 2 diff: ['can 
+who stays home is asked for an ability (goldfish/combat.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-broodfire-hatchery-payers2]: AssertionError: assert [['can 64 1:m...o', ...], ...] == [['can 64 1:m...o', ...], ...] At index 0 diff: ['can 
+the payer's number is another card's (goldfish/trace.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_spell_is_paid_for_by_its_number[rules-1]: AssertionError: assert ['can 56 1:m:...1t:0:0 3W no'] == ['can 55 1:m:...1t:0:0 3W no'] At index 0 diff: 'can 56 1:m:W0t:: 1 yes' != 'can 
+who is paid for is not counted (goldfish/game.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_spell_is_paid_for_by_its_number[rules-1]: AssertionError: assert (0, 1, 2, 2) == (4, 1, 2, 2) At index 0 diff: 0 != 4 Use -v to get more diff
+a second try of a payment counts its payer again (goldfish/game.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-broodfire-hatchery-payers2]: AssertionError: assert [Game(shuffle...ice=0))), ...] == [Game(shuffle...ice=0))), ...] At index 9 diff: Game(s
+the exit is taken where a tutor brings the piece (goldfish/lines.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-zada-hedron-grinder-payers1]: AssertionError: assert [['can 72 1:m...0', ...], ...] == [['can 72 1:m...0', ...], ...] At index 26 diff: ['ca
+the exit is taken where a recursion card brings the piece (goldfish/lines.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-zada-hedron-grinder-payers1]: AssertionError: assert [Game(shuffle...ice=0))), ...] == [Game(shuffle...ice=0))), ...] At index 0 diff: Game(
+the exit is taken where no piece is missing (goldfish/lines.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-zada-hedron-grinder-payers1]: AssertionError: assert [['can 72 1:m...0', ...], ...] == [['can 72 1:m...0', ...], ...] At index 4 diff: ['can
+the exit is not taken (goldfish/lines.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-zada-hedron-grinder-payers1]: AssertionError: assert [Game(shuffle...ice=0))), ...] == [Game(shuffle...ice=0))), ...] At index 0 diff: Game(
+allocate is counted where a cost is only asked about (goldfish/pool.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_spell_is_paid_for_by_its_number[rules-1]: AssertionError: assert (4, 3, 2, 2) == (4, 1, 2, 2) At index 1 diff: 3 != 1 Use -v to get more diff
+allocate is counted only where the pool pays (goldfish/pool.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-broodfire-hatchery-payers2]: AssertionError: assert [Game(shuffle...ice=0))), ...] == [Game(shuffle...ice=0))), ...] At index 0 diff: Game(s
+a payment is counted where the pool is too small (goldfish/pool.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_spell_is_paid_for_by_its_number[rules-1]: AssertionError: assert (4, 1, 4, 2) == (4, 1, 2, 2) At index 2 diff: 4 != 2 Use -v to get more diff
+the counts of what is not played are not 0 (goldfish/trace.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-anvil-chorus-payers0]: AssertionError: assert [Game(shuffle...ice=1))), ...] == [Game(shuffle...ice=0))), ...] At index 0 diff: Game(shuffle
+the work of a mulligan is not said (goldfish/record.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_what_is_right_beside_the_refusals[rules-1]: AssertionError: assert 'not there' is None + where 'not there' = <built-in method get of dict object at 0x107fff140>('mulligan', 'not ther
+a seed is played with no hand (goldfish/game.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-a seed]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+libraries are played with no hand (goldfish/game.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-libraries]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+a deck with a tutor for the next draw is played (goldfish/tables.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-a tutor for the next draw]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+mana for one kind of spell is taken for any other (goldfish/pool.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_game_with_mana_for_one_kind_of_spell_in_the_pool_is_refused_and_no_other[rules-1-in the pool]: AssertionError: assert (0, '{"versio...p_ns 22292\n') == (2, '', 'tabl...y that yet\n
+a game is refused for such a card that makes no mana yet (goldfish/pool.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_game_with_mana_for_one_kind_of_spell_in_the_pool_is_refused_and_no_other[rules-1-out and tapped]: AssertionError: tables: limited_mana: mana for one kind of spell, in a pool: this 
+version 1 is read (goldfish/wire.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-version 1]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+placed as colourless is read as no (goldfish/tables.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_the_order_of_lands_at_each_of_its_terms[rules-1-a land placed as colourless]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff:
+placed as colourless need not be said (goldfish/tables.blood, goldfish/wire.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-no land placed as colourless or not]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+what pays life is read as no (goldfish/tables.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_what_a_fetch_land_finds[rules-1-of equals the one that costs no life]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(s
+what pays life need not be said (goldfish/tables.blood, goldfish/wire.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-no life paid or not]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+a source of a mulligan need not be said (goldfish/tables.blood, goldfish/wire.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-no mulligan source or not]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+the mulligan's lands need not be said (goldfish/tables.blood, goldfish/wire.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-no lands of the mulligan]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+the mulligan's source lands need not be said (goldfish/tables.blood, goldfish/wire.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-no source lands of the mulligan]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+the mulligan's lands are not read (goldfish/tables.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-a land of the mulligan that is no card]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+the mulligan's source lands are not read (goldfish/tables.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-a source land of the mulligan that is no card]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+limited mana: it is not kept (goldfish/tables.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_game_with_mana_for_one_kind_of_spell_in_the_pool_is_refused_and_no_other[rules-1-in the pool]: AssertionError: assert (0, '{"versio...p_ns 17208\n') == (2, '', 'tabl...y that yet\n
+limited mana: its card is not held (goldfish/tables.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-limited mana of no card]: AssertionError: assert (101, '') == (2, '') At index 0 diff: 101 != 2 Use -v to get more diff
+limited mana: what it pays for is not read (goldfish/tables.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-limited mana for no card]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+limited mana: it may be less for anything else (goldfish/tables.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-limited mana, one of it nothing else]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+limited mana: what it is for anything else is not read (goldfish/tables.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-limited mana of no colour there is]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+limited mana: a key that is not known is passed over (goldfish/wire.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-limited mana with a key more]: AssertionError: assert (0, '{"versio...rk":null}]]}') == (2, '') At index 0 diff: 0 != 2 Use -v to get more diff
+a tutor for the next draw: its card is not held (goldfish/tables.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-a tutor for the next draw that is no card]: AssertionError: assert 'tables: 999 is not a place' in 'tables: top_tutors: a tutor for the next draw: this binary does 
+a tutor for the next draw: what it finds is not held (goldfish/tables.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-a tutor for the next draw that finds no card]: AssertionError: assert 'tables: 999 is not a place' in 'tables: top_tutors: a tutor for the next draw: this binary do
+a tutor for the next draw: a key that is not known is passed over (goldfish/wire.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_a_refusal[rules-1-a tutor for the next draw with a key more]: AssertionError: assert 'cost' in 'tables: top_tutors: a tutor for the next draw: this binary does not play that yet\n' +
+a card's number is asked for outside the trace (goldfish/game.blood): fails at an assertion
+  ASSERTED test_goldfish_source.py::test_a_number_becomes_an_id_in_one_place: AssertionError: assert {'trace': 1, ... 1, 'game': 1} == {'ids': 1, 'trace': 1} Omitting 2 identical items, use -vv to show Left contains 1 more
+a new early exit has no verdict (goldfish/game.blood): fails at an assertion
+  ASSERTED test_goldfish_source.py::test_every_early_exit_has_a_verdict[none]: AssertionError: assert (1, True) == (0, False) At index 0 diff: 1 != 0 Use -v to get more diff
+the tests read a record with a game more (tests/goldfish_records.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_the_tests_record_is_refused_before_a_game_is_played[one game more, and no hash that is right]: Failed: DID NOT RAISE SystemExit
+the tests read a record without its last chunk (tests/goldfish_records.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_the_tests_record_is_refused_before_a_game_is_played[without the last chunk]: Failed: DID NOT RAISE SystemExit
+a game of two terms in the hand is one of another term (tests/test_goldfish_blood.py): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-usable-new_colours]: AssertionError: assert {'name', 'usable'} == {'name', 'new...rs', 'usable'} Extra items in the right set: 'new_c
+a game of two terms in the library is one of another term (tests/test_goldfish_blood.py): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-free-colours]: AssertionError: assert {'free', 'name'} == {'colours', 'free', 'name'} Extra items in the right set: 'colours' Use -v 
+the record's limited games are not looked at (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_record_of_other_games_stops_it_before_the_binary_is_asked[a limited game less]: AssertionError: - zada-hedron-grinder, seed 14599012: a game is not played in which Python has no ma
+the record's limited games of the mulligan are not looked at (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_record_of_other_games_stops_it_before_the_binary_is_asked[one more in a mulligan]: AssertionError: - zada-hedron-grinder, seed 14599012: a game is not played in which Python has no
+nor are those of a whole chunk (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_whole_chunk_is_held_to_each_part_of_its_record[limited_mulligan-other6]: Failed: DID NOT RAISE ValueError
+the binary is asked before the record is looked at (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_record_of_other_games_stops_it_before_the_binary_is_asked[a limited game less]: AssertionError: assert 'asked\n' == '' + asked
+the binary is asked before a whole chunk's record is looked at (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_chunk_is_a_whole_one_or_the_beginning_of_a_longer_one[of fewer games than are played]: AssertionError: assert 'asked\n' == '' + asked
+the record's seed is not looked at (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_record_of_other_games_stops_it_before_the_binary_is_asked[another seed]: AssertionError: - zada-hedron-grinder, seed 14599012: a game is not played in which Python has no mana for 
+a whole chunk's record is not looked at (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_whole_chunk_is_held_to_each_part_of_its_record[orders-0000000000000000000000000000000000000000000000000000000000000000]: Failed: DID NOT RAISE ValueError
+a chunk that the record has fewer games of is the beginning of one (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_chunk_is_a_whole_one_or_the_beginning_of_a_longer_one[of fewer games than are played]: AssertionError: Regex pattern did not match. Expected regex: 'not the chunk that was recorded
+a limited game past a whole chunk's last is passed over (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_chunk_is_a_whole_one_or_the_beginning_of_a_longer_one[with a limited game past its last]: AssertionError: Regex pattern did not match. Expected regex: 'not the chunk that was recor
+the record's chunks are not held to the export's (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_record_of_other_chunks_than_the_export_s_is_refused[fewer games, and no hash that is right-10000]: Failed: games are played
+the record's chunks are held by their games alone (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_record_of_other_chunks_than_the_export_s_is_refused[another seed-10000]: Failed: games are played
+the record's chunks are held by their seeds alone (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_record_of_other_chunks_than_the_export_s_is_refused[fewer games, and no hash that is right-10000]: Failed: games are played
+a limited game that the record's chunk has not is taken (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_record_of_other_chunks_than_the_export_s_is_refused[a game past the last-10000]: Failed: games are played
+a limited game is taken that is one past the last (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_record_of_other_chunks_than_the_export_s_is_refused[a game past the last-10000]: Failed: games are played
+the limited games of the mulligan are not looked at (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_record_of_other_chunks_than_the_export_s_is_refused[a game of a mulligan past the last-10000]: Failed: games are played
+no tries for no tries are told as all of them (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_one_game_a_deck_where_one_is_refused: AssertionError: assert 'zada-hedron-...his run alone' == 'zada-hedron-...his run alone' Skipping 161 identical leading characters in diff, use -
+a game is told by its place among those compared (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_game_behind_a_limited_one_is_told_by_its_place_in_the_chunk: AssertionError: Regex pattern did not match. Expected regex: "^zada-hedron-grinder, seed 14599012: game 11: Python's Ga
+the refused games are not counted (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_chunk_that_is_right: AssertionError: assert ((9, 0, 0, 0, 1) == (9, 1, 0, 0, 1) At index 1 diff: 0 != 1 Use -v to get more diff)
+a limited game that is played is passed over (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_limited_game_that_is_played_is_told: Failed: DID NOT RAISE ValueError
+a limited game that is refused otherwise is not told by its number (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_limited_game_that_is_refused_otherwise_is_no_refusal_of_the_step_s[in other words]: AssertionError: Regex pattern did not match. Expected regex: '^zada-hedron-grinder, seed 1459901
+the chunks played whole and the others are told the other way round (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_how_many_chunks_are_held_to_their_hashes[700-sizes0-0-16]: AssertionError: assert False + where False = <built-in method endswith of str object at 0x106ffb3c0>((' games, more in none
+each chunk is told as a whole one (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_how_many_chunks_are_held_to_their_hashes[9999-sizes1-15-1]: AssertionError: assert False + where False = <built-in method endswith of str object at 0x1073fb3c0>((' games, more in non
+a refusal in other words is the step's (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_limited_game_that_is_refused_otherwise_is_no_refusal_of_the_step_s[in other words]: Failed: DID NOT RAISE ValueError
+a refusal with an answer is the step's (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_limited_game_that_is_refused_otherwise_is_no_refusal_of_the_step_s[with an answer]: Failed: DID NOT RAISE ValueError
+a refusal with another exit code is the step's (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_limited_game_that_is_refused_otherwise_is_no_refusal_of_the_step_s[with another exit code]: Failed: DID NOT RAISE ValueError
+no game differs (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_the_first_game_that_differs_is_told: AssertionError: assert False + where False = <built-in method startswith of str object at 0x10994fcc0>("game 7: Python's Game(") + where <built-i
+the tries are both the binary's (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_chunk_that_is_right: AssertionError: assert ((3, 0) == (3, 0) Use -v to get more diff and 3 <= 3 and 216 < 216) + where 3 = Held(played=3, refused=0, python=216, blood=216, fewer=3
+the games with fewer tries are not counted (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_chunk_that_is_right: AssertionError: assert ((3, 0) == (3, 0) Use -v to get more diff and 0 < 0) + where 0 = Held(played=3, refused=0, python=247, blood=216, fewer=0, whole=0, begu
+a deck is played with its tutors (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_which_rules_a_deck_is_played_by: AssertionError: assert ['as it is', ...', 'as it is'] == ['without top...t top tutors'] At index 0 diff: 'as it is' != 'without top tutors' Use -v to
+a fault is told and the check goes on (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_fault_of_a_binary_ends_the_check[a game that differs]: Failed: DID NOT RAISE SystemExit
+more games than the record has are played (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_what_is_refused_before_a_game_is_played: Failed: games are played
+no game is a number of games (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_what_is_refused_before_a_game_is_played: Failed: games are played
+a label of another table is taken (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_what_is_refused_before_a_game_is_played: Failed: games are played
+another file than the one recorded is run (bench/goldfish_step3.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_what_is_refused_before_a_game_is_played: Failed: games are played
+a label of a step is one of the stages (adapter/goldfish_run.py): fails at an assertion
+  ASSERTED test_goldfish_step3.py::test_a_label_of_a_step_is_timed_by_no_benchmark: AssertionError: assert not (dict_keys(['rules-1']) & (dict_keys(['anvil-2', 'zada-3', 'broodfire-2', 'figures-1', 'strict-1', 'insert-1', 
+111 edits, each as it should be
+Exit code: 0
+Sat Jan  2 10:47:04 UTC 2027
+10:47  up 12:05, 15 users, load averages: 25.55 15.91 10.69

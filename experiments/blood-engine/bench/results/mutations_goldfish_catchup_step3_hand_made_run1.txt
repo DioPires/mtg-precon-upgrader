@@ -1,0 +1,53 @@
+Command for each TITLE, zsh, from the repository root, BLOOD_CACHE_DIR set: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_catchup_step3_scripts/mutate_blood.py TITLE. Each line is cut at 260 characters.
+Sat Jan  2 10:07:35 UTC 2027
+10:07  up 11:26, 15 users, load averages: 33.32 18.64 12.12
+
+TITLE: made by hand: does not build
+NOT AS IT SHOULD: made by hand: does not build (goldfish/game.blood): DOES NOT BUILD
+  [load] rejected syntax_error: expected `{`, found `game` (game.blood) at game.blood:206:5
+     --> game.blood:206:5
+      |
+  206 |     game.trace.searches.land_orders += 1
+  root cause: 1 file failed to parse (26 unbound_name references hidden; may be downstream); fix the parse error first (pass --all-errors to show all)
+1 edits, NOT each as it should be
+Exit code: 1
+
+TITLE: made by hand: changes nothing
+NOT AS IT SHOULD: made by hand: changes nothing (goldfish/game.blood): SURVIVES
+1 edits, NOT each as it should be
+Exit code: 1
+
+TITLE: no edit of this name
+no such edit: ['no edit of this name']; those there are: ['usable: a land that enters tapped is', 'usable: a creature is', 'usable: one that makes no mana is', 'new colours: one that a land out makes is new', 'free: one that costs life is', 'free: one that ent
+Exit code: 1
+
+TITLE: made by hand: the set-up of the test fails
+NOT AS IT SHOULD: made by hand: the set-up of the test fails (adapter/goldfish_run.py): INVALID, no test that ran fails
+  INVALID test_goldfish_step3.py::test_a_chunk_that_is_right: ValueError: rules-1: .../experiments/blood-engine/goldfish/build/rules-1/goldfish has the sha1 750d6b506f6ac950cf573d1a1bbf3bcd74157026, not the one recorded, 0
+1 edits, NOT each as it should be
+Exit code: 1
+
+TITLE: made by hand: the binary refuses what is right
+NOT AS IT SHOULD: made by hand: the binary refuses what is right (goldfish/wire.blood): RAISES, no assertion fails
+  RAISED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-anvil-chorus-payers0]: BloodError: exit 2: a request of version 2: this binary reads version 3
+1 edits, NOT each as it should be
+Exit code: 1
+
+TITLE: made by hand: the binary plays and ends with exit 1
+NOT AS IT SHOULD: made by hand: the binary plays and ends with exit 1 (goldfish/main.blood): AN ERROR OF THE RUN, the binary ended with exit 1
+1 edits, NOT each as it should be
+Exit code: 1
+
+TITLE: made by hand: the binary ends with exit 1 where an assertion looks at it
+NOT AS IT SHOULD: made by hand: the binary ends with exit 1 where an assertion looks at it (goldfish/main.blood): AN ERROR OF THE RUN, the binary ended with exit 1
+1 edits, NOT each as it should be
+Exit code: 1
+
+TITLE: made by hand: the binary traps
+made by hand: the binary traps (goldfish/game.blood): the binary traps
+  RAISED test_goldfish_blood.py::test_each_question_and_who_is_paid_for[rules-1-anvil-chorus-payers0]: BloodError: exit 101: blood trap: assertion_failed in goldfish:goldfish.Game.land_to_play at game.blood:205 backtrace:
+1 edits, each as it should be
+Exit code: 0
+
+Sat Jan  2 10:07:49 UTC 2027
+10:07  up 11:26, 15 users, load averages: 29.78 18.55 12.20

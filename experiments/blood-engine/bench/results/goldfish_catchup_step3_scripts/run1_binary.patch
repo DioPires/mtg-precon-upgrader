@@ -1,0 +1,1073 @@
+The binary of run 1 of the check of the catch-up's step 3 (goldfish_catchup_step3_run1.txt), sha1
+8fa24c7e789250b3a656848df4daf93dfbffe789, before the one of the label rules-1. A mana for one kind of spell goes into its
+pool as if it paid for anything, and the game is refused at its end (Pool.has_limited, read in Game.play); rules-1 refuses
+it in Pool.refresh. On goldfish/ at commit 5b074496. Built there with --lto thin into a file named goldfish it gives that
+sha1. From the root of a checkout of that commit: git apply THIS_FILE.
+
+diff --git a/experiments/blood-engine/goldfish/board.blood b/experiments/blood-engine/goldfish/board.blood
+index dc73b58..b52fb9d 100644
+--- a/experiments/blood-engine/goldfish/board.blood
++++ b/experiments/blood-engine/goldfish/board.blood
+@@ -260,9 +260,9 @@ pub fn Board.enters_tapped(board: Board, tables: Tables, land: Card, mut trace:
+     }
+ }
+
+-/// How good a land is to play, or to find: more is better, compared from the first
+-/// field; the last tells any two cards apart (`land_play_score`,
+-/// `choose_best_land_index`).
++/// How good a land is for a spell or an ability to find: more is better, compared from the
++/// first field; the last tells any two cards apart (`choose_best_land_index`). A land drop,
++/// and what a fetch land finds, go by `LandPlace`.
+ @derive(Copy, Eq, Ord)
+ pub struct LandScore {
+     /// 1 where its mana is there the turn it enters.
+@@ -273,16 +273,6 @@ pub struct LandScore {
+     pub land: goldfish.ids.CardId
+ }
+
+-/// The score of a land that finds the scored one.
+-pub fn LandScore.of(score: LandScore, land: goldfish.ids.CardId) -> LandScore {
+-    LandScore { land, ..score }
+-}
+-
+-/// That of a land that finds none.
+-pub fn LandScore.nothing(land: goldfish.ids.CardId) -> LandScore {
+-    LandScore { at_once: 0, new_colours: 0, our_colours: 0, colours: 0, land }
+-}
+-
+ /// `present`: what the lands out make.
+ pub fn land_score(tables: Tables, present: Colours, land: goldfish.ids.CardId, tapped: bool) -> LandScore {
+     let card = tables.cards.at(land)
+@@ -296,6 +286,82 @@ pub fn land_score(tables: Tables, present: Colours, land: goldfish.ids.CardId, t
+     }
+ }
+
++/// The order of lands for a land drop and for what a fetch land finds (`LandPlace` in
++/// mana_engine_lib.py): the greater first, compared from the first field; the last tells any
++/// two cards apart. A flag is 1 or 0.
++@derive(Copy, Eq, Ord)
++pub struct LandPlace {
++    /// Its mana is there this turn: it enters untapped, is no creature and makes some.
++    usable: u64
++    /// Our colours that no land out makes; `NO_FIND` of a fetch land that finds nothing.
++    new_colours: i64
++    /// Of a usable land that a fetch land can find: it costs no life. Of no other land.
++    free: u64
++    /// Its front face is a land.
++    real_land: u64
++    our_colours: u64
++    /// The kinds of mana that it makes: our colours, and {C}.
++    kinds: u64
++    pub land: goldfish.ids.CardId
++}
++
++priv const NO_FIND: i64 = 0 - 1
++
++/// What a land makes, of our colours and {C}: {C} where it makes other colours alone
++/// (`land_makes`).
++priv fn kinds_of(tables: Tables, card: Card) -> Colours {
++    let kinds = card.makes_any.among(tables.commander_colours.with(Colours.colourless()))
++    if kinds.len() == 0 && card.makes_any.len() != 0 { Colours.colourless() } else { kinds }
++}
++
++/// The place of a land that would come out now, `tapped` or not, beside lands that make the
++/// colours `out` (`land_place`); `found`: of one that a fetch land can find.
++pub fn LandPlace.of(
++    tables: Tables,
++    land: goldfish.ids.CardId,
++    tapped: bool,
++    out: Colours,
++    found: bool,
++    mut trace: Trace,
++) -> LandPlace {
++    trace.searches.lands_placed += 1
++    let card = tables.cards.at(land)
++    let kinds = kinds_of(tables, card)
++    let ours = if card.placed_as_colourless { Colours.none() } else { kinds.without(Colours.colourless()) }
++    let usable = kinds.len() != 0 && !tapped && !card.is_creature
++    LandPlace {
++        usable: if usable { 1 } else { 0 },
++        new_colours: ours.without(out).len().to_i64(),
++        free: if found && usable && !card.pays_life { 1 } else { 0 },
++        real_land: if card.library_land { 1 } else { 0 },
++        our_colours: ours.len(),
++        kinds: kinds.len(),
++        land,
++    }
++}
++
++/// That of a fetch land: of the land that it would find, as a real land of its own name, or
++/// after every other where it finds none.
++pub fn LandPlace.of_fetch(find: Option<LandPlace>, land: goldfish.ids.CardId) -> LandPlace {
++    let .Some(place) = find else {
++        return LandPlace { usable: 0, new_colours: NO_FIND, free: 0, real_land: 1, our_colours: 0, kinds: 0, land }
++    }
++    LandPlace { free: 0, land, ..place }
++}
++
++/// Our colours that the lands out make, but for those placed as colourless (`colours_out`).
++pub fn Board.colours_out(board: Board, tables: Tables, mut trace: Trace) -> Colours {
++    trace.searches.colours_out += 1
++    let out = Colours.none()
++    for permanent in board.permanents {
++        let card = tables.cards.at(permanent.card)
++        if permanent.kind is .Land && !card.placed_as_colourless {
++            out = out.with(card.makes_any.among(tables.commander_colours))
++        }
++    }
++    out
++}
++
+ /// Whether a card on the battlefield is a creature: some are at a devotion only
+ /// (`creature_now`).
+ pub fn Board.is_creature(board: Board, tables: Tables, card: Card, mut trace: Trace) -> bool {
+diff --git a/experiments/blood-engine/goldfish/combat.blood b/experiments/blood-engine/goldfish/combat.blood
+index 78fdd0e..5b08c8b 100644
+--- a/experiments/blood-engine/goldfish/combat.blood
++++ b/experiments/blood-engine/goldfish/combat.blood
+@@ -53,7 +53,7 @@ pub fn Game.attack(mut game: Game, tables: Tables, turn: u32) {
+         } else {
+             if !modifiers.sells_combat(out) { break }
+             game.find_holds(tables, .None, .None)
+-            if !game.pay(tables, modifiers.paid_combat_cost, .Turn) { break }
++            if !game.pay_ability(tables, modifiers.paid_combat_cost) { break }
+             game.refresh(tables)
+         }
+         combat += 1
+@@ -213,7 +213,7 @@ priv fn Game.holds_kept(mut game: Game, pool: Pool) -> Vec<bool> {
+     let kept: Vec<bool> = []
+     for hold in 0..game.holds.len() {
+         let paid = for cost in game.holds.at(hold) {
+-            if pool.can_cast(mut game.search, mut game.trace, cost) { break true }
++            if pool.can_cast(mut game.search, mut game.trace, .Nobody, cost) { break true }
+         } else {
+             false
+         }
+diff --git a/experiments/blood-engine/goldfish/game.blood b/experiments/blood-engine/goldfish/game.blood
+index 9148152..b22cfe7 100644
+--- a/experiments/blood-engine/goldfish/game.blood
++++ b/experiments/blood-engine/goldfish/game.blood
+@@ -1,4 +1,4 @@
+-/// One game (`simulate_goldfish_game`): the mulligan, then the turns, each step in
++/// One game (`simulate_goldfish_game`) from after its mulligan: the turns, each step in
+ /// Python's order; the commander's Eggs are in hatch.blood, the attack in combat.blood.
+ ///
+ /// Its state is `Game`, which one chunk owns and nothing else reads; the tables are
+@@ -97,89 +97,16 @@ pub fn Game.play(
+     dealer.next_game()
+     game.hand.clear()
+     game.dealt.clear()
+-    if dealer.dealt(deals, tables, mut game.hand, mut game.dealt)? {
+-        game.library.begin(tables, mut game.dealt, game.hand)
+-    } else {
+-        game.mulligan(tables, deals, mut dealer)?
+-        dealer.check_used(deals)?
+-    }
++    if !dealer.dealt(deals, tables, mut game.hand, mut game.dealt)? { fail Unplayed.Mulligan.refused() }
++    game.library.begin(tables, mut game.dealt, game.hand)
+     for turn in 1..=tables.turns {
+         game.play_turn(tables, turn)?
+         records.turn(game.end_turn(tables, turn)?)
+     }
++    if game.pool.has_limited { fail Unplayed.LimitedMana.refused() }
+     records.end_game(dealer.shuffles, game.assembled, game.trace.work())
+ }
+
+-// --- The mulligan ---
+-
+-/// The hand kept, and the library under it (`commander_mulligan_goldfish`): the first
+-/// mulligan is free, the second bottoms a card, and there is no third.
+-priv fn Game.mulligan(
+-    mut game: Game,
+-    tables: Tables,
+-    deals: goldfish.wire.Deals,
+-    mut dealer: Dealer,
+-) fails { Refusal } {
+-    let mulligans: u64 = 0
+-    loop {
+-        game.hand.clear()
+-        game.dealt.clear()
+-        dealer.shuffled(deals, tables, mut game.dealt)?
+-        game.library.begin(tables, mut game.dealt, game.hand)
+-        for _ in 0..SEVEN { game.draw() }
+-        let wanted = game.should_mulligan(tables)       // asked of the third hand too
+-        if !wanted || mulligans == 2 { break }
+-        mulligans += 1
+-    }
+-    if mulligans == 2 {
+-        let card = game.card_to_bottom(tables)
+-        game.discard(card)
+-        game.library.put_under(card)
+-    }
+-}
+-
+-priv fn Game.should_mulligan(mut game: Game, tables: Tables) -> bool {
+-    game.trace.searches.mulligans += 1
+-    let lands: u64 = 0
+-    let cheap_ramp: u64 = 0
+-    for id in game.hand {
+-        let card = tables.cards.at(id)
+-        if card.is_land {
+-            lands += 1
+-        } else if card.is_mana_source() && card.mana_value <= 2 {
+-            cheap_ramp += 1
+-        }
+-    }
+-    lands <= 1 || lands >= 6 || lands == 2 && cheap_ramp == 0
+-}
+-
+-/// The worst card of the hand (`goldfish_bottom_cards`, of which one is wanted): the
+-/// worst land of five or more, else the first spell in the order: not one to keep,
+-/// interaction, the highest mana value, the name. A hand of seven has one of either.
+-priv fn Game.card_to_bottom(mut game: Game, tables: Tables) -> goldfish.ids.CardId {
+-    let lands: u64 = 0
+-    let worst_land: Option<LandScore> = .None
+-    let worst_spell: Option<(u64, u64, i64, goldfish.ids.CardId)> = .None
+-    for id in game.hand {
+-        let card = tables.cards.at(id)
+-        if card.is_land {
+-            lands += 1
+-            let score = game.land_play_score(tables, id)
+-            if worst_land is .Some(worst) && score >= worst { continue }
+-            worst_land = .Some(score)
+-        } else {
+-            let kept: u64 = if card.mulligan_keep { 1 } else { 0 }
+-            let after: u64 = if card.mulligan_keep || !card.is_interaction { 1 } else { 0 }
+-            let order = (kept, after, 0 - card.mana_value.to_i64(), id)
+-            if worst_spell is .Some(first) && order >= first { continue }
+-            worst_spell = .Some(order)
+-        }
+-    }
+-    if lands >= 5 && worst_land is .Some(worst) { return worst.land }
+-    let .Some(first) = worst_spell else { assert false }
+-    first.3
+-}
+-
+ // --- The zones ---
+
+ /// Draws a card while there is one.
+@@ -203,8 +130,15 @@ pub fn Game.refresh(mut game: Game, tables: Tables) {
+     game.pool.refresh(game.board, tables, mut game.trace)
+ }
+
+-pub fn Game.can_cast(mut game: Game, cost: Cost) -> bool {
+-    game.pool.can_cast(mut game.search, mut game.trace, cost)
++pub fn Game.can_cast(mut game: Game, payer: Payer, cost: Cost) -> bool {
++    game.pool.can_cast(mut game.search, mut game.trace, payer, cost)
++}
++
++/// The pool is asked for as it pays for `payer` (`paying_for`): once for all the questions that
++/// Python then asks of what it gives.
++priv fn Game.paying_for(mut game: Game, payer: Payer) -> Payer {
++    game.trace.searches.payers += 1
++    payer
+ }
+
+ // --- A turn ---
+@@ -232,27 +166,24 @@ priv fn Game.play_turn(mut game: Game, tables: Tables, turn: u32) fails { Refusa
+     }
+ }
+
+-/// The land drop: the best land of the hand (`choose_land_to_play`). A fetch land finds
+-/// its land at once and leaves, or stays out where there is none (`crack_fetch_land`).
++/// The land drop (`drop_land`). A fetch land finds its land at once and leaves, or stays out
++/// where there is none (`crack_fetch_land`).
+ priv fn Game.play_land(mut game: Game, tables: Tables, turn: u32) fails { Refusal } {
+-    let best: Option<LandScore> = .None
+-    for id in game.hand {
+-        if !tables.cards.at(id).is_land { continue }
+-        let score = game.land_play_score(tables, id)
+-        if best is .Some(most) && score <= most { continue }
+-        best = .Some(score)
+-    }
+-    let .Some(chosen) = best else { return }
+-    let land = chosen.land
++    let .Some(land) = game.land_to_play(tables) else { return }
+     game.discard(land)
+     if tables.cards.at(land).crack is .Some(search) {
+         // Found, and its way of entering read, before the fetch land is out.
+-        let found = game.crack(tables, search)
++        let out = game.board.colours_out(tables, mut game.trace)
++        let found: Option<(goldfish.ids.CardId, bool)> = .None
++        if game.crack(tables, search, out) is .Some(target) {
++            let tapped = game.board.enters_tapped(tables, tables.cards.at(target.land), mut game.trace)
++            found = .Some((target.land, tapped))
++        }
+         let fetch_land = game.board.put_land(tables, land, false, turn)
+-        if found is .Some(target) {
+-            game.library.take(target.place)
++        if found is .Some((target, tapped)) {
++            game.library.take_card(target)
+             game.board.leave_last(fetch_land)?
+-            let _ = game.board.put_land(tables, target.land, target.tapped, turn)
++            let _ = game.board.put_land(tables, target, tapped, turn)
+         }
+     } else {
+         let tapped = game.board.enters_tapped(tables, tables.cards.at(land), mut game.trace)
+@@ -261,38 +192,57 @@ priv fn Game.play_land(mut game: Game, tables: Tables, turn: u32) fails { Refusa
+     if tables.hatch_engine is .Some(engine) { game.lay_landfall_eggs(engine, turn) }
+ }
+
+-/// How good a land of the hand is to play (`land_play_score`): a fetch land is as good as
+-/// the land that it would find, and is told apart by its own name.
+-priv fn Game.land_play_score(mut game: Game, tables: Tables, land: goldfish.ids.CardId) -> LandScore {
+-    game.trace.searches.lands_scored += 1
+-    let present = game.board.land_colours(tables, mut game.trace.searches.colours_to_play)
+-    let card = tables.cards.at(land)
+-    let .Some(search) = card.crack else {
+-        return land_score(tables, present, land, game.board.enters_tapped(tables, card, mut game.trace))
++/// The first land of the hand in the order of lands (`choose_land_to_play`, `land_ranks`); one
++/// with no other beside it is put in no order.
++priv fn Game.land_to_play(mut game: Game, tables: Tables) -> Option<goldfish.ids.CardId> {
++    let lands = goldfish.ids.CardSet.new()
++    let only: Option<goldfish.ids.CardId> = .None
++    for id in game.hand {
++        if tables.cards.at(id).is_land {
++            lands.insert(id)
++            only = .Some(id)
++        }
+     }
+-    let .Some(target) = game.crack(tables, search) else { return LandScore.nothing(land) }
+-    land_score(tables, present, target.land, target.tapped).of(land)
+-}
+-
+-/// What a fetch land finds: its place in the library, and how it enters.
+-@derive(Copy)
+-priv struct Target {
+-    land: goldfish.ids.CardId
+-    place: u64
+-    tapped: bool
++    if lands.len() < 2 { return only }
++    game.trace.searches.land_orders += 1
++    let out = game.board.colours_out(tables, mut game.trace)
++    let best: Option<LandPlace> = .None
++    for index in 0..game.hand.len() {
++        let id = game.hand[index]
++        if !lands.contains(id) { continue }
++        lands.remove(id)            // its other copies
++        let card = tables.cards.at(id)
++        let place = if card.crack is .Some(search) {
++            LandPlace.of_fetch(game.crack(tables, search, out), id)
++        } else {
++            let tapped = game.board.enters_tapped(tables, card, mut game.trace)
++            LandPlace.of(tables, id, tapped, out, false, mut game.trace)
++        }
++        if best is .Some(most) && place <= most { continue }
++        best = .Some(place)
++    }
++    let .Some(chosen) = best else { assert false }
++    .Some(chosen.land)
+ }
+
+-/// The land that a fetch land would find now (`crack_target`): once it is found, how it
+-/// enters is asked again.
+-priv fn Game.crack(mut game: Game, tables: Tables, search: LandSearch) -> Option<Target> {
++/// The place of the land that a fetch land would find now, beside lands that make the colours
++/// `out`: the first in the order of those that it may take (`crack_target`).
++priv fn Game.crack(mut game: Game, tables: Tables, search: LandSearch, out: Colours) -> Option<LandPlace> {
+     game.trace.searches.cracks += 1
+-    let .Some((best, place)) = game.best_land(tables, search, true) else { return .None }
+-    .Some(Target { land: best.land, place, tapped: game.found_enters_tapped(tables, best.land) })
+-}
+-
+-priv fn Game.found_enters_tapped(mut game: Game, tables: Tables, land: goldfish.ids.CardId) -> bool {
+-    game.trace.searches.found_entries += 1
+-    game.board.enters_tapped(tables, tables.cards.at(land), mut game.trace)
++    let left = game.library.held()
++    let best: Option<LandPlace> = .None
++    for place in 0..game.library.cards().len() {
++        let id = game.library.cards()[place]
++        if !left.contains(id) { continue }
++        left.remove(id)             // its other copies
++        let card = tables.cards.at(id)
++        if !search.may_take(card) { continue }
++        let tapped = game.board.enters_tapped(tables, card, mut game.trace)
++        let found = LandPlace.of(tables, id, tapped, out, true, mut game.trace)
++        if best is .Some(most) && found <= most { continue }
++        best = .Some(found)
++    }
++    best
+ }
+
+ /// Casts the next spell of the main phase, or says that there is none to cast.
+@@ -303,7 +253,7 @@ priv fn Game.cast_one(mut game: Game, tables: Tables) -> bool {
+     game.candidates.sort()
+     // What the pool cannot pay in the first place is not held.
+     let held = game.engine_hold_cost(tables)
+-    if held is .Some(cost) && !game.can_cast(cost) { held = .None }
++    if held is .Some(cost) && !game.can_cast(.Nobody, cost) { held = .None }
+     game.find_holds(tables, .None, held)
+     for index in 0..game.candidates.len() {
+         let spell = game.candidates[index].spell
+@@ -388,10 +338,11 @@ priv fn Game.gather_candidates(mut game: Game, tables: Tables) {
+ }
+
+ priv fn Game.is_payable(mut game: Game, tables: Tables, spell: goldfish.ids.CardId, cost: Cost) -> bool {
++    let payer = game.paying_for(.Spell { card: spell })
+     tap_ways(tables, game.board, game.pool, spell, cost, mut game.trace, mut game.ways)
+     for index in 0..game.ways.len() {
+         let left = game.ways[index].cost
+-        if game.can_cast(left) { return true }
++        if game.can_cast(payer, left) { return true }
+     }
+     false
+ }
+@@ -415,7 +366,8 @@ priv fn Game.pay_for(
+         let kept: Kept = if card.line_member { .Line } else { .Turn }
+         let any = if card.line_member { !game.line_holds.is_empty() } else { !game.holds.is_empty() }
+         let cost = game.ways[index].cost
+-        if game.pay(tables, cost, kept) || any && never_held && game.pay(tables, cost, .Nothing) {
++        let payer = game.paying_for(.Spell { card: spell })
++        if game.pay(tables, payer, cost, kept) || any && never_held && game.pay(tables, payer, cost, .Nothing) {
+             return .Some(game.ways[index].tapped.clone())
+         }
+     }
+@@ -424,7 +376,7 @@ priv fn Game.pay_for(
+
+ /// Which holds a payment keeps.
+ @derive(Copy)
+-pub enum Kept {
++priv enum Kept {
+     Nothing
+     /// Those of the turn as it stands.
+     Turn
+@@ -432,13 +384,19 @@ pub enum Kept {
+     Line
+ }
+
+-pub fn Game.pay(mut game: Game, tables: Tables, cost: Cost, kept: Kept) -> bool {
++priv fn Game.pay(mut game: Game, tables: Tables, payer: Payer, cost: Cost, kept: Kept) -> bool {
+     let holds = match kept {
+         .Nothing => game.no_holds,
+         .Turn => game.holds,
+         .Line => game.line_holds,
+     }
+-    game.pool.pay(mut game.search, mut game.trace, mut game.board, tables, cost, holds)
++    game.pool.pay(mut game.search, mut game.trace, mut game.board, tables, payer, cost, holds)
++}
++
++/// Pays for an ability (`spend`); what `game.holds` has stays payable.
++pub fn Game.pay_ability(mut game: Game, tables: Tables, cost: Cost) -> bool {
++    let payer = game.paying_for(.Ability)
++    game.pay(tables, payer, cost, .Turn)
+ }
+
+ /// Pays for an ability that taps `source`, if it is untapped and mana beside its own pays
+@@ -447,7 +405,7 @@ pub fn Game.pay_with_tap(mut game: Game, tables: Tables, cost: Cost, source: gol
+     if game.board.at(source).tapped { return false }
+     let whole = game.pool.clone()
+     game.pool.without([source])
+-    if !game.pay(tables, cost, .Turn) {
++    if !game.pay_ability(tables, cost) {
+         game.pool = move whole
+         return false
+     }
+@@ -535,8 +493,7 @@ priv fn Game.best_land(
+     for place in 0..game.library.cards().len() {
+         let id = game.library.cards()[place]
+         let card = tables.cards.at(id)
+-        if !card.library_land || search.basic_only && !card.library_basic { continue }
+-        if !search.types.is_empty() && !search.types.meets(card.library_types) { continue }
++        if !search.may_take(card) { continue }
+         if present is .None {
+             present = .Some(game.board.land_colours(tables, mut game.trace.searches.colours_to_find))
+         }
+@@ -575,7 +532,7 @@ priv fn Game.price_assembly(mut game: Game, tables: Tables, line: u64, zones: Zo
+ priv fn Game.pays_one(mut game: Game) -> bool {
+     for index in 0..game.costs.len() {
+         let cost = game.costs[index]
+-        if game.can_cast(cost) { return true }
++        if game.can_cast(.Nobody, cost) { return true }
+     }
+     false
+ }
+diff --git a/experiments/blood-engine/goldfish/hatch.blood b/experiments/blood-engine/goldfish/hatch.blood
+index d5190e4..949821e 100644
+--- a/experiments/blood-engine/goldfish/hatch.blood
++++ b/experiments/blood-engine/goldfish/hatch.blood
+@@ -160,7 +160,7 @@ priv fn paid_combat(tables: Tables, board: Board, turn: u32, mut looks: u64) ->
+ priv fn Game.hold_for_engine(mut game: Game, tables: Tables) {
+     game.trace.searches.assault_holds += 1
+     let held = paid_combat(tables, game.board, game.pool.turn, mut game.trace.searches.combats_for_engine)
+-    if held is .Some(cost) && !game.can_cast(cost) { held = .None }
++    if held is .Some(cost) && !game.can_cast(.Nobody, cost) { held = .None }
+     game.find_holds(tables, .None, held)
+ }
+
+@@ -239,7 +239,7 @@ priv fn Game.kill_eggs(mut game: Game, tables: Tables, engine: HatchEngine, stat
+     if engine.sorcery_outlet.meets(state.out) {
+         while game.eggs.small > clamped {
+             game.hold_for_engine(tables)
+-            if !game.pay(tables, engine.sorcery_outlet_cost, .Turn) { break }
++            if !game.pay_ability(tables, engine.sorcery_outlet_cost) { break }
+             game.refresh(tables)
+             clamped += 1
+             for _ in 0..engine.sorcery_outlet_draws { game.draw() }
+diff --git a/experiments/blood-engine/goldfish/ids.blood b/experiments/blood-engine/goldfish/ids.blood
+index 79d7442..d8e7d49 100644
+--- a/experiments/blood-engine/goldfish/ids.blood
++++ b/experiments/blood-engine/goldfish/ids.blood
+@@ -32,6 +32,11 @@ pub struct PermanentId {
+ /// How many cards a byte tells apart.
+ priv const MOST_CARDS: u64 = 256
+
++/// Its number in the request, for the trace, which writes it. No id is made of it but by `Numbers.mint_card`.
++pub fn CardId.number(card: CardId) -> u64 {
++    card.raw.to_u64()
++}
++
+ /// How many different cards the deck has: what a number is held against before it
+ /// is a card's.
+ @derive(Copy)
+diff --git a/experiments/blood-engine/goldfish/library.blood b/experiments/blood-engine/goldfish/library.blood
+index 7672e6e..c7c9190 100644
+--- a/experiments/blood-engine/goldfish/library.blood
++++ b/experiments/blood-engine/goldfish/library.blood
+@@ -50,6 +50,16 @@ pub fn Library.take(mut library: Library, place: u64) {
+     if library.cards.try_remove(place) is .Some(card) { library.leaves(card) }
+ }
+
++/// Takes the copy of the card that is nearest the bottom, as Python's `remove` does.
++pub fn Library.take_card(mut library: Library, card: goldfish.ids.CardId) {
++    for place in 0..library.cards.len() {
++        if library.cards[place] == card {
++            library.take(place)
++            return
++        }
++    }
++}
++
+ /// Takes the first card drawn that is one of `wanted`, and puts those above it under the
+ /// library, the topmost lowest; all of them where there is none of `wanted`.
+ pub fn Library.dig(mut library: Library, wanted: goldfish.ids.CardSet) -> Option<goldfish.ids.CardId> {
+diff --git a/experiments/blood-engine/goldfish/lines.blood b/experiments/blood-engine/goldfish/lines.blood
+index 5889ff5..6fa9da9 100644
+--- a/experiments/blood-engine/goldfish/lines.blood
++++ b/experiments/blood-engine/goldfish/lines.blood
+@@ -164,6 +164,7 @@ pub fn combo_costs(
+     for line in tables.combo_lines {
+         // One is out that has to be cast.
+         if line.from_hand.meets(zones.out_as_spell) { continue }
++        if !line.can_be_supplied(zones) { continue }
+         lacking.clear()
+         if line.add_haste(zones, mut lacking) && line.add_supplies(tables, zones, library, mut lacking, mut trace) {
+             lacking.cheapest(line.in_hand(zones), mut costs, mut trace)
+@@ -171,6 +172,20 @@ pub fn combo_costs(
+     }
+ }
+
++/// Whether each piece that is neither out nor in the hand has a card in the hand that could
++/// supply it, wherever the piece is: Python leaves the line here where one has none, before it
++/// looks for what gives haste or for where a piece is (`combo_line_costs`).
++priv fn ComboLine.can_be_supplied(line: ComboLine, zones: Zones) -> bool {
++    let missing = line.cards.without(zones.out_as_spell).without(zones.hand)
++    if missing.len() == 0 { return true }
++    for piece in line.pieces {
++        if missing.contains(piece.card) && !piece.tutors.meets(zones.hand) && !piece.recursions.meets(zones.hand) {
++            return false
++        }
++    }
++    true
++}
++
+ /// What the pieces in the hand cost that are not out.
+ priv fn ComboLine.in_hand(line: ComboLine, zones: Zones) -> Cost {
+     let to_cast = line.cards.among(zones.hand).without(zones.out_as_spell)
+diff --git a/experiments/blood-engine/goldfish/main.blood b/experiments/blood-engine/goldfish/main.blood
+index d5deb33..3651607 100644
+--- a/experiments/blood-engine/goldfish/main.blood
++++ b/experiments/blood-engine/goldfish/main.blood
+@@ -64,6 +64,7 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
+ /// The games of one chunk.
+ priv fn play(tables: Tables, deals: goldfish.wire.Deals, trace: goldfish.wire.Trace) -> Records fails { Refusal } {
+     let dealer = Dealer.new(deals, tables)?
++    if !(deals is .Dealt { .. }) { fail Unplayed.Mulligan.refused() }
+     let game = Game.new(tables, trace)
+     let records = Records.new()
+     for _ in 0..deals.games() {
+diff --git a/experiments/blood-engine/goldfish/mana.blood b/experiments/blood-engine/goldfish/mana.blood
+index 463062f..802f9f9 100644
+--- a/experiments/blood-engine/goldfish/mana.blood
++++ b/experiments/blood-engine/goldfish/mana.blood
+@@ -27,6 +27,11 @@ pub fn Colours.none() -> Colours {
+     Colours { bits: 0 }
+ }
+
++/// {C} alone.
++pub fn Colours.colourless() -> Colours {
++    Colours { bits: 32 }
++}
++
+ /// Those of a text of the letters, or `.None` for a text with another letter.
+ pub fn Colours.of(letters: str) -> Option<Colours> {
+     let bits: u8 = 0
+diff --git a/experiments/blood-engine/goldfish/pool.blood b/experiments/blood-engine/goldfish/pool.blood
+index 40dae44..83db82f 100644
+--- a/experiments/blood-engine/goldfish/pool.blood
++++ b/experiments/blood-engine/goldfish/pool.blood
+@@ -3,8 +3,7 @@
+ ///
+ /// The search is Python's: its tries in the same order, each counted (`Trace.matched`),
+ /// and the first among equals wins where it does there. It ends with the first payment
+-/// found, or with the first try where only whether a cost is payable is asked; Python tries
+-/// on, where nothing that it finds is taken (`Pool.allocate`, `Pool.is_payable`). Of its
++/// found, where Python tries on though nothing that it finds is taken (`Pool.allocate`). Of its
+ /// pool this port has no one-shot mana and no mana made as one colour of several: the
+ /// adapter refuses the cards that make them.
+ ///
+@@ -28,6 +27,16 @@ pub struct Mana {
+     pub reserve: bool
+ }
+
++/// Who a payment is for (`paying_for`): mana for one kind of spell pays by it, and the trace
++/// writes it.
++@derive(Copy, Eq)
++pub enum Payer {
++    /// The whole pool is asked: what is held back, what a line costs.
++    Nobody
++    Ability
++    Spell { card: goldfish.ids.CardId }
++}
++
+ /// What a pool knows of a permanent.
+ @derive(Copy)
+ pub struct Source {
+@@ -56,6 +65,8 @@ pub struct Pool {
+     /// After combat no creature attacks again, so its mana costs what a land's does.
+     pub after_combat: bool
+     pub turn: u32
++    /// Mana for one kind of spell has come into it, in any turn of the game.
++    pub has_limited: bool
+ }
+
+ pub fn Pool.new() -> Pool {
+@@ -72,6 +83,7 @@ pub fn Pool.new() -> Pool {
+         added: 0,
+         after_combat: false,
+         turn: 0,
++        has_limited: false,
+     }
+ }
+
+@@ -113,6 +125,7 @@ pub fn Pool.refresh(mut pool: Pool, board: Board, tables: Tables, mut trace: Tra
+         pool.sources.set(permanent.id, source)
+         let card = tables.cards.at(permanent.card)
+         if source.used || permanent.mana_from > pool.turn || permanent.tapped && card.taps_for_mana { continue }
++        if card.limited is .Some(_) { pool.has_limited = true }
+         let order = spend_order(permanent, card, pool.turn)
+         for colours in card.makes {
+             pool.mana.push(Mana {
+@@ -235,14 +248,14 @@ pub fn Search.new() -> Search {
+     }
+ }
+
+-/// Whether the pool can pay `cost`.
+-pub fn Pool.can_cast(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
++/// Whether the pool can pay `cost` for `payer`.
++pub fn Pool.can_cast(pool: Pool, mut search: Search, mut trace: Trace, payer: Payer, cost: Cost) -> bool {
+     let found = pool.is_payable(mut search, mut trace, cost)
+-    trace.can(pool, cost, found)
++    trace.can(pool, payer, cost, found)
+     found
+ }
+
+-/// Pays `cost` and taps on the board what that taps (`pay`, with `spend_mana` and
++/// Pays `cost` for `payer` and taps on the board what that taps (`pay`, with `spend_mana` and
+ /// `settle_tapped`, which follow it at once), or changes nothing where the pool cannot.
+ ///
+ /// Every one of `holds` must stay payable: by the preferred payment, else by the most
+@@ -253,10 +266,11 @@ pub fn Pool.pay(
+     mut trace: Trace,
+     mut board: Board,
+     tables: Tables,
++    payer: Payer,
+     cost: Cost,
+     holds: Holds,
+ ) -> bool {
+-    trace.pay(pool, cost, holds)
++    trace.pay(pool, payer, cost, holds)
+     let found = pool.allocate(mut search, mut trace, cost)
+     std.mem.swap(mut search.used, mut search.taken)
+     if found {
+@@ -363,12 +377,12 @@ pub fn Pool.rank(pool: Pool, mana: Mana) -> u64 {
+ priv const ATTACKER: u64 = 6
+
+ /// Whether the pool can pay `cost`: the first try of the search, with every creature's
+-/// mana, says so by itself. Python looks for the preferred payment here too (`_allocate`).
++/// mana, says so by itself (`_any_payment`).
+ /// What it lists of the pool, and that try, stay in `search` for `Pool.allocate`.
+ priv fn Pool.is_payable(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
+-    trace.searches.payments += 1
+     if pool.mana.len() < cost.total { return false }
+     if cost.total == 0 { return true }
++    trace.searches.payments += 1
+     search.ordered.clear()
+     search.creatures.clear()
+     search.chosen.clear()
+@@ -388,6 +402,7 @@ priv fn Pool.is_payable(pool: Pool, mut search: Search, mut trace: Trace, cost:
+ /// the fewest creatures that could attack, then the least of their combat, then the
+ /// lowest ranks, the narrowest colours first (`_allocate`).
+ priv fn Pool.allocate(pool: Pool, mut search: Search, mut trace: Trace, cost: Cost) -> bool {
++    trace.searches.allocations += 1
+     if !pool.is_payable(mut search, mut trace, cost) { return false }
+     if cost.total == 0 {
+         search.used.clear()
+diff --git a/experiments/blood-engine/goldfish/record.blood b/experiments/blood-engine/goldfish/record.blood
+index 510cf1b..4e485a7 100644
+--- a/experiments/blood-engine/goldfish/record.blood
++++ b/experiments/blood-engine/goldfish/record.blood
+@@ -76,6 +76,8 @@ pub fn Records.write(records: Records, tables: Tables, mut out: std.json.Writer)
+             if records.assembly[at] == 0 { out.null() } else { out.u64(records.assembly[at].to_u64()) }
+         }
+         out.end_array()
++        // A game that is dealt has none; no other is played (unplayed.blood).
++        out.field_null("mulligan")
+         if records.games[index].work is .Some(work) {
+             out.key("work")
+             work.write(mut out)
+diff --git a/experiments/blood-engine/goldfish/tables.blood b/experiments/blood-engine/goldfish/tables.blood
+index e85dbdc..0f87d2d 100644
+--- a/experiments/blood-engine/goldfish/tables.blood
++++ b/experiments/blood-engine/goldfish/tables.blood
+@@ -81,6 +81,13 @@ pub struct LandSearch {
+     pub enters_tapped: bool
+ }
+
++/// Whether it may take the card out of the library (`search_may_take`).
++pub fn LandSearch.may_take(search: LandSearch, card: Card) -> bool {
++    card.library_land
++        && (card.library_basic || !search.basic_only)
++        && (search.types.is_empty() || search.types.meets(card.library_types))
++}
++
+ /// One card: a field is that of goldfish_tables.py's `Card`, whose comments say what
+ /// each is. Its name stays behind: no game reads it.
+ pub struct Card {
+@@ -115,6 +122,14 @@ pub struct Card {
+     pub mulligan_keep: bool
+     pub line_member: bool
+     pub early: bool
++    /// No colour that it makes as a land counts in the order of lands.
++    pub placed_as_colourless: bool
++    /// A fetch land finds it after an equal that costs no life.
++    pub pays_life: bool
++    /// Beside the lands, what a hand can cast to be kept.
++    pub mulligan_source: bool
++    /// Its mana is for one kind of spell.
++    pub limited: Option<LimitedMana>
+     /// In `convoke`.
+     pub convoke: bool
+     /// All that its mana may be (`land_colors`).
+@@ -137,6 +152,13 @@ pub struct Card {
+     pub costs_less_by_power: bool
+ }
+
++/// What a card's mana pays (goldfish_tables.py's `LimitedMana`): as all that the card makes
++/// for these spells, and for anything else as `others`, by mana of `Card.makes`.
++pub struct LimitedMana {
++    pub spells: goldfish.ids.CardSet
++    pub others: Vec<Colours>
++}
++
+ /// So much devotion to these colours (`creatureDevotion`).
+ @derive(Copy)
+ pub struct Devotion {
+@@ -313,6 +335,9 @@ pub struct Tables {
+     /// By card.
+     pub reducers: Vec<Reducer>
+     pub every_type: goldfish.ids.CardSet
++    /// A hand's lands for its mulligan, and those of them that are mana sources.
++    pub mulligan_lands: goldfish.ids.CardSet
++    pub mulligan_source_lands: goldfish.ids.CardSet
+     pub lines: Vec<AssemblyLine>
+     pub combo_lines: Vec<ComboLine>
+     /// None of them in a deck that has none: a game looks for them all the same.
+@@ -340,6 +365,26 @@ pub fn Tables.of(given: goldfish.wire.Tables) -> Tables fails { Refusal } {
+             for letters in maker.makes { rows[maker.card].on_cast.push(colours_of(letters)?) }
+         }
+     }
++    if given.limited_mana is .Some(makers) {
++        for maker in makers {
++            card_at(numbers, maker.card)?
++            let others: Vec<Colours> = []
++            for letters in maker.others { others.push(colours_of(letters)?) }
++            if others.len() != rows[maker.card].makes.len() {
++                fail Refusal {
++                    message: "tables: ${others.len()} mana for anything else of ${given.cards[maker.card].name}, which makes ${rows[maker.card].makes.len()}",
++                }
++            }
++            rows[maker.card].limited = .Some(LimitedMana { spells: card_set(numbers, maker.spells)?, others })
++        }
++    }
++    if given.top_tutors is .Some(tutors) {
++        for tutor in tutors {
++            card_at(numbers, tutor.card)?
++            cards_at(numbers, tutor.finds)?
++        }
++        if !tutors.is_empty() { fail Unplayed.TopTutors.refused() }
++    }
+     if given.copy_engine is .Some(engine) {
+         cards_at(numbers, engine.spells)?
+         cards_at(numbers, engine.copied)?
+@@ -392,6 +437,8 @@ pub fn Tables.of(given: goldfish.wire.Tables) -> Tables fails { Refusal } {
+         deck: card_set(numbers, given.decklist)?,
+         reducers,
+         every_type: card_set(numbers, given.every_type_cards)?,
++        mulligan_lands: card_set(numbers, given.mulligan_lands)?,
++        mulligan_source_lands: card_set(numbers, given.mulligan_source_lands)?,
+         lines,
+         combo_lines,
+         entry_triggers: entry_triggers_of(numbers, given.entry_triggers)?,
+@@ -810,6 +857,10 @@ priv fn card_of(given: goldfish.wire.Card, convoke: bool) -> Card fails { Refusa
+         mulligan_keep: given.mulligan_keep,
+         line_member: given.line_member,
+         early: given.early,
++        placed_as_colourless: given.placed_as_colourless,
++        pays_life: given.pays_life,
++        mulligan_source: given.mulligan_source,
++        limited: .None,
+         convoke,
+         makes_any,
+         on_cast: [],
+diff --git a/experiments/blood-engine/goldfish/trace.blood b/experiments/blood-engine/goldfish/trace.blood
+index f2ab542..f1d456d 100644
+--- a/experiments/blood-engine/goldfish/trace.blood
++++ b/experiments/blood-engine/goldfish/trace.blood
+@@ -27,24 +27,26 @@ pub struct Trace {
+ /// nothing (`goldfish_trace.Searches`): each is made here as often, and counted by the
+ /// function that makes it. Counts of 64 bits, as the others.
+ pub struct Searches {
+-    /// The hands looked through for a mulligan.
+-    pub mulligans: u64
+-    /// The lands of a hand scored on the board (`Game.land_play_score`), and our lands gone
+-    /// through for the colours that they make, for each.
+-    pub lands_scored: u64
+-    pub colours_to_play: u64
++    /// The lands of a hand put in order (`Game.land_to_play`), each land placed in an order, one that
++    /// a fetch land can find too (`LandPlace.of`), and our lands gone through for the colours
++    /// that they make, for an order.
++    pub land_orders: u64
++    pub lands_placed: u64
++    pub colours_out: u64
+     /// The searches of the library for its best land, and the same of our lands, for a search
+     /// that has any to choose from.
+     pub best_lands: u64
+     pub colours_to_find: u64
+     /// How a land would enter (`Board.enters_tapped`).
+     pub entries_asked: u64
+-    /// The fetch lands that looked for a land, and how that land enters, asked once more.
++    /// The fetch lands that looked for a land.
+     pub cracks: u64
+-    pub found_entries: u64
+-    /// `cast_cost`, `tap_ways`, `Pool.is_payable`, `Pool.pays_pips` and `Lacking.try_from`.
++    /// `cast_cost`, `tap_ways`, `Game.paying_for`, `Pool.allocate`, the tries of `Pool.is_payable`,
++    /// `Pool.pays_pips` and `Lacking.try_from`.
+     pub reductions: u64
+     pub tap_ways: u64
++    pub payers: u64
++    pub allocations: u64
+     pub payments: u64
+     pub colours_tried: u64
+     pub ways_tried: u64
+@@ -103,16 +105,17 @@ pub struct Searches {
+
+ priv fn Searches.none() -> Searches {
+     Searches {
+-        mulligans: 0,
+-        lands_scored: 0,
+-        colours_to_play: 0,
++        land_orders: 0,
++        lands_placed: 0,
++        colours_out: 0,
+         best_lands: 0,
+         colours_to_find: 0,
+         entries_asked: 0,
+         cracks: 0,
+-        found_entries: 0,
+         reductions: 0,
+         tap_ways: 0,
++        payers: 0,
++        allocations: 0,
+         payments: 0,
+         colours_tried: 0,
+         ways_tried: 0,
+@@ -150,6 +153,16 @@ priv fn Searches.none() -> Searches {
+     }
+ }
+
++/// The mulligan's counts, and those of a tutor for the next draw.
++priv const NOT_TAKEN: [str; 6] = [
++    "should_goldfish_mulligan",
++    "castable_sources",
++    "opening_turn",
++    "opening_casts",
++    "mana_left_over",
++    "top_tutor_choice",
++]
++
+ /// What a trace leaves of a game.
+ pub struct Work {
+     asked: u64
+@@ -210,9 +223,10 @@ pub fn Trace.work(mut trace: Trace) -> Option<Work> {
+ }
+
+ /// `Pool.can_cast` was asked, and answered `found`.
+-pub fn Trace.can(mut trace: Trace, pool: Pool, cost: Cost, found: bool) {
++pub fn Trace.can(mut trace: Trace, pool: Pool, payer: Payer, cost: Cost, found: bool) {
+     if trace.level is .Off { return }
+     trace.line.push_str("can ")
++    trace.payer(payer)
+     trace.pool(pool)
+     trace.line.push_str(" ")
+     trace.cost(cost)
+@@ -221,9 +235,10 @@ pub fn Trace.can(mut trace: Trace, pool: Pool, cost: Cost, found: bool) {
+ }
+
+ /// `Pool.pay` is asked to leave `holds` payable.
+-pub fn Trace.pay(mut trace: Trace, pool: Pool, cost: Cost, holds: Holds) {
++pub fn Trace.pay(mut trace: Trace, pool: Pool, payer: Payer, cost: Cost, holds: Holds) {
+     if trace.level is .Off { return }
+     trace.line.push_str("pay ")
++    trace.payer(payer)
+     trace.pool(pool)
+     trace.line.push_str(" ")
+     trace.cost(cost)
+@@ -258,6 +273,15 @@ priv fn Trace.end_line(mut trace: Trace) {
+     trace.line.clear()
+ }
+
++priv fn Trace.payer(mut trace: Trace, payer: Payer) {
++    match payer {
++        .Nobody => trace.line.push_str("-"),
++        .Ability => trace.line.push_str("a"),
++        .Spell { card } => trace.line.push_u64(card.number()),
++    }
++    trace.line.push_str(" ")
++}
++
+ priv fn Trace.pool(mut trace: Trace, pool: Pool) {
+     trace.line.push_u64(pool.turn.to_u64())
+     trace.line.push_str(if pool.after_combat { ":c:" } else { ":m:" })
+@@ -336,17 +360,18 @@ pub fn Work.write(work: Work, mut out: std.json.Writer) {
+
+ priv fn Searches.write(searches: Searches, mut out: std.json.Writer) {
+     out.begin_object()
+-    out.field_u64("should_goldfish_mulligan", searches.mulligans)
+-    out.field_u64("land_play_score", searches.lands_scored)
+-    out.field_u64("present_colors_played", searches.colours_to_play)
++    out.field_u64("land_ranks", searches.land_orders)
++    out.field_u64("land_place", searches.lands_placed)
++    out.field_u64("colours_out", searches.colours_out)
+     out.field_u64("choose_best_land_index", searches.best_lands)
+     out.field_u64("present_colors_searched", searches.colours_to_find)
+     out.field_u64("land_enters_tapped", searches.entries_asked)
+     out.field_u64("crack_target", searches.cracks)
+-    out.field_u64("crack_target_entry", searches.found_entries)
+     out.field_u64("spell_cost_reduction", searches.reductions)
+     out.field_u64("tap_payments", searches.tap_ways)
+-    out.field_u64("allocate", searches.payments)
++    out.field_u64("paying_for", searches.payers)
++    out.field_u64("allocate", searches.allocations)
++    out.field_u64("any_payment", searches.payments)
+     out.field_u64("plain_payable", searches.colours_tried)
+     out.field_u64("payable_assignments_search", searches.ways_tried)
+     out.field_u64("card_zone", searches.zones)
+@@ -380,5 +405,7 @@ priv fn Searches.write(searches: Searches, mut out: std.json.Writer) {
+     out.field_u64("first_attackers", searches.first_attackers)
+     out.field_u64("combat_phase_damage", searches.combats)
+     out.field_u64("powers_compared", searches.powers)
++    // The steps of the rules that no game here is played by yet (unplayed.blood).
++    for step in NOT_TAKEN { out.field_u64(step, 0) }
+     out.end_object()
+ }
+diff --git b/experiments/blood-engine/goldfish/unplayed.blood b/experiments/blood-engine/goldfish/unplayed.blood
+new file mode 100644
+index 0000000..d796fb5
+--- /dev/null
++++ b/experiments/blood-engine/goldfish/unplayed.blood
+@@ -0,0 +1,25 @@
++/// The rules of the tables and the deals that no game here is played by yet: each is read
++/// whole, and then a request that needs it is refused, since its games would be others than
++/// Python's. This is the one list of them; a rule leaves it when its step is built
++/// (roadmap.md, The catch-up).
++namespace goldfish
++
++@derive(Copy, Eq)
++pub enum Unplayed {
++    /// A hand drawn and kept by the game itself: of a seed, or of libraries (step 6).
++    Mulligan
++    /// A tutor cast for the next draw (step 5).
++    TopTutors
++    /// Mana for one kind of spell, in the pool: a deck that has such a card is played
++    /// until the first game in which it makes mana (step 4).
++    LimitedMana
++}
++
++pub fn Unplayed.refused(rule: Unplayed) -> Refusal {
++    let what = match rule {
++        .Mulligan => "deals: a mulligan",
++        .TopTutors => "tables: top_tutors: a tutor for the next draw",
++        .LimitedMana => "tables: limited_mana: mana for one kind of spell, in a pool",
++    }
++    Refusal { message: "$what: this binary does not play that yet" }
++}
+diff --git a/experiments/blood-engine/goldfish/wire.blood b/experiments/blood-engine/goldfish/wire.blood
+index 73a0786..0a04b45 100644
+--- a/experiments/blood-engine/goldfish/wire.blood
++++ b/experiments/blood-engine/goldfish/wire.blood
+@@ -85,6 +85,9 @@ pub struct Card {
+     pub mulligan_keep: bool
+     pub line_member: bool
+     pub early: bool
++    pub placed_as_colourless: bool
++    pub pays_life: bool
++    pub mulligan_source: bool
+ }
+
+ @derive(std.Json)
+@@ -276,6 +279,21 @@ pub struct CombatModifiers {
+     pub paid_combat_cost: Cost
+ }
+
++@derive(std.Json)
++@std.Json(deny_unknown_fields)
++pub struct LimitedMana {
++    pub card: u64
++    pub spells: Vec<u64>
++    pub others: Vec<str>
++}
++
++@derive(std.Json)
++@std.Json(deny_unknown_fields)
++pub struct TopTutor {
++    pub card: u64
++    pub finds: Vec<u64>
++}
++
+ @derive(std.Json)
+ @std.Json(deny_unknown_fields)
+ pub struct Tables {
+@@ -289,10 +307,14 @@ pub struct Tables {
+     pub reducers: Vec<Reducer>
+     pub convoke: Vec<u64>
+     pub every_type_cards: Vec<u64>
++    pub mulligan_lands: Vec<u64>
++    pub mulligan_source_lands: Vec<u64>
+     pub assembly_lines: Vec<AssemblyLine>
+     // Not there for a deck that has none.
+     pub combo_lines: Option<Vec<ComboLine>>
+     pub mana_on_cast: Option<Vec<ManaOnCast>>
++    pub limited_mana: Option<Vec<LimitedMana>>
++    pub top_tutors: Option<Vec<TopTutor>>
+     pub copy_engine: Option<CopyEngine>
+     pub cracks: Option<Vec<Crack>>
+     pub reserves: Option<Vec<u64>>
+@@ -388,7 +410,7 @@ priv fn Request.audited(request: Request) -> u64 fails { goldfish.Refusal } {
+     chunk
+ }
+
+-priv const VERSION: u64 = 1
++priv const VERSION: u64 = 2
+
+ /// The request of a text. One of another version is refused as that, whatever else
+ /// it holds. A fault in a deal, by the key that it is under, is said to be one.

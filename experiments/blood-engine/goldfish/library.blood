@@ -50,6 +50,16 @@ pub fn Library.take(mut library: Library, place: u64) {
     if library.cards.try_remove(place) is .Some(card) { library.leaves(card) }
 }
 
+/// Takes the copy of the card that is nearest the bottom, as Python's `remove` does.
+pub fn Library.take_card(mut library: Library, card: goldfish.ids.CardId) {
+    for place in 0..library.cards.len() {
+        if library.cards[place] == card {
+            library.take(place)
+            return
+        }
+    }
+}
+
 /// Takes the first card drawn that is one of `wanted`, and puts those above it under the
 /// library, the topmost lowest; all of them where there is none of `wanted`.
 pub fn Library.dig(mut library: Library, wanted: goldfish.ids.CardSet) -> Option<goldfish.ids.CardId> {

@@ -1,0 +1,25 @@
+Command, from the repository root, BLOOD_CACHE_DIR set: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_catchup_step3_scripts/mutate_blood.py, with the nine titles below
+Sat Jan  2 11:12:32 UTC 2027
+11:12  up 12:31, 15 users, load averages: 5.62 5.72 5.88
+swapped: usable and the new colours (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-usable-new_colours]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(sh
+swapped: the new colours and no life (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-new_colours-free]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shuf
+swapped: the new colours and a real land (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-new_colours-real_land]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game
+swapped: no life and our colours (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-free-colours]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shuffles
+swapped: a real land and our colours (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-real_land-colours]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shu
+swapped: our colours and the kinds (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-colours-kinds]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shuffle
+swapped: the kinds and the name (goldfish/board.blood): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-kinds-name]: AssertionError: assert [Game(shuffle...r_choice=0)))] == [Game(shuffle...r_choice=0)))] At index 0 diff: Game(shuffles=0
+a game of two terms in the hand is one of another term (tests/test_goldfish_blood.py): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-usable-new_colours]: AssertionError: assert {'name', 'usable'} == {'name', 'new...rs', 'usable'} Extra items in the right set: 'new_c
+a game of two terms in the library is one of another term (tests/test_goldfish_blood.py): fails at an assertion
+  ASSERTED test_goldfish_blood.py::test_two_terms_of_the_order_beside_each_other[rules-1-free-colours]: AssertionError: assert {'free', 'name'} == {'colours', 'free', 'name'} Extra items in the right set: 'colours' Use -v 
+9 edits, each as it should be
+Exit code: 0
+Sat Jan  2 11:12:41 UTC 2027
+11:12  up 12:31, 15 users, load averages: 10.60 6.79 6.26

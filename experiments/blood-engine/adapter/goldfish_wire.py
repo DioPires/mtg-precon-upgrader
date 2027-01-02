@@ -91,6 +91,16 @@ The binary's side
     one over; a chunk of no games;
   - with "total" in the message: a game whose pressure or damage, a turn's or all
     of it, passes 2^31 - 1 (``together`` keeps the adapter's requests from it).
+- Refused by the binaries of the catch-up's steps (``goldfish_run.STEPS``) and by none
+  after them: a request with nothing wrong in it that needs a rule which the binary
+  does not play yet (goldfish/unplayed.blood), but for one rule, how mana added is
+  counted (README.md, The binaries of the catch-up's steps). Each message ends in
+  ": this binary does not play that yet" and begins with one of these:
+  - "deals: a mulligan", of ``Seeded`` and ``Orders``, until step 6. The one message
+    with "deal" in it that tells of no fault in a deal;
+  - "tables: top_tutors: a tutor for the next draw", of tables with one, until step 5;
+  - "tables: limited_mana: mana for one kind of spell, in a pool", until step 4: of no
+    tables, but of the first game in which such a mana would come into the pool.
 
 The answer
 No object of it holds a key twice, or one that is not named here; the order of an

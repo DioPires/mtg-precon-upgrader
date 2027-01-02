@@ -260,9 +260,16 @@ pub fn Board.enters_tapped(board: Board, tables: Tables, land: Card, mut trace: 
     }
 }
 
-/// How good a land is to play, or to find: more is better, compared from the first
-/// field; the last tells any two cards apart (`land_play_score`,
-/// `choose_best_land_index`).
+/// Whether it may take the card out of the library (`search_may_take`).
+pub fn LandSearch.may_take(search: LandSearch, card: Card) -> bool {
+    card.library_land
+        && (card.library_basic || !search.basic_only)
+        && (search.types.is_empty() || search.types.meets(card.library_types))
+}
+
+/// How good a land is for a spell or an ability to find: more is better, compared from the
+/// first field; the last tells any two cards apart (`choose_best_land_index`). A land drop,
+/// and what a fetch land finds, go by `LandPlace`.
 @derive(Copy, Eq, Ord)
 pub struct LandScore {
     /// 1 where its mana is there the turn it enters.
@@ -271,16 +278,6 @@ pub struct LandScore {
     our_colours: u64
     colours: u64
     pub land: goldfish.ids.CardId
-}
-
-/// The score of a land that finds the scored one.
-pub fn LandScore.of(score: LandScore, land: goldfish.ids.CardId) -> LandScore {
-    LandScore { land, ..score }
-}
-
-/// That of a land that finds none.
-pub fn LandScore.nothing(land: goldfish.ids.CardId) -> LandScore {
-    LandScore { at_once: 0, new_colours: 0, our_colours: 0, colours: 0, land }
 }
 
 /// `present`: what the lands out make.
@@ -294,6 +291,82 @@ pub fn land_score(tables: Tables, present: Colours, land: goldfish.ids.CardId, t
         colours: card.makes_any.len(),
         land,
     }
+}
+
+/// The order of lands for a land drop and for what a fetch land finds (`LandPlace` in
+/// mana_engine_lib.py): the greater first, compared from the first field; the last tells any
+/// two cards apart. A flag is 1 or 0.
+@derive(Copy, Eq, Ord)
+pub struct LandPlace {
+    /// Its mana is there this turn: it enters untapped, is no creature and makes some.
+    usable: u64
+    /// Our colours that no land out makes; `NO_FIND` of a fetch land that finds nothing.
+    new_colours: i64
+    /// Of a usable land that a fetch land can find: it costs no life. Of no other land.
+    free: u64
+    /// Its front face is a land.
+    real_land: u64
+    our_colours: u64
+    /// The kinds of mana that it makes: our colours, and {C}.
+    kinds: u64
+    pub land: goldfish.ids.CardId
+}
+
+priv const NO_FIND: i64 = 0 - 1
+
+/// What a land makes, of our colours and {C}: {C} where it makes other colours alone
+/// (`land_makes`).
+priv fn kinds_of(tables: Tables, card: Card) -> Colours {
+    let kinds = card.makes_any.among(tables.commander_colours.with(Colours.colourless()))
+    if kinds.len() == 0 && card.makes_any.len() != 0 { Colours.colourless() } else { kinds }
+}
+
+/// The place of a land that would come out now, `tapped` or not, beside lands that make the
+/// colours `out` (`land_place`); `found`: of one that a fetch land can find.
+pub fn LandPlace.of(
+    tables: Tables,
+    land: goldfish.ids.CardId,
+    tapped: bool,
+    out: Colours,
+    found: bool,
+    mut trace: Trace,
+) -> LandPlace {
+    trace.searches.lands_placed += 1
+    let card = tables.cards.at(land)
+    let kinds = kinds_of(tables, card)
+    let ours = if card.placed_as_colourless { Colours.none() } else { kinds.without(Colours.colourless()) }
+    let usable = kinds.len() != 0 && !tapped && !card.is_creature
+    LandPlace {
+        usable: if usable { 1 } else { 0 },
+        new_colours: ours.without(out).len().to_i64(),
+        free: if found && usable && !card.pays_life { 1 } else { 0 },
+        real_land: if card.library_land { 1 } else { 0 },
+        our_colours: ours.len(),
+        kinds: kinds.len(),
+        land,
+    }
+}
+
+/// That of a fetch land: of the land that it would find, as a real land of its own name, or
+/// after every other where it finds none.
+pub fn LandPlace.of_fetch(find: Option<LandPlace>, land: goldfish.ids.CardId) -> LandPlace {
+    let .Some(place) = find else {
+        return LandPlace { usable: 0, new_colours: NO_FIND, free: 0, real_land: 1, our_colours: 0, kinds: 0, land }
+    }
+    LandPlace { free: 0, land, ..place }
+}
+
+/// Our colours that the lands out make, but for those placed as colourless (`colours_out`).
+pub fn Board.colours_out(board: Board, tables: Tables, mut trace: Trace) -> Colours {
+    trace.searches.colours_out += 1
+    let out = Colours.none()
+    for permanent in board.permanents {
+        let card = tables.cards.at(permanent.card)
+        if permanent.kind is .Land && !card.placed_as_colourless {
+            out = out.with(card.makes_any.among(tables.commander_colours))
+        }
+    }
+    out
 }
 
 /// Whether a card on the battlefield is a creature: some are at a devotion only

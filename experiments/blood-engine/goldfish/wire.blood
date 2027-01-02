@@ -85,6 +85,9 @@ pub struct Card {
     pub mulligan_keep: bool
     pub line_member: bool
     pub early: bool
+    pub placed_as_colourless: bool
+    pub pays_life: bool
+    pub mulligan_source: bool
 }
 
 @derive(std.Json)
@@ -278,6 +281,21 @@ pub struct CombatModifiers {
 
 @derive(std.Json)
 @std.Json(deny_unknown_fields)
+pub struct LimitedMana {
+    pub card: u64
+    pub spells: Vec<u64>
+    pub others: Vec<str>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct TopTutor {
+    pub card: u64
+    pub finds: Vec<u64>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
 pub struct Tables {
     pub turns: u32
     pub lethal_damage: u32
@@ -289,10 +307,14 @@ pub struct Tables {
     pub reducers: Vec<Reducer>
     pub convoke: Vec<u64>
     pub every_type_cards: Vec<u64>
+    pub mulligan_lands: Vec<u64>
+    pub mulligan_source_lands: Vec<u64>
     pub assembly_lines: Vec<AssemblyLine>
     // Not there for a deck that has none.
     pub combo_lines: Option<Vec<ComboLine>>
     pub mana_on_cast: Option<Vec<ManaOnCast>>
+    pub limited_mana: Option<Vec<LimitedMana>>
+    pub top_tutors: Option<Vec<TopTutor>>
     pub copy_engine: Option<CopyEngine>
     pub cracks: Option<Vec<Crack>>
     pub reserves: Option<Vec<u64>>
@@ -388,7 +410,7 @@ priv fn Request.audited(request: Request) -> u64 fails { goldfish.Refusal } {
     chunk
 }
 
-priv const VERSION: u64 = 1
+priv const VERSION: u64 = 2
 
 /// The request of a text. One of another version is refused as that, whatever else
 /// it holds. A fault in a deal, by the key that it is under, is said to be one.

@@ -115,6 +115,14 @@ pub struct Card {
     pub mulligan_keep: bool
     pub line_member: bool
     pub early: bool
+    /// No colour that it makes as a land counts in the order of lands.
+    pub placed_as_colourless: bool
+    /// A fetch land finds it after an equal that costs no life.
+    pub pays_life: bool
+    /// Beside the lands, what a hand can cast to be kept.
+    pub mulligan_source: bool
+    /// Its mana is for one kind of spell.
+    pub limited: Option<LimitedMana>
     /// In `convoke`.
     pub convoke: bool
     /// All that its mana may be (`land_colors`).
@@ -135,6 +143,13 @@ pub struct Card {
     /// mana off this card (`greatest_power`).
     pub power: u32
     pub costs_less_by_power: bool
+}
+
+/// What a card's mana pays (goldfish_tables.py's `LimitedMana`): as all that the card makes
+/// for these spells, and for anything else as `others`, by mana of `Card.makes`.
+pub struct LimitedMana {
+    pub spells: goldfish.ids.CardSet
+    pub others: Vec<Colours>
 }
 
 /// So much devotion to these colours (`creatureDevotion`).
@@ -313,6 +328,9 @@ pub struct Tables {
     /// By card.
     pub reducers: Vec<Reducer>
     pub every_type: goldfish.ids.CardSet
+    /// A hand's lands for its mulligan, and those of them that are mana sources.
+    pub mulligan_lands: goldfish.ids.CardSet
+    pub mulligan_source_lands: goldfish.ids.CardSet
     pub lines: Vec<AssemblyLine>
     pub combo_lines: Vec<ComboLine>
     /// None of them in a deck that has none: a game looks for them all the same.
@@ -339,6 +357,26 @@ pub fn Tables.of(given: goldfish.wire.Tables) -> Tables fails { Refusal } {
             card_at(numbers, maker.card)?
             for letters in maker.makes { rows[maker.card].on_cast.push(colours_of(letters)?) }
         }
+    }
+    if given.limited_mana is .Some(makers) {
+        for maker in makers {
+            card_at(numbers, maker.card)?
+            let others: Vec<Colours> = []
+            for letters in maker.others { others.push(colours_of(letters)?) }
+            if others.len() != rows[maker.card].makes.len() {
+                fail Refusal {
+                    message: "tables: ${others.len()} mana for anything else of ${given.cards[maker.card].name}, which makes ${rows[maker.card].makes.len()}",
+                }
+            }
+            rows[maker.card].limited = .Some(LimitedMana { spells: card_set(numbers, maker.spells)?, others })
+        }
+    }
+    if given.top_tutors is .Some(tutors) {
+        for tutor in tutors {
+            card_at(numbers, tutor.card)?
+            cards_at(numbers, tutor.finds)?
+        }
+        if !tutors.is_empty() { fail Unplayed.TopTutors.refused() }
     }
     if given.copy_engine is .Some(engine) {
         cards_at(numbers, engine.spells)?
@@ -392,6 +430,8 @@ pub fn Tables.of(given: goldfish.wire.Tables) -> Tables fails { Refusal } {
         deck: card_set(numbers, given.decklist)?,
         reducers,
         every_type: card_set(numbers, given.every_type_cards)?,
+        mulligan_lands: card_set(numbers, given.mulligan_lands)?,
+        mulligan_source_lands: card_set(numbers, given.mulligan_source_lands)?,
         lines,
         combo_lines,
         entry_triggers: entry_triggers_of(numbers, given.entry_triggers)?,
@@ -810,6 +850,10 @@ priv fn card_of(given: goldfish.wire.Card, convoke: bool) -> Card fails { Refusa
         mulligan_keep: given.mulligan_keep,
         line_member: given.line_member,
         early: given.early,
+        placed_as_colourless: given.placed_as_colourless,
+        pays_life: given.pays_life,
+        mulligan_source: given.mulligan_source,
+        limited: .None,
         convoke,
         makes_any,
         on_cast: [],

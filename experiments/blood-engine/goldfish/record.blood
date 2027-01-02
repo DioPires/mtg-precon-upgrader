@@ -76,6 +76,8 @@ pub fn Records.write(records: Records, tables: Tables, mut out: std.json.Writer)
             if records.assembly[at] == 0 { out.null() } else { out.u64(records.assembly[at].to_u64()) }
         }
         out.end_array()
+        // A game that is dealt has none; no other is played (unplayed.blood).
+        out.field_null("mulligan")
         if records.games[index].work is .Some(work) {
             out.key("work")
             work.write(mut out)

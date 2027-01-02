@@ -220,7 +220,7 @@ def the_most_damage(figures: Figures, *_) -> Iterator[str]:
 # (game.blood, `end_turn`: "for permanent in game.board.permanents"), and a permanent's kind, threat and impact are what
 # it entered with (board.blood, `put_spell` and `put_land`). One way leads off the battlefield, `Board.leave_last`, and
 # one place takes it: `play_land`, "game.board.leave_last(fetch_land)?", for a land, which has no threat and no impact,
-# and after it the land that it found enters: "game.board.put_land(tables, target.land, target.tapped, turn)".
+# and after it the land that it found enters: "game.board.put_land(tables, target, tapped, turn)".
 def never_behind_the_turn_before(figures: Figures, *_) -> Iterator[str]:
     for field in ("lands", "ramp", "threats", "pressure", "cumulative_damage"):
         for turn, (before, now) in after_the_first(getattr(figures, field)):

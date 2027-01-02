@@ -1,4 +1,4 @@
-/// One game (`simulate_goldfish_game`): the mulligan, then the turns, each step in
+/// One game (`simulate_goldfish_game`) from after its mulligan: the turns, each step in
 /// Python's order; the commander's Eggs are in hatch.blood, the attack in combat.blood.
 ///
 /// Its state is `Game`, which one chunk owns and nothing else reads; the tables are
@@ -97,87 +97,13 @@ pub fn Game.play(
     dealer.next_game()
     game.hand.clear()
     game.dealt.clear()
-    if dealer.dealt(deals, tables, mut game.hand, mut game.dealt)? {
-        game.library.begin(tables, mut game.dealt, game.hand)
-    } else {
-        game.mulligan(tables, deals, mut dealer)?
-        dealer.check_used(deals)?
-    }
+    if !dealer.dealt(deals, tables, mut game.hand, mut game.dealt)? { fail Unplayed.Mulligan.refused() }
+    game.library.begin(tables, mut game.dealt, game.hand)
     for turn in 1..=tables.turns {
         game.play_turn(tables, turn)?
         records.turn(game.end_turn(tables, turn)?)
     }
     records.end_game(dealer.shuffles, game.assembled, game.trace.work())
-}
-
-// --- The mulligan ---
-
-/// The hand kept, and the library under it (`commander_mulligan_goldfish`): the first
-/// mulligan is free, the second bottoms a card, and there is no third.
-priv fn Game.mulligan(
-    mut game: Game,
-    tables: Tables,
-    deals: goldfish.wire.Deals,
-    mut dealer: Dealer,
-) fails { Refusal } {
-    let mulligans: u64 = 0
-    loop {
-        game.hand.clear()
-        game.dealt.clear()
-        dealer.shuffled(deals, tables, mut game.dealt)?
-        game.library.begin(tables, mut game.dealt, game.hand)
-        for _ in 0..SEVEN { game.draw() }
-        let wanted = game.should_mulligan(tables)       // asked of the third hand too
-        if !wanted || mulligans == 2 { break }
-        mulligans += 1
-    }
-    if mulligans == 2 {
-        let card = game.card_to_bottom(tables)
-        game.discard(card)
-        game.library.put_under(card)
-    }
-}
-
-priv fn Game.should_mulligan(mut game: Game, tables: Tables) -> bool {
-    game.trace.searches.mulligans += 1
-    let lands: u64 = 0
-    let cheap_ramp: u64 = 0
-    for id in game.hand {
-        let card = tables.cards.at(id)
-        if card.is_land {
-            lands += 1
-        } else if card.is_mana_source() && card.mana_value <= 2 {
-            cheap_ramp += 1
-        }
-    }
-    lands <= 1 || lands >= 6 || lands == 2 && cheap_ramp == 0
-}
-
-/// The worst card of the hand (`goldfish_bottom_cards`, of which one is wanted): the
-/// worst land of five or more, else the first spell in the order: not one to keep,
-/// interaction, the highest mana value, the name. A hand of seven has one of either.
-priv fn Game.card_to_bottom(mut game: Game, tables: Tables) -> goldfish.ids.CardId {
-    let lands: u64 = 0
-    let worst_land: Option<LandScore> = .None
-    let worst_spell: Option<(u64, u64, i64, goldfish.ids.CardId)> = .None
-    for id in game.hand {
-        let card = tables.cards.at(id)
-        if card.is_land {
-            lands += 1
-            let score = game.land_play_score(tables, id)
-            if worst_land is .Some(worst) && score >= worst { continue }
-            worst_land = .Some(score)
-        } else {
-            let kept: u64 = if card.mulligan_keep { 1 } else { 0 }
-            let after: u64 = if card.mulligan_keep || !card.is_interaction { 1 } else { 0 }
-            let order = (kept, after, 0 - card.mana_value.to_i64(), id)
-            if worst_spell is .Some(first) && order >= first { continue }
-            worst_spell = .Some(order)
-        }
-    }
-    if lands >= 5 && worst_land is .Some(worst) { return worst.land }
-    let .Some(first) = worst_spell else { assert false }
-    first.3
 }
 
 // --- The zones ---
@@ -199,12 +125,19 @@ priv fn Game.discard(mut game: Game, card: goldfish.ids.CardId) {
     }
 }
 
-pub fn Game.refresh(mut game: Game, tables: Tables) {
-    game.pool.refresh(game.board, tables, mut game.trace)
+pub fn Game.refresh(mut game: Game, tables: Tables) fails { Refusal } {
+    game.pool.refresh(game.board, tables, mut game.trace)?
 }
 
-pub fn Game.can_cast(mut game: Game, cost: Cost) -> bool {
-    game.pool.can_cast(mut game.search, mut game.trace, cost)
+pub fn Game.can_cast(mut game: Game, payer: Payer, cost: Cost) -> bool {
+    game.pool.can_cast(mut game.search, mut game.trace, payer, cost)
+}
+
+/// The pool is asked for as it pays for `payer` (`paying_for`): once for all the questions that
+/// Python then asks of what it gives.
+priv fn Game.paying_for(mut game: Game, payer: Payer) -> Payer {
+    game.trace.searches.payers += 1
+    payer
 }
 
 // --- A turn ---
@@ -214,10 +147,10 @@ priv fn Game.play_turn(mut game: Game, tables: Tables, turn: u32) fails { Refusa
     game.draw()
     game.play_land(tables, turn)?
     game.pool.begin(turn)
-    game.refresh(tables)
-    while game.cast_one(tables) {}
-    if tables.hatch_engine is .Some(engine) { game.hatch(tables, engine, turn) }
-    game.attack(tables, turn)
+    game.refresh(tables)?
+    while game.cast_one(tables)? {}
+    if tables.hatch_engine is .Some(engine) { game.hatch(tables, engine, turn)? }
+    game.attack(tables, turn)?
     // Nothing moves between the lines: the zones are read once for them all.
     let combo_open = game.combo_is_open(tables)
     let zones = Zones.of(game.board, game.hand, .None, turn, combo_open)
@@ -232,27 +165,24 @@ priv fn Game.play_turn(mut game: Game, tables: Tables, turn: u32) fails { Refusa
     }
 }
 
-/// The land drop: the best land of the hand (`choose_land_to_play`). A fetch land finds
-/// its land at once and leaves, or stays out where there is none (`crack_fetch_land`).
+/// The land drop (`drop_land`). A fetch land finds its land at once and leaves, or stays out
+/// where there is none (`crack_fetch_land`).
 priv fn Game.play_land(mut game: Game, tables: Tables, turn: u32) fails { Refusal } {
-    let best: Option<LandScore> = .None
-    for id in game.hand {
-        if !tables.cards.at(id).is_land { continue }
-        let score = game.land_play_score(tables, id)
-        if best is .Some(most) && score <= most { continue }
-        best = .Some(score)
-    }
-    let .Some(chosen) = best else { return }
-    let land = chosen.land
+    let .Some(land) = game.land_to_play(tables) else { return }
     game.discard(land)
     if tables.cards.at(land).crack is .Some(search) {
         // Found, and its way of entering read, before the fetch land is out.
-        let found = game.crack(tables, search)
+        let out = game.board.colours_out(tables, mut game.trace)
+        let found: Option<(goldfish.ids.CardId, bool)> = .None
+        if game.crack(tables, search, out) is .Some(target) {
+            let tapped = game.board.enters_tapped(tables, tables.cards.at(target.land), mut game.trace)
+            found = .Some((target.land, tapped))
+        }
         let fetch_land = game.board.put_land(tables, land, false, turn)
-        if found is .Some(target) {
-            game.library.take(target.place)
+        if found is .Some((target, tapped)) {
+            game.library.take_card(target)
             game.board.leave_last(fetch_land)?
-            let _ = game.board.put_land(tables, target.land, target.tapped, turn)
+            let _ = game.board.put_land(tables, target, tapped, turn)
         }
     } else {
         let tapped = game.board.enters_tapped(tables, tables.cards.at(land), mut game.trace)
@@ -261,65 +191,84 @@ priv fn Game.play_land(mut game: Game, tables: Tables, turn: u32) fails { Refusa
     if tables.hatch_engine is .Some(engine) { game.lay_landfall_eggs(engine, turn) }
 }
 
-/// How good a land of the hand is to play (`land_play_score`): a fetch land is as good as
-/// the land that it would find, and is told apart by its own name.
-priv fn Game.land_play_score(mut game: Game, tables: Tables, land: goldfish.ids.CardId) -> LandScore {
-    game.trace.searches.lands_scored += 1
-    let present = game.board.land_colours(tables, mut game.trace.searches.colours_to_play)
-    let card = tables.cards.at(land)
-    let .Some(search) = card.crack else {
-        return land_score(tables, present, land, game.board.enters_tapped(tables, card, mut game.trace))
+/// The first land of the hand in the order of lands (`choose_land_to_play`, `land_ranks`); one
+/// with no other beside it is put in no order.
+priv fn Game.land_to_play(mut game: Game, tables: Tables) -> Option<goldfish.ids.CardId> {
+    let lands = goldfish.ids.CardSet.new()
+    let only: Option<goldfish.ids.CardId> = .None
+    for id in game.hand {
+        if tables.cards.at(id).is_land {
+            lands.insert(id)
+            only = .Some(id)
+        }
     }
-    let .Some(target) = game.crack(tables, search) else { return LandScore.nothing(land) }
-    land_score(tables, present, target.land, target.tapped).of(land)
+    if lands.len() < 2 { return only }
+    game.trace.searches.land_orders += 1
+    let out = game.board.colours_out(tables, mut game.trace)
+    let best: Option<LandPlace> = .None
+    for index in 0..game.hand.len() {
+        let id = game.hand[index]
+        if !lands.contains(id) { continue }
+        lands.remove(id)            // its other copies
+        let card = tables.cards.at(id)
+        let place = if card.crack is .Some(search) {
+            LandPlace.of_fetch(game.crack(tables, search, out), id)
+        } else {
+            let tapped = game.board.enters_tapped(tables, card, mut game.trace)
+            LandPlace.of(tables, id, tapped, out, false, mut game.trace)
+        }
+        if best is .Some(most) && place <= most { continue }
+        best = .Some(place)
+    }
+    let .Some(chosen) = best else { assert false }
+    .Some(chosen.land)
 }
 
-/// What a fetch land finds: its place in the library, and how it enters.
-@derive(Copy)
-priv struct Target {
-    land: goldfish.ids.CardId
-    place: u64
-    tapped: bool
-}
-
-/// The land that a fetch land would find now (`crack_target`): once it is found, how it
-/// enters is asked again.
-priv fn Game.crack(mut game: Game, tables: Tables, search: LandSearch) -> Option<Target> {
+/// The place of the land that a fetch land would find now, beside lands that make the colours
+/// `out`: the first in the order of those that it may take (`crack_target`).
+priv fn Game.crack(mut game: Game, tables: Tables, search: LandSearch, out: Colours) -> Option<LandPlace> {
     game.trace.searches.cracks += 1
-    let .Some((best, place)) = game.best_land(tables, search, true) else { return .None }
-    .Some(Target { land: best.land, place, tapped: game.found_enters_tapped(tables, best.land) })
-}
-
-priv fn Game.found_enters_tapped(mut game: Game, tables: Tables, land: goldfish.ids.CardId) -> bool {
-    game.trace.searches.found_entries += 1
-    game.board.enters_tapped(tables, tables.cards.at(land), mut game.trace)
+    let left = game.library.held()
+    let best: Option<LandPlace> = .None
+    for place in 0..game.library.cards().len() {
+        let id = game.library.cards()[place]
+        if !left.contains(id) { continue }
+        left.remove(id)             // its other copies
+        let card = tables.cards.at(id)
+        if !search.may_take(card) { continue }
+        let tapped = game.board.enters_tapped(tables, card, mut game.trace)
+        let found = LandPlace.of(tables, id, tapped, out, true, mut game.trace)
+        if best is .Some(most) && found <= most { continue }
+        best = .Some(found)
+    }
+    best
 }
 
 /// Casts the next spell of the main phase, or says that there is none to cast.
-priv fn Game.cast_one(mut game: Game, tables: Tables) -> bool {
-    game.refresh(tables)
+priv fn Game.cast_one(mut game: Game, tables: Tables) -> bool fails { Refusal } {
+    game.refresh(tables)?
     game.gather_candidates(tables)
     if game.candidates.is_empty() { return false }
     game.candidates.sort()
     // What the pool cannot pay in the first place is not held.
     let held = game.engine_hold_cost(tables)
-    if held is .Some(cost) && !game.can_cast(cost) { held = .None }
+    if held is .Some(cost) && !game.can_cast(.Nobody, cost) { held = .None }
     game.find_holds(tables, .None, held)
     for index in 0..game.candidates.len() {
         let spell = game.candidates[index].spell
         let .Some(tapped) = game.pay_for(tables, spell, held) else { continue }
-        game.refresh(tables)
+        game.refresh(tables)?
         game.discard(spell)
         for id in tapped {
             game.board.tap(id)
         }
-        if !tapped.is_empty() { game.refresh(tables) }
+        if !tapped.is_empty() { game.refresh(tables)? }
         for permanent in game.board.permanents {
             for colours in tables.cards.at(permanent.card).on_cast { game.pool.add(colours) }
         }
         // The commander sees the spell cast, so what it makes is not among what is there.
         let copies = game.copies_of(tables, spell)
-        game.resolve(tables, spell)
+        game.resolve(tables, spell)?
         game.tokens += tables.cards.at(spell).copying.tokens.to_u64()
         game.on_entered(tables, spell)
         if spell == tables.commander {
@@ -328,7 +277,7 @@ priv fn Game.cast_one(mut game: Game, tables: Tables) -> bool {
             game.commander_out = true
         }
         for _ in 0..copies {
-            game.resolve(tables, spell)
+            game.resolve(tables, spell)?
             game.tokens += tables.cards.at(spell).copying.tokens.to_u64()
         }
         return true
@@ -388,10 +337,11 @@ priv fn Game.gather_candidates(mut game: Game, tables: Tables) {
 }
 
 priv fn Game.is_payable(mut game: Game, tables: Tables, spell: goldfish.ids.CardId, cost: Cost) -> bool {
+    let payer = game.paying_for(.Spell { card: spell })
     tap_ways(tables, game.board, game.pool, spell, cost, mut game.trace, mut game.ways)
     for index in 0..game.ways.len() {
         let left = game.ways[index].cost
-        if game.can_cast(left) { return true }
+        if game.can_cast(payer, left) { return true }
     }
     false
 }
@@ -415,7 +365,8 @@ priv fn Game.pay_for(
         let kept: Kept = if card.line_member { .Line } else { .Turn }
         let any = if card.line_member { !game.line_holds.is_empty() } else { !game.holds.is_empty() }
         let cost = game.ways[index].cost
-        if game.pay(tables, cost, kept) || any && never_held && game.pay(tables, cost, .Nothing) {
+        let payer = game.paying_for(.Spell { card: spell })
+        if game.pay(tables, payer, cost, kept) || any && never_held && game.pay(tables, payer, cost, .Nothing) {
             return .Some(game.ways[index].tapped.clone())
         }
     }
@@ -424,7 +375,7 @@ priv fn Game.pay_for(
 
 /// Which holds a payment keeps.
 @derive(Copy)
-pub enum Kept {
+priv enum Kept {
     Nothing
     /// Those of the turn as it stands.
     Turn
@@ -432,33 +383,39 @@ pub enum Kept {
     Line
 }
 
-pub fn Game.pay(mut game: Game, tables: Tables, cost: Cost, kept: Kept) -> bool {
+priv fn Game.pay(mut game: Game, tables: Tables, payer: Payer, cost: Cost, kept: Kept) -> bool {
     let holds = match kept {
         .Nothing => game.no_holds,
         .Turn => game.holds,
         .Line => game.line_holds,
     }
-    game.pool.pay(mut game.search, mut game.trace, mut game.board, tables, cost, holds)
+    game.pool.pay(mut game.search, mut game.trace, mut game.board, tables, payer, cost, holds)
+}
+
+/// Pays for an ability (`spend`); what `game.holds` has stays payable.
+pub fn Game.pay_ability(mut game: Game, tables: Tables, cost: Cost) -> bool {
+    let payer = game.paying_for(.Ability)
+    game.pay(tables, payer, cost, .Turn)
 }
 
 /// Pays for an ability that taps `source`, if it is untapped and mana beside its own pays
 /// (`spend` with `taps`); what `game.holds` has stays payable.
-pub fn Game.pay_with_tap(mut game: Game, tables: Tables, cost: Cost, source: goldfish.ids.PermanentId) -> bool {
+pub fn Game.pay_with_tap(mut game: Game, tables: Tables, cost: Cost, source: goldfish.ids.PermanentId) -> bool fails { Refusal } {
     if game.board.at(source).tapped { return false }
     let whole = game.pool.clone()
     game.pool.without([source])
-    if !game.pay(tables, cost, .Turn) {
+    if !game.pay_ability(tables, cost) {
         game.pool = move whole
         return false
     }
     game.board.tap(source)
-    game.refresh(tables)
+    game.refresh(tables)?
     true
 }
 
 /// The spell's effects, or those of a card that is put onto the battlefield
 /// (`resolve_cast_effects`): the lands it finds, itself as a permanent, its draws.
-pub fn Game.resolve(mut game: Game, tables: Tables, spell: goldfish.ids.CardId) {
+pub fn Game.resolve(mut game: Game, tables: Tables, spell: goldfish.ids.CardId) fails { Refusal } {
     let card = tables.cards.at(spell)
     let turn = game.pool.turn
     if card.search is .Some(search) {
@@ -470,7 +427,7 @@ pub fn Game.resolve(mut game: Game, tables: Tables, spell: goldfish.ids.CardId) 
                 || game.board.enters_tapped(tables, tables.cards.at(land), mut game.trace)
             let _ = game.board.put_land(tables, land, tapped, turn)
         }
-        game.refresh(tables)
+        game.refresh(tables)?
         game.found.clear()
         for _ in 0..search.to_hand { game.take_land(tables, search, false) }
         game.hand.append_copy(game.found)
@@ -480,7 +437,7 @@ pub fn Game.resolve(mut game: Game, tables: Tables, spell: goldfish.ids.CardId) 
         game.see_enter(tables, entered)
     }
     for _ in 0..card.draws { game.draw() }
-    game.refresh(tables)
+    game.refresh(tables)?
 }
 
 /// The permanents that see another creature card enter put their counters on it and draw
@@ -535,8 +492,7 @@ priv fn Game.best_land(
     for place in 0..game.library.cards().len() {
         let id = game.library.cards()[place]
         let card = tables.cards.at(id)
-        if !card.library_land || search.basic_only && !card.library_basic { continue }
-        if !search.types.is_empty() && !search.types.meets(card.library_types) { continue }
+        if !search.may_take(card) { continue }
         if present is .None {
             present = .Some(game.board.land_colours(tables, mut game.trace.searches.colours_to_find))
         }
@@ -575,7 +531,7 @@ priv fn Game.price_assembly(mut game: Game, tables: Tables, line: u64, zones: Zo
 priv fn Game.pays_one(mut game: Game) -> bool {
     for index in 0..game.costs.len() {
         let cost = game.costs[index]
-        if game.can_cast(cost) { return true }
+        if game.can_cast(.Nobody, cost) { return true }
     }
     false
 }

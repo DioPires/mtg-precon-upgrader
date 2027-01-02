@@ -160,30 +160,30 @@ priv fn paid_combat(tables: Tables, board: Board, turn: u32, mut looks: u64) -> 
 priv fn Game.hold_for_engine(mut game: Game, tables: Tables) {
     game.trace.searches.assault_holds += 1
     let held = paid_combat(tables, game.board, game.pool.turn, mut game.trace.searches.combats_for_engine)
-    if held is .Some(cost) && !game.can_cast(cost) { held = .None }
+    if held is .Some(cost) && !game.can_cast(.Nobody, cost) { held = .None }
     game.find_holds(tables, .None, held)
 }
 
 // --- The Eggs of a turn ---
 
 /// Makes the turn's Eggs, kills those that the outlets can, and hatches.
-pub fn Game.hatch(mut game: Game, tables: Tables, engine: HatchEngine, turn: u32) {
+pub fn Game.hatch(mut game: Game, tables: Tables, engine: HatchEngine, turn: u32) fails { Refusal } {
     game.eggs.hatches_left = engine.most_hatches
     let ready_from: Option<u32> = if game.gives_haste(tables) { .Some(turn) } else { .None }
-    game.refresh(tables)
+    game.refresh(tables)?
     let state = game.engine_state(tables, engine)
     let untaps = game.eggs.untapper_attached && engine.untapper.meets(state.out)
     if state.online && state.commander is .Some(she) {
-        game.activate(tables, engine, she, untaps && engine.untapper_requires.meets(state.out))
+        game.activate(tables, engine, she, untaps && engine.untapper_requires.meets(state.out))?
     }
     if game.commander_out && state.outlet && game.eggs.small + game.eggs.tough > 0 {
-        let deaths = game.kill_eggs(tables, engine, state)
+        let deaths = game.kill_eggs(tables, engine, state)?
         let each = engine.hatches_for_each(state.out, mut game.trace.searches.extra_main)
-        game.run_hatches(tables, engine, deaths.main * each, ready_from, .None)
-        game.run_hatches(tables, engine, deaths.in_combat * each, ready_from, .Some(0))
+        game.run_hatches(tables, engine, deaths.main * each, ready_from, .None)?
+        game.run_hatches(tables, engine, deaths.in_combat * each, ready_from, .Some(0))?
         if untaps && deaths.main + deaths.in_combat > 0 && state.commander is .Some(she) { game.board.untap(she) }
     }
-    game.hatch_by_attack(tables, engine, state.out, 0)
+    game.hatch_by_attack(tables, engine, state.out, 0)?
     // On each opponent's turn the commander is untapped once more: after our combat, but
     // Python has them hatch before it.
     let out = game.board.cards()
@@ -194,7 +194,7 @@ pub fn Game.hatch(mut game: Game, tables: Tables, engine: HatchEngine, turn: u32
         let deaths = if engine.instant_outlets.meets(out) { eggs } else { std.num.min(eggs, activations) }
         game.eggs.small += eggs - deaths
         let each = engine.hatches_for_each(out, mut game.trace.searches.extra_untap)
-        game.run_hatches(tables, engine, deaths * each, .None, .None)
+        game.run_hatches(tables, engine, deaths * each, .None, .None)?
     }
 }
 
@@ -213,13 +213,13 @@ priv fn Game.activate(
     engine: HatchEngine,
     commander: goldfish.ids.PermanentId,
     deaths_pay: bool,
-) {
+) fails { Refusal } {
     let multiplier = game.egg_multiplier(engine)
     let most = if deaths_pay { engine.most_activations } else { std.num.min(1, engine.most_activations) }
     for activation in 0..most {
         if activation == 0 {
             game.hold_for_engine(tables)
-            if !game.pay_with_tap(tables, engine.activation_cost, commander) { break }
+            if !game.pay_with_tap(tables, engine.activation_cost, commander)? { break }
         }
         game.eggs.small += multiplier
     }
@@ -234,13 +234,13 @@ priv struct Deaths {
 
 /// Kills the Eggs that the outlets of the turn can: the one that draws first, for as long
 /// as the pool pays it, then those that cost nothing, on the tough ones first.
-priv fn Game.kill_eggs(mut game: Game, tables: Tables, engine: HatchEngine, state: EngineState) -> Deaths {
+priv fn Game.kill_eggs(mut game: Game, tables: Tables, engine: HatchEngine, state: EngineState) -> Deaths fails { Refusal } {
     let clamped: u64 = 0
     if engine.sorcery_outlet.meets(state.out) {
         while game.eggs.small > clamped {
             game.hold_for_engine(tables)
-            if !game.pay(tables, engine.sorcery_outlet_cost, .Turn) { break }
-            game.refresh(tables)
+            if !game.pay_ability(tables, engine.sorcery_outlet_cost) { break }
+            game.refresh(tables)?
             clamped += 1
             for _ in 0..engine.sorcery_outlet_draws { game.draw() }
         }
@@ -251,7 +251,7 @@ priv fn Game.kill_eggs(mut game: Game, tables: Tables, engine: HatchEngine, stat
     if !state.instant_outlet {
         // Looked for with no Egg left too.
         let outlet = game.untapped_outlet(engine)
-        let limited: u64 = if outlet is .Some(id) && free > 0 && game.taps_outlet(tables, id) { 1 } else { 0 }
+        let limited: u64 = if outlet is .Some(id) && free > 0 && game.taps_outlet(tables, id)? { 1 } else { 0 }
         let at_combat: u64 = if engine.combat_outlets.meets(state.out) { 1 } else { 0 }
         free = std.num.min(free, limited + at_combat)
         in_combat = free - std.num.min(free, limited)
@@ -272,9 +272,9 @@ priv fn Game.untapped_outlet(mut game: Game, engine: HatchEngine) -> Option<gold
 }
 
 /// Taps it, where that leaves payable what is held.
-priv fn Game.taps_outlet(mut game: Game, tables: Tables, outlet: goldfish.ids.PermanentId) -> bool {
+priv fn Game.taps_outlet(mut game: Game, tables: Tables, outlet: goldfish.ids.PermanentId) -> bool fails { Refusal } {
     game.hold_for_engine(tables)
-    game.pay_with_tap(tables, Cost.nothing(), outlet)
+    game.pay_with_tap(tables, Cost.nothing(), outlet)?
 }
 
 // --- Hatching ---
@@ -289,10 +289,10 @@ priv fn Game.run_hatches(
     count: u64,
     ready_from: Option<u32>,
     combat: Option<u32>,
-) {
+) fails { Refusal } {
     for _ in 0..count {
         if game.eggs.hatches_left == 0 { return }
-        let hatched = game.hatch_one(tables, engine, ready_from)
+        let hatched = game.hatch_one(tables, engine, ready_from)?
         game.eggs.hatches_left -= 1
         let .Some(card) = hatched else { return }
         game.on_entered(tables, card)
@@ -308,10 +308,10 @@ priv fn Game.hatch_one(
     tables: Tables,
     engine: HatchEngine,
     ready_from: Option<u32>,
-) -> Option<goldfish.ids.CardId> {
+) -> Option<goldfish.ids.CardId> fails { Refusal } {
     game.trace.searches.hatches += 1
     let .Some(card) = game.library.dig(engine.creatures) else { return .None }
-    game.resolve(tables, card)
+    game.resolve(tables, card)?
     if ready_from is .Some(turn) { game.board.make_ready(card, turn, mut game.trace) }
     .Some(card)
 }
@@ -324,19 +324,19 @@ priv fn Game.hatch_by_attack(
     engine: HatchEngine,
     out: goldfish.ids.CardSet,
     combat: u32,
-) {
+) fails { Refusal } {
     let turn = game.pool.turn
     for card in engine.combat_hatches {
         if !out.contains(card) { continue }
         let .Some(attacker) = game.board.first(card) else { continue }
         if attacker.attacks_from > turn { continue }
         let times: u64 = if engine.legendary_doubler.meets(out) { 2 } else { 1 }
-        game.run_hatches(tables, engine, times, .Some(turn), .Some(combat))
+        game.run_hatches(tables, engine, times, .Some(turn), .Some(combat))?
     }
 }
 
 /// What hatches as another combat of the turn begins (`run_combat_phase_hatches`).
-pub fn Game.hatch_in_combat(mut game: Game, tables: Tables, combat: u32) {
+pub fn Game.hatch_in_combat(mut game: Game, tables: Tables, combat: u32) fails { Refusal } {
     game.trace.searches.combat_hatches += 1
     let .Some(engine) = tables.hatch_engine else { return }
     let out = game.board.cards()
@@ -344,7 +344,7 @@ pub fn Game.hatch_in_combat(mut game: Game, tables: Tables, combat: u32) {
     let each = engine.hatches_for_each(out, mut game.trace.searches.extra_combat)       // with no Egg to die too
     if engine.combat_outlets.meets(out) && game.commander_out && outlet && game.eggs.small + game.eggs.tough > 0 {
         if game.eggs.tough > 0 { game.eggs.tough -= 1 } else { game.eggs.small -= 1 }
-        game.run_hatches(tables, engine, each, .Some(game.pool.turn), .Some(combat))
+        game.run_hatches(tables, engine, each, .Some(game.pool.turn), .Some(combat))?
     }
-    game.hatch_by_attack(tables, engine, out, combat)
+    game.hatch_by_attack(tables, engine, out, combat)?
 }
