@@ -1,0 +1,69 @@
+--- a/pool.blood
++++ b/pool.blood
+@@ -380,12 +380,11 @@
+     for mana in pool.mana {
+         let rank = pool.rank(mana)
+         if rank >= ATTACKER && mana.source is .Some(source) && !search.chosen.contains(source) {
+-            search.creatures.push(Creature { source, rank })
++            put_in_order(mut search.creatures, Creature { source, rank }, rank) { each => each.rank }
+             search.chosen.push(source)
+         }
+     }
+     if !pool.match_pips(mut search, mut trace, cost) { return false }
+-    search.creatures.sort_by { a, b => a.rank.cmp(b.rank) }
+     for size in 0..=search.creatures.len() {
+         search.choose(size)
+         let least: Option<u64> = .None
+@@ -446,7 +445,8 @@
+         }
+         from += size
+     }
+-    search.choices.sort_by { a, b => a.combat.cmp(b.combat) }
++    // Of one creature each, they come in the creatures' own order.
++    if size > 1 { search.choices.sort_by { a, b => a.combat.cmp(b.combat) } }
+ }
+
+ /// The cheapest payment in `search.used` from the mana of the lands and the like and of
+@@ -460,13 +460,13 @@
+         let mana = pool.mana[place]
+         let rank = pool.rank(mana)
+         if rank >= ATTACKER && mana.source is .Some(source) && !search.chosen.contains(source) { continue }
+-        search.usable.push(Ranked { key: rank << 3 | mana.colours.len(), place })
++        let key = rank << 3 | mana.colours.len()
++        put_in_order(mut search.usable, Ranked { key, place }, key) { each => each.key }
+         for pip in 0..PIPS {
+             if mana.colours.pays(pip) { makers[pip] += 1 }
+         }
+     }
+     if search.usable.len() < cost.total { return false }
+-    search.usable.sort_by { a, b => a.key.cmp(b.key) }      // stable: then by place
+     search.line_up_pips(cost, makers)
+     if !pool.pay_each_pip(mut search) { return false }
+     search.used.clear()
+@@ -519,11 +519,24 @@
+ priv fn Search.line_up_pips(mut search: Search, cost: Cost, makers: [u64; 7]) {
+     search.pips.clear()
+     for pip in 0..PIPS {
+-        for _ in 0..cost.pips[pip] { search.pips.push(pip) }
++        for _ in 0..cost.pips[pip] { put_in_order(mut search.pips, pip, makers[pip]) { each => makers[each] } }
+     }
+-    search.pips.sort_by { a, b => makers[a].cmp(makers[b]) }
+ }
+
++/// Puts `new`, whose key is `least`, where it stands in a list in order of `key`, the least
++/// first: behind its equals, where a stable sort of them all, in the order they came, puts
++/// it. For the lists of a search, which are short.
++@inline(always)
++priv fn put_in_order<T: Copy>(mut list: Vec<T>, new: T, least: u64, key: T -> u64) {
++    let at = list.len()
++    list.push(new)
++    while at > 0 && key(list[at - 1]) > least {
++        list[at] = list[at - 1]
++        at -= 1
++    }
++    list[at] = new
++}
++
+ /// Finds a mana for `pip`, moving pips already paid to other mana where it must: a call
+ /// inside a call for each, so never deeper than the cost has pips.
+ priv fn augment(

@@ -1,0 +1,38 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_answers.py
+Settings: untimed
+Thu Dec 31 21:47:11 UTC 2026
+21:47  up 14 days, 12:47, 12 users, load averages: 23.65 17.82 14.05
+no edit: exit code 0; 11 passed, 88 deselected in 19.98s
+figures are the ones before: exit code 1; 6 failed, 5 passed, 88 deselected in 23.81s
+    test_goldfish_answers.py::test_the_command_line_times_figures_against_records_and_records_again[the binary alone] - AssertionError: assert ('figures', '...s', 'figures') == ('records', '...s', 'records')
+    test_goldfish_answers.py::test_the_command_line_times_figures_against_records_and_records_again[end to end] - AssertionError: assert ('figures', '...s', 'figures') == ('records', '...s', 'records')
+    test_goldfish_answers.py::test_a_dearer_answer_of_figures_is_a_loss - AssertionError: assert {'cycles': 'g...pu_s': 'gain'} == {'cycles': 'l...pu_s': 'loss'}
+    test_goldfish_answers.py::test_figures_of_other_games_are_not_timed - assert ({}, "anvil-c...e, figures's") == ({}, "anvil-c...e, records's")
+    test_goldfish_answers.py::test_end_to_end_each_side_is_asked_for_its_own_answer - AssertionError: assert ['shuffled-fi...figures', ...] == ['shuffled', ...huffled', ...]
+    test_goldfish_answers.py::test_a_sample_that_stops_ends_the_run - AssertionError: assert ({}, 'anvil-c... exit code 1') == ({}, 'anvil-c... exit code 1')
+the control is of figures: exit code 1; 4 failed, 7 passed, 88 deselected in 18.39s
+    test_goldfish_answers.py::test_the_command_line_times_figures_against_records_and_records_again[the binary alone] - AssertionError: assert ('records', '...s', 'figures') == ('records', '...s', 'records')
+    test_goldfish_answers.py::test_the_command_line_times_figures_against_records_and_records_again[end to end] - AssertionError: assert ('records', '...s', 'figures') == ('records', '...s', 'records')
+    test_goldfish_answers.py::test_a_dearer_answer_of_figures_is_a_loss - AssertionError: assert {'cycles': 'w...in the noise'} == {'cycles': 'l...pu_s': 'loss'}
+    test_goldfish_answers.py::test_end_to_end_each_side_is_asked_for_its_own_answer - AssertionError: assert ['shuffled', ...huffled', ...] == ['shuffled', ...huffled', ...]
+the binary is asked for records alone: exit code 1; 2 failed, 9 passed, 88 deselected in 13.83s
+    test_goldfish_answers.py::test_a_dearer_answer_of_figures_is_a_loss - AssertionError: assert {'cycles': 'w...in the noise'} == {'cycles': 'l...pu_s': 'loss'}
+    test_goldfish_answers.py::test_figures_of_other_games_are_not_timed - assert ({'started': ...', ...}, None) == ({}, "anvil-c...e, records's")
+end to end, records alone are asked for: exit code 1; 1 failed, 10 passed, 88 deselected in 12.31s
+    test_goldfish_answers.py::test_end_to_end_each_side_is_asked_for_its_own_answer - AssertionError: assert ['shuffled', ...huffled', ...] == ['shuffled', ...huffled', ...]
+another measure is judged end to end: exit code 1; 1 failed, 10 passed, 88 deselected in 9.13s
+    test_goldfish_answers.py::test_the_command_line_times_figures_against_records_and_records_again[end to end] - AssertionError: assert {'python_cpu_...oo few pairs'} == {'end_to_end_...oo few pairs'}
+every answer has the same fingerprint: exit code 1; 2 failed, 9 passed, 88 deselected in 11.32s
+    test_goldfish_answers.py::test_the_command_line_times_figures_against_records_and_records_again[the binary alone] - AssertionError: assert 1 == 2
+    test_goldfish_answers.py::test_figures_of_other_games_are_not_timed - assert ({'started': ...', ...}, None) == ({}, "anvil-c...e, records's")
+a side's exit code is not looked at: exit code 1; 1 failed, 10 passed, 88 deselected in 10.28s
+    test_goldfish_answers.py::test_a_sample_that_stops_ends_the_run - assert ({}, "JSONDec...1 (char 0)')") == ({}, 'anvil-c... exit code 1')
+Python's part holds the binary's: exit code 1; 1 failed, 10 passed, 88 deselected in 8.53s
+    test_goldfish_answers.py::test_the_command_line_times_figures_against_records_and_records_again[end to end] - assert 0.083922 == 0.095812 ± 9.6e-08
+the sha256 of a sample's values is called an answer's sha1: exit code 1; 1 failed, 10 passed, 88 deselected in 10.35s
+    test_goldfish_answers.py::test_the_command_line_times_figures_against_records_and_records_again[end to end] - assert (True, 64) == (False, 64)
+a label of records alone is taken: exit code 1; 1 failed, 10 passed, 88 deselected in 10.81s
+    test_goldfish_answers.py::test_a_label_that_sends_records_alone_is_refused - assert ({}, "BloodEr...e 42165\\n')") == ({}, 2)
+Exit code: 0
+Thu Dec 31 21:49:44 UTC 2026
+21:49  up 14 days, 12:50, 12 users, load averages: 12.56 16.37 14.15

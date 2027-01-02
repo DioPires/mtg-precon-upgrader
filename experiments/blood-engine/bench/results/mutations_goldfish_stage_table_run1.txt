@@ -1,0 +1,29 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=320 uv run --with pytest python -m pytest -q -k 'not_the_one_listed or table_of_its_own' experiments/blood-engine/tests/test_goldfish_blood.py experiments/blood-engine/tests/test_stages.py
+Settings: one line put into adapter/run.py's binary_of for the run and taken out again after it: no check for a source folder named goldfish. In this file the repository's path is cut from the paths
+Wed Dec 30 04:14:58 UTC 2026
+ 4:14  up 12 days, 19:15, 12 users, load averages: 16.52 22.08 19.29
+96a97
+>     if stage.folder.name == "goldfish": return stage.binary
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+_________ test_a_binary_that_is_not_the_one_listed_is_refused[anvil-2] _________
+
+label = 'anvil-2'
+
+    def test_a_binary_that_is_not_the_one_listed_is_refused(label):
+        # Not reached end to end: every run here is of the one listed. The goldfish's own table, but for the label's sha1.
+        listed, other = goldfish_run.STAGES[label], "0" * 40
+        stages = goldfish_run.STAGES | {label: listed._replace(sha1=other)}
+>       with pytest.raises(ValueError, match=f"^{label}: .*/goldfish has the sha1 {listed.sha1}, not the one recorded, "
+                                             f"{other}$"):
+E                                            Failed: DID NOT RAISE ValueError
+
+experiments/blood-engine/tests/test_goldfish_blood.py:520: Failed
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_binary_that_is_not_the_one_listed_is_refused[anvil-2]
+1 failed, 1 passed, 226 deselected in 0.21s
+== the line taken out again
+..                                                                       [100%]
+2 passed, 226 deselected in 0.22s
+Wed Dec 30 04:14:59 UTC 2026
+ 4:14  up 12 days, 19:15, 12 users, load averages: 16.52 22.08 19.29

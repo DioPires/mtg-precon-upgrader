@@ -1,0 +1,16 @@
+Command and settings: as in mutations_goldfish_step1_run1.txt; edits 6, 13 and 18 of it again, once test_a_refusal looked at the exit code first
+Tue Dec 29 21:22:16 UTC 2026
+21:22  up 12 days, 12:23, 14 users, load averages: 5.82 10.96 23.94
+6 fails: tables.blood: 'at_most(mana, "mana that the deck makes at once")?' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-2^31 mana at once]
+    E   AssertionError: 
+    E   assert (0, '{"versio..."chunks":[]}') == (2, '')
+13 fails: deals.blood: 'if deals.games() == 0 {' -> 'if false {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-no games in orders]
+    E   AssertionError: chunk 0 loop_ns 2250
+    E     
+18 fails: deals.blood: 'if next >= orders.len() {' -> 'if next > orders.len() {'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-no library]
+    E   AssertionError: blood trap: bounds_check in goldfish:goldfish.Dealer.shuffled at deals.blood:92: index 0 out of bounds for len 0
+    E     backtrace:
+{'fails': 3}

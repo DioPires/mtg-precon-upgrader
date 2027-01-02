@@ -1,0 +1,157 @@
+Commands, from the repository root, each folder's *.gz unpacked into a folder of the same name under SCRATCH (stage 1's sample/ and sample2/ from stage1_profile_2026-12-29/, under SCRATCH/stage1):
+
+== uv run python experiments/blood-engine/bench/results/ids_profile_2026-12-29/scripts/classify_ids2.py SCRATCH/sample experiments/blood-engine/engine-1b
+What the lookups are:
+  a name looked up: a text compared or hashed, or a map or set with texts for keys searched. For `ids`: a record's figure by its key
+  a list of cards searched: `contains`, `index_of` or `remove` of a card on a zone. Not told apart in stage 1's samples
+  a table read: a card's row in a table or a cost memo. For stage 1: every lookup that is inlined, its searches of lists too
+  ids and tables made: the type lines checked, the ids and the tables made and the decklist numbered, before a run's first game
+
+Runs that hold samples, and samples: anvil-chorus 15 and 28052, zada-hedron-grinder 16 and 27217, broodfire-hatchery 16 and 51876
+
+GROUPS of causes: median over runs of the share of a run's samples (least to most)
+  lookup: the three below           9.6% ( 6.7% to 12.8%)    5.9% ( 4.2% to  8.9%)    5.2% ( 4.5% to  8.7%)
+    a name looked up                0.0% ( 0.0% to  0.0%)    1.3% ( 0.5% to  3.5%)    0.0% ( 0.0% to  0.0%)
+    a list of cards searched        4.7% ( 3.0% to  6.5%)    1.5% ( 1.2% to  4.7%)    2.6% ( 1.8% to  4.3%)
+    a table read                    5.1% ( 3.6% to  6.5%)    2.7% ( 1.5% to  4.2%)    2.6% ( 2.1% to  5.4%)
+  ids and tables made               0.0% ( 0.0% to  0.1%)    0.0% ( 0.0% to  0.1%)    0.0% ( 0.0% to  0.1%)
+  allocate, free, drop             30.4% (26.5% to 33.7%)   34.8% (28.2% to 39.8%)   24.7% (21.0% to 29.5%)
+  copies                           15.0% (11.8% to 17.7%)   15.5% (11.1% to 21.9%)   12.4% (10.2% to 15.4%)
+  payment                          14.8% (12.9% to 16.5%)   14.4% (10.0% to 16.9%)   25.7% (19.1% to 30.4%)
+  record keeping                    4.6% ( 3.1% to  9.1%)    4.7% ( 3.4% to  7.5%)    7.9% ( 6.7% to 10.6%)
+  shuffle                           5.5% ( 3.6% to  7.0%)    5.8% ( 3.2% to  7.2%)    4.1% ( 3.4% to  5.5%)
+  JSON written                      2.4% ( 1.5% to  3.4%)    2.0% ( 1.1% to  4.3%)    4.4% ( 3.0% to 11.5%)
+  JSON read, start, stdout, exit    0.6% ( 0.2% to  1.3%)    0.7% ( 0.3% to  1.4%)    0.9% ( 0.3% to  2.3%)
+
+CAUSE: median over runs of the share of a run's samples (share of all samples pooled)
+  allocate, free, drop                                                 30.4% (30.2%)   34.8% (34.5%)   24.7% (24.7%)
+  payment                                                              14.8% (14.7%)   14.4% (14.1%)   25.7% (25.0%)
+  rest: game logic and the other inlined code                          15.0% (15.1%)   13.4% (14.1%)   12.4% (12.7%)
+  copies                                                                9.4% ( 9.2%)    9.4% ( 9.4%)    8.1% ( 8.4%)
+  record keeping                                                        4.6% ( 4.8%)    4.7% ( 5.1%)    7.9% ( 8.2%)
+  shuffle                                                               5.5% ( 5.4%)    5.8% ( 5.7%)    4.1% ( 4.3%)
+  copies, inlined                                                       5.5% ( 6.3%)    5.4% ( 6.2%)    4.2% ( 4.0%)
+  a table read                                                          5.1% ( 5.0%)    2.7% ( 2.6%)    2.6% ( 2.9%)
+  JSON written                                                          2.4% ( 2.4%)    2.0% ( 2.1%)    4.4% ( 4.7%)
+  a list of cards searched                                              4.7% ( 4.7%)    1.5% ( 2.0%)    2.6% ( 2.8%)
+  u64-keyed sets (tapped, records)                                      1.4% ( 1.5%)    1.6% ( 1.7%)    1.2% ( 1.1%)
+  JSON read, start, stdout, exit                                        0.6% ( 0.6%)    0.7% ( 0.7%)    0.9% ( 1.0%)
+  a name looked up                                                      0.0% ( 0.0%)    1.3% ( 1.7%)    0.0% ( 0.0%)
+  sorts (mulligan, creatures)                                           0.1% ( 0.1%)    0.2% ( 0.2%)    0.1% ( 0.1%)
+  ids and tables made                                                   0.0% ( 0.0%)    0.0% ( 0.0%)    0.0% ( 0.0%)
+
+PHASE: median over runs of the share of a run's samples (share of all samples pooled)
+  castable (spells payable?)                                           37.1% (37.0%)   36.6% (36.3%)   40.4% (39.0%)
+  run_simulation, rest (records, commander, new and dropped games)      9.1% ( 8.9%)   11.5% (11.9%)   16.1% (15.9%)
+  play_turn, rest                                                       9.4% ( 9.6%)   14.8% (15.0%)    7.6% ( 7.9%)
+  pool                                                                  8.9% ( 8.6%)    8.5% ( 9.9%)    6.8% ( 6.7%)
+  deal (shuffle, mulligan)                                              7.3% ( 7.8%)    8.3% ( 8.5%)    6.1% ( 6.6%)
+  best_land                                                             8.2% ( 8.1%)    7.1% ( 7.1%)    6.0% ( 6.2%)
+  cast_mana_card (rocks, searches, creatures)                          11.6% (11.8%)    1.2% ( 1.4%)    7.0% ( 7.2%)
+  point                                                                 3.7% ( 3.7%)    5.3% ( 5.5%)    3.3% ( 3.4%)
+  JSON written                                                          2.4% ( 2.4%)    2.0% ( 2.1%)    4.4% ( 4.7%)
+  mana_creatures                                                        0.9% ( 1.1%)    0.9% ( 1.2%)    1.1% ( 1.0%)
+  JSON read, start, stdout, exit                                        0.6% ( 0.6%)    0.7% ( 0.7%)    0.9% ( 1.0%)
+  play_land                                                             0.3% ( 0.4%)    0.4% ( 0.4%)    0.3% ( 0.3%)
+  ids and tables made                                                   0.0% ( 0.0%)    0.0% ( 0.0%)    0.0% ( 0.0%)
+
+== uv run python experiments/blood-engine/bench/results/ids_profile_2026-12-29/scripts/classify_ids2.py SCRATCH/sample_lto experiments/blood-engine/engine-1b
+What the lookups are:
+  a name looked up: a text compared or hashed, or a map or set with texts for keys searched. For `ids`: a record's figure by its key
+  a list of cards searched: `contains`, `index_of` or `remove` of a card on a zone. Not told apart in stage 1's samples
+  a table read: a card's row in a table or a cost memo. For stage 1: every lookup that is inlined, its searches of lists too
+  ids and tables made: the type lines checked, the ids and the tables made and the decklist numbered, before a run's first game
+
+Runs that hold samples, and samples: anvil-chorus 6 and 12587, zada-hedron-grinder 6 and 10402, broodfire-hatchery 6 and 14630
+
+GROUPS of causes: median over runs of the share of a run's samples (least to most)
+  lookup: the three below           1.4% ( 0.9% to  1.8%)    2.3% ( 1.6% to  2.9%)    1.0% ( 0.7% to  1.2%)
+    a name looked up                0.1% ( 0.0% to  0.3%)    1.0% ( 0.6% to  1.6%)    0.0% ( 0.0% to  0.1%)
+    a list of cards searched        1.3% ( 0.9% to  1.5%)    1.1% ( 0.7% to  1.7%)    0.9% ( 0.7% to  1.2%)
+    a table read                    0.0% ( 0.0% to  0.0%)    0.0% ( 0.0% to  0.0%)    0.0% ( 0.0% to  0.0%)
+  ids and tables made               0.0% ( 0.0% to  0.0%)    0.1% ( 0.0% to  0.1%)    0.0% ( 0.0% to  0.1%)
+  allocate, free, drop             28.8% (26.6% to 30.1%)   30.4% (29.8% to 33.3%)   23.4% (20.3% to 24.4%)
+  copies                            8.2% ( 6.0% to  8.9%)    9.3% ( 7.9% to 10.5%)    6.8% ( 6.5% to  7.6%)
+  payment                          13.1% (10.1% to 14.5%)   16.2% (14.5% to 17.5%)   27.1% (25.7% to 28.5%)
+  record keeping                    5.2% ( 4.1% to  5.7%)    5.9% ( 5.6% to  6.9%)    8.4% ( 7.7% to  9.6%)
+  shuffle                           0.0% ( 0.0% to  0.0%)    0.0% ( 0.0% to  0.0%)    0.0% ( 0.0% to  0.0%)
+  JSON written                      1.7% ( 1.4% to  3.3%)    1.8% ( 1.5% to  2.5%)    3.2% ( 3.0% to  3.7%)
+  JSON read, start, stdout, exit    0.4% ( 0.3% to  0.5%)    0.6% ( 0.2% to  0.9%)    0.4% ( 0.3% to  0.5%)
+
+CAUSE: median over runs of the share of a run's samples (share of all samples pooled)
+  rest: game logic and the other inlined code                          39.1% (40.4%)   31.1% (30.9%)   28.1% (28.2%)
+  allocate, free, drop                                                 28.8% (28.4%)   30.4% (30.8%)   23.4% (23.2%)
+  payment                                                              13.1% (12.8%)   16.2% (16.2%)   27.1% (27.1%)
+  copies                                                                8.2% ( 7.8%)    9.3% ( 9.2%)    6.8% ( 6.9%)
+  record keeping                                                        5.2% ( 5.0%)    5.9% ( 6.1%)    8.4% ( 8.5%)
+  JSON written                                                          1.7% ( 2.1%)    1.8% ( 2.0%)    3.2% ( 3.3%)
+  u64-keyed sets (tapped, records)                                      1.6% ( 1.6%)    1.6% ( 1.7%)    1.1% ( 1.2%)
+  a list of cards searched                                              1.3% ( 1.2%)    1.1% ( 1.1%)    0.9% ( 1.0%)
+  JSON read, start, stdout, exit                                        0.4% ( 0.4%)    0.6% ( 0.6%)    0.4% ( 0.4%)
+  a name looked up                                                      0.1% ( 0.1%)    1.0% ( 1.1%)    0.0% ( 0.0%)
+  sorts (mulligan, creatures)                                           0.1% ( 0.1%)    0.4% ( 0.5%)    0.1% ( 0.1%)
+  ids and tables made                                                   0.0% ( 0.0%)    0.1% ( 0.1%)    0.0% ( 0.0%)
+
+PHASE: median over runs of the share of a run's samples (share of all samples pooled)
+  castable (spells payable?)                                           35.1% (34.9%)   36.4% (36.4%)   40.4% (40.6%)
+  play_turn, rest                                                      26.8% (26.6%)   30.9% (31.1%)   20.6% (20.2%)
+  run_simulation, rest (records, commander, new and dropped games)     10.3% (10.1%)   13.7% (13.1%)   17.3% (17.4%)
+  deal (shuffle, mulligan)                                              7.6% ( 7.7%)    9.2% ( 9.2%)    6.4% ( 6.1%)
+  cast_mana_card (rocks, searches, creatures)                          12.4% (13.0%)    1.3% ( 1.7%)    7.5% ( 7.7%)
+  point                                                                 4.2% ( 4.2%)    5.0% ( 5.0%)    3.3% ( 3.3%)
+  JSON written                                                          1.7% ( 2.1%)    1.8% ( 2.0%)    3.2% ( 3.3%)
+  mana_creatures                                                        0.9% ( 0.9%)    0.9% ( 0.9%)    1.0% ( 1.0%)
+  JSON read, start, stdout, exit                                        0.4% ( 0.4%)    0.6% ( 0.6%)    0.4% ( 0.4%)
+  ids and tables made                                                   0.0% ( 0.0%)    0.1% ( 0.1%)    0.0% ( 0.0%)
+
+== uv run python experiments/blood-engine/bench/results/ids_profile_2026-12-29/scripts/classify_ids2.py SCRATCH/stage1/sample,SCRATCH/stage1/sample2 experiments/blood-engine/engine
+What the lookups are:
+  a name looked up: a text compared or hashed, or a map or set with texts for keys searched. For `ids`: a record's figure by its key
+  a list of cards searched: `contains`, `index_of` or `remove` of a card on a zone. Not told apart in stage 1's samples
+  a table read: a card's row in a table or a cost memo. For stage 1: every lookup that is inlined, its searches of lists too
+  ids and tables made: the type lines checked, the ids and the tables made and the decklist numbered, before a run's first game
+
+Runs that hold samples, and samples: anvil-chorus 16 and 32275, zada-hedron-grinder 16 and 28343, broodfire-hatchery 16 and 38720
+
+GROUPS of causes: median over runs of the share of a run's samples (least to most)
+  lookup: the three below          46.3% (37.6% to 58.8%)   43.9% (36.0% to 58.5%)   40.3% (30.7% to 46.6%)
+    a name looked up               39.8% (29.9% to 58.8%)   36.7% (29.6% to 49.6%)   34.9% (25.2% to 40.8%)
+    a list of cards searched        0.0% ( 0.0% to  0.0%)    0.0% ( 0.0% to  0.0%)    0.0% ( 0.0% to  0.0%)
+    a table read                    6.5% ( 0.0% to  9.7%)    7.3% ( 3.6% to 10.0%)    5.8% ( 4.7% to 10.6%)
+  ids and tables made               0.0% ( 0.0% to  0.0%)    0.0% ( 0.0% to  0.0%)    0.0% ( 0.0% to  0.0%)
+  allocate, free, drop             18.2% (15.5% to 29.7%)   21.7% (14.0% to 27.0%)   16.9% (10.1% to 22.6%)
+  copies                           10.8% ( 5.9% to 22.1%)   12.8% ( 7.9% to 20.1%)   11.2% ( 7.0% to 17.3%)
+  payment                           7.4% ( 0.0% to  9.2%)    5.9% ( 4.2% to 10.8%)   12.9% ( 9.1% to 16.9%)
+  record keeping                    2.8% ( 0.7% to  5.9%)    2.2% ( 0.4% to  5.9%)    4.9% ( 3.4% to  7.6%)
+  shuffle                           2.0% ( 0.0% to  4.7%)    2.9% ( 1.4% to  5.5%)    1.9% ( 1.2% to  6.0%)
+  JSON written                      0.6% ( 0.2% to  2.9%)    0.8% ( 0.3% to  5.3%)    1.9% ( 0.7% to  5.6%)
+  JSON read, start, stdout, exit    0.2% ( 0.0% to  0.5%)    0.2% ( 0.0% to  1.0%)    0.4% ( 0.0% to  1.2%)
+
+CAUSE: median over runs of the share of a run's samples (share of all samples pooled)
+  a name looked up                                                     39.8% (39.5%)   36.7% (35.5%)   34.9% (34.2%)
+  allocate, free, drop                                                 18.2% (19.5%)   21.7% (22.0%)   16.9% (17.1%)
+  copies                                                                8.6% ( 9.2%)   10.1% (10.7%)    8.4% ( 8.9%)
+  payment                                                               7.4% ( 6.9%)    5.9% ( 7.0%)   12.9% (12.4%)
+  rest: game logic and the other inlined code                           7.4% ( 8.5%)    6.6% ( 7.4%)    7.5% ( 8.0%)
+  a table read                                                          6.5% ( 6.7%)    7.3% ( 7.1%)    5.8% ( 6.1%)
+  record keeping                                                        2.8% ( 2.9%)    2.2% ( 2.7%)    4.9% ( 5.0%)
+  copies, inlined                                                       2.5% ( 2.6%)    2.2% ( 2.6%)    2.6% ( 2.4%)
+  shuffle                                                               2.0% ( 2.6%)    2.9% ( 2.9%)    1.9% ( 2.3%)
+  JSON written                                                          0.6% ( 0.8%)    0.8% ( 1.3%)    1.9% ( 2.1%)
+  u64-keyed sets (tapped, records)                                      0.5% ( 0.7%)    0.4% ( 0.5%)    0.6% ( 0.9%)
+  JSON read, start, stdout, exit                                        0.2% ( 0.2%)    0.2% ( 0.4%)    0.4% ( 0.5%)
+  sorts (mulligan, creatures)                                           0.0% ( 0.0%)    0.0% ( 0.0%)    0.0% ( 0.1%)
+
+PHASE: median over runs of the share of a run's samples (share of all samples pooled)
+  castable (spells payable?)                                           26.5% (27.4%)   28.9% (28.3%)   29.8% (30.2%)
+  best_land                                                            13.0% (13.5%)   14.6% (14.3%)   11.3% (11.4%)
+  play_turn, rest                                                      10.3% (10.2%)   17.9% (18.9%)    6.8% ( 7.3%)
+  cast_mana_card (rocks, searches, creatures)                          19.8% (19.0%)    1.5% ( 2.2%)   11.5% (11.7%)
+  run_simulation, rest (records, commander, new and dropped games)      7.6% ( 8.3%)    8.9% ( 9.8%)   12.6% (12.7%)
+  deal (shuffle, mulligan)                                              7.3% ( 7.2%)    8.4% ( 8.9%)    6.9% ( 7.6%)
+  pool                                                                  6.2% ( 5.9%)    6.7% ( 6.1%)    6.7% ( 6.9%)
+  play_land                                                             3.7% ( 3.9%)    4.0% ( 4.4%)    2.9% ( 3.3%)
+  point                                                                 3.0% ( 2.9%)    4.4% ( 4.8%)    3.1% ( 3.3%)
+  mana_creatures                                                        0.5% ( 0.7%)    0.6% ( 0.6%)    2.7% ( 3.1%)
+  JSON written                                                          0.6% ( 0.8%)    0.8% ( 1.3%)    1.9% ( 2.1%)
+  JSON read, start, stdout, exit                                        0.2% ( 0.2%)    0.2% ( 0.4%)    0.4% ( 0.5%)

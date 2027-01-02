@@ -1,0 +1,73 @@
+/// The goldfish's command line: a wire request on stdin, its games or their figures on
+/// stdout, each chunk's time on stderr (adapter/goldfish_wire.py is the contract).
+///
+/// A chunk is played from its first game to its last off its own deals, in a state of
+/// its own (`play`), and the tables that all chunks read none changes.
+namespace goldfish
+
+/// Why a request is not played; the message is stderr's last line.
+pub struct Refusal {
+    pub message: str
+}
+
+priv const REFUSED: u8 = 2
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    try {
+        let text = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+        let request = goldfish.wire.Request.read(text.view_of())?
+        let wanted = request.wanted()?
+        let tables = Tables.of(request.tables)?
+        let audited: Option<Records> = .None
+        let out = std.json.Writer.new()
+        out.begin_object()
+        out.field_u64("version", request.version)
+        out.key("chunks")
+        out.begin_array()
+        for index in 0..request.chunks.len() {
+            let start = std.perf.now_ns()
+            let records = play(tables, request.chunks[index], wanted.trace)?
+            std.sys.Stdio.eprintln("chunk $index loop_ns ${std.perf.now_ns() - start}")
+            // After the timer line, so that it says the same of either answer.
+            match wanted.answer {
+                .Records => records.write(tables, mut out),
+                .Figures { audit } => {
+                    records.write_figures(tables, mut out)
+                    if audit == .Some(index) { audited = .Some(move records) }
+                },
+            }
+        }
+        out.end_array()
+        if wanted.answer is .Figures { audit: .Some(chunk) } && audited is .Some(records) {
+            out.key("audit")
+            out.begin_object()
+            out.field_u64("chunk", chunk)
+            out.key("games")
+            records.write(tables, mut out)
+            out.end_object()
+        }
+        out.end_object()
+        std.sys.Stdio.write_out(out.finish())?
+        0
+    } catch {
+        Refusal { message } => {
+            std.sys.Stdio.eprintln(message)
+            REFUSED
+        },
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("stdin or stdout failed")
+            1
+        },
+    }
+}
+
+/// The games of one chunk.
+priv fn play(tables: Tables, deals: goldfish.wire.Deals, trace: goldfish.wire.Trace) -> Records fails { Refusal } {
+    let dealer = Dealer.new(deals, tables)?
+    let game = Game.new(tables, trace)
+    let records = Records.new()
+    for _ in 0..deals.games() {
+        game.play(tables, deals, mut dealer, mut records)?
+    }
+    records
+}

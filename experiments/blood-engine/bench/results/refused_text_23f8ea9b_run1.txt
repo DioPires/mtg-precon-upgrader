@@ -1,0 +1,1126 @@
+Commands, zsh, from the repository root: uv run --with pytest python refused.py; uv run --with pytest python -m pytest --no-header -v --tb=line -k 'payment and (no_mana_of or a_land_of or colours_that or a_declared_cost or a_figure_named)' experiments/blood-engine/tests/test_wire.py
+Settings: one game a request; binary payment sha1 23f8ea9b064b646916362d7be2228d092714a55e
+--- refused.py
+"""python refused.py: what each listed binary does with each request of test_wire.py that Python's declaration refuses for its
+mana, its colours or a cost it writes, one game; and what Python's own declaration and the adapter do with the same."""
+import sys
+from dataclasses import replace
+sys.path[:0] = ["experiments/blood-engine/adapter", "experiments/blood-engine/tests", "scripts"]
+import run, wire
+from mana_engine_lib import ManaEngine
+from test_wire import CARDS, COSTS, DECK, SWORDS, request, with_first
+def python(**changed):
+    try: ManaDeck = replace(DECK, **changed)
+    except ValueError as refused: return f"the declaration refuses it: {refused}"
+    try: wire.build_request(ManaEngine(ManaDeck), ["Plains"], {}, [], "chunk")
+    except ValueError as refused: return f"the declaration reads it, the adapter refuses it: {refused}"
+    return "READS IT"
+def card(table, **changed):
+    held = getattr(DECK, table); first = next(iter(held))
+    return python(**{table: {**held, first: replace(held[first], **changed)}})
+cases = [(f"{table} makes {makes!r}", with_first(table, makes=makes), card(table, makes=makes)) for table in ("lands", "rocks", "creatures")
+         for makes in ("CC", "WW", "C RWR", "CW", "RC", "G", "WG", "", "  ")]
+cases += [(f"lands makes {makes!r}", with_first("lands", makes=makes), card("lands", makes=makes)) for makes in ("W R", "C C C")]
+bare = request(cards={**CARDS, SWORDS: {**CARDS[SWORDS], "mana_cost": "{1}"}})
+cases += [(f"colours {colours!r}, commander {{4}}", replace(bare, deck=replace(bare.deck, colours=colours, commander_cost="{4}")),
+           python(colours=colours, commander_cost="{4}")) for colours in ("WRW", "WRR", "RW", "")]
+costs = [case.values[0] for case in COSTS]
+cases += [(f"commander_cost {cost!r}", replace(request(), deck=replace(request().deck, commander_cost=cost)), python(commander_cost=cost)) for cost in costs]
+cases += [(f"rocks cost {cost!r}", with_first("rocks", cost=cost), card("rocks", cost=cost)) for cost in costs]
+cases += [(f"figures {name!r}", with_first("figures", name=name), python(figures={name: DECK.figures["ready_by_turn"]})) for name in (
+    "w_by_turn", "zero_r_by_turn", "mana_by_turn", "hand_land_counts", "mulligan_attempts", "commander_castable_turn",
+    "commander_by_turn", "castable_spell_by_turn", "curve_out_games", "tapped_land_turns")]
+for what, broken, said in cases:
+    print(f"{what}\n    Python: {said[:160]}")
+    for label, stage in run.STAGES.items():
+        done = run.answered(broken, label)
+        last = [line for line in done.stderr.splitlines() if not line.startswith("chunk ")][:2]
+        did = "plays on" if done.returncode == 0 else "refuses" if done.returncode == run.REFUSED else "STOPS"
+        print(f"    {label} {stage.sha1[:8]}: {did}, exit {done.returncode}, {len(done.stdout)} bytes on stdout; stderr: {last}")
+print(len(cases), "requests")
+--- output
+Tue Dec 29 14:12:29 UTC 2026
+14:12  up 12 days,  5:13, 14 users, load averages: 12.16 12.70 12.85
+lands makes 'CC'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='CC', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Ca
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "CC" is no mana']
+lands makes 'WW'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='WW', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Ca
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "WW" is no mana']
+lands makes 'C RWR'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: makes='C RWR' is not read: a land makes one mana or two, each a word of the deck's colours or 
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 23f8ea9b: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "C RWR" is no mana']
+lands makes 'CW'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='CW', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Ca
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+lands makes 'RC'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='RC', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Ca
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+lands makes 'G'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='G', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Cat
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+lands makes 'WG'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='WG', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Ca
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+lands makes ''
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Cate
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+lands makes '  '
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='  ', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Ca
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks makes 'CC'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='CC', needs=None, once=False, keeps=True, published=<Category.ROCKS: 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "CC" is no mana']
+rocks makes 'WW'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='WW', needs=None, once=False, keeps=True, published=<Category.ROCKS: 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "WW" is no mana']
+rocks makes 'C RWR'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='C RWR', needs=None, once=False, keeps=True, published=<Category.ROCK
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "C RWR" is no mana']
+rocks makes 'CW'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='CW', needs=None, once=False, keeps=True, published=<Category.ROCKS: 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks makes 'RC'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='RC', needs=None, once=False, keeps=True, published=<Category.ROCKS: 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks makes 'G'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='G', needs=None, once=False, keeps=True, published=<Category.ROCKS: '
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks makes 'WG'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='WG', needs=None, once=False, keeps=True, published=<Category.ROCKS: 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks makes ''
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='', needs=None, once=False, keeps=True, published=<Category.ROCKS: 'r
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks makes '  '
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='  ', needs=None, once=False, keeps=True, published=<Category.ROCKS: 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+creatures makes 'CC'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='CC', per='', o
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "CC" is no mana']
+creatures makes 'WW'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='WW', per='', o
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "WW" is no mana']
+creatures makes 'C RWR'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='C RWR', per=''
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "C RWR" is no mana']
+creatures makes 'CW'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='CW', per='', o
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+creatures makes 'RC'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='RC', per='', o
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+creatures makes 'G'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='G', per='', on
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+creatures makes 'WG'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='WG', per='', o
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+creatures makes ''
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='', per='', one
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+creatures makes '  '
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='  ', per='', o
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+lands makes 'W R'
+    Python: the declaration reads it, the adapter refuses it: Plains: makes='W R' is not played by the port
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 853 bytes on stdout; stderr: []
+lands makes 'C C C'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: makes='C C C' is not read: a land makes one mana or two, each a word of the deck's colours or 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+colours 'WRW', commander {4}
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: 'WRW' is no list of colours in the order WUBRG
+    stage1 0914dc2b: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 1027 bytes on stdout; stderr: []
+colours 'WRR', commander {4}
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: 'WRR' is no list of colours in the order WUBRG
+    stage1 0914dc2b: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 1027 bytes on stdout; stderr: []
+colours 'RW', commander {4}
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: 'RW' is no list of colours in the order WUBRG
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+colours '', commander {4}
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: '' is no list of colours in the order WUBRG
+    stage1 0914dc2b: plays on, exit 0, 502 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 502 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 502 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 502 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 502 bytes on stdout; stderr: []
+commander_cost ''
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 853 bytes on stdout; stderr: []
+commander_cost '3W'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '3W' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 853 bytes on stdout; stderr: []
+commander_cost '{3} {W}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '{3} {W}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+commander_cost '{3}{W'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '{3}{W' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+commander_cost '{W} // {R}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '{W} // {R}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 853 bytes on stdout; stderr: []
+commander_cost '{W//R}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '{W//R}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 853 bytes on stdout; stderr: []
+commander_cost '{X}{W}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '{X}{W}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 853 bytes on stdout; stderr: []
+commander_cost '{G/U}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '{G/U}' holds a hybrid symbol of which neither colour is the deck's
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks cost ''
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks cost '3W'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '3W' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks cost '{3} {W}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '{3} {W}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks cost '{3}{W'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '{3}{W' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks cost '{W} // {R}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '{W} // {R}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks cost '{W//R}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '{W//R}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks cost '{X}{W}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '{X}{W}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+rocks cost '{G/U}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '{G/U}' holds a hybrid symbol of which neither colour is the deck's
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 852 bytes on stdout; stderr: []
+figures 'w_by_turn'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: w_by_turn: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 848 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 848 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 848 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 848 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 848 bytes on stdout; stderr: []
+figures 'zero_r_by_turn'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: zero_r_by_turn: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 853 bytes on stdout; stderr: []
+figures 'mana_by_turn'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: mana_by_turn: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 851 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 851 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 851 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 851 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 851 bytes on stdout; stderr: []
+figures 'hand_land_counts'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: hand_land_counts: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 855 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 855 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 855 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 855 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 855 bytes on stdout; stderr: []
+figures 'mulligan_attempts'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: mulligan_attempts: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 856 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 856 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 856 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 856 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 856 bytes on stdout; stderr: []
+figures 'commander_castable_turn'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: commander_castable_turn: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 862 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 862 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 862 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 862 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 862 bytes on stdout; stderr: []
+figures 'commander_by_turn'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: commander_by_turn: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 856 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 856 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 856 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 856 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 856 bytes on stdout; stderr: []
+figures 'castable_spell_by_turn'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: castable_spell_by_turn: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 861 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 861 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 861 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 861 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 861 bytes on stdout; stderr: []
+figures 'curve_out_games'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: curve_out_games: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 854 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 854 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 854 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 854 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 854 bytes on stdout; stderr: []
+figures 'tapped_land_turns'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: tapped_land_turns: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 856 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 856 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 856 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 856 bytes on stdout; stderr: []
+    payment 23f8ea9b: plays on, exit 0, 856 bytes on stdout; stderr: []
+59 requests
+============================= test session starts ==============================
+collecting ... collected 456 items / 397 deselected / 59 selected
+
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-colourless-twice] PASSED [  1%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-white-twice] PASSED [  3%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-in-the-second-mana] PASSED [  5%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-colourless-or-white] FAILED [  6%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-red-or-colourless] FAILED [  8%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-a-colour-outside-the-deck-s] FAILED [ 10%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-one-of-two-outside-the-deck-s] FAILED [ 11%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-nothing] FAILED [ 13%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-blanks] FAILED [ 15%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-colourless-twice] PASSED [ 16%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-white-twice] PASSED [ 18%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-in-the-second-mana] PASSED [ 20%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-colourless-or-white] FAILED [ 22%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-red-or-colourless] FAILED [ 23%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-a-colour-outside-the-deck-s] FAILED [ 25%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-one-of-two-outside-the-deck-s] FAILED [ 27%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-nothing] FAILED [ 28%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-blanks] FAILED [ 30%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-colourless-twice] PASSED [ 32%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-white-twice] PASSED [ 33%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-in-the-second-mana] PASSED [ 35%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-colourless-or-white] FAILED [ 37%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-red-or-colourless] FAILED [ 38%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-a-colour-outside-the-deck-s] FAILED [ 40%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-one-of-two-outside-the-deck-s] FAILED [ 42%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-nothing] FAILED [ 44%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-blanks] FAILED [ 45%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_land_of_more_than_one_mana[payment-W R] FAILED [ 47%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_land_of_more_than_one_mana[payment-C C C] FAILED [ 49%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[payment-white-twice] FAILED [ 50%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[payment-red-twice-in-a-row] FAILED [ 52%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[payment-in-another-order] FAILED [ 54%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[payment-none] FAILED [ 55%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-nothing] FAILED [ 57%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-no-braces] FAILED [ 59%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-a-blank-between] FAILED [ 61%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-a-brace-left-open] FAILED [ 62%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-two-halves] FAILED [ 64%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-two-halves-in-a-symbol] FAILED [ 66%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-x] FAILED [ 67%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-a-hybrid-of-other-colours] FAILED [ 69%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-nothing] FAILED [ 71%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-no-braces] FAILED [ 72%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-a-blank-between] FAILED [ 74%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-a-brace-left-open] FAILED [ 76%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-two-halves] FAILED [ 77%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-two-halves-in-a-symbol] FAILED [ 79%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-x] FAILED [ 81%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-a-hybrid-of-other-colours] FAILED [ 83%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-w_by_turn] FAILED [ 84%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-zero_r_by_turn] FAILED [ 86%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-mana_by_turn] FAILED [ 88%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-hand_land_counts] FAILED [ 89%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-mulligan_attempts] FAILED [ 91%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-commander_castable_turn] FAILED [ 93%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-commander_by_turn] FAILED [ 94%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-castable_spell_by_turn] FAILED [ 96%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-curve_out_games] FAILED [ 98%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-tapped_land_turns] FAILED [100%]
+
+=================================== FAILURES ===================================
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+E   assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+      
+      At index 0 diff: 0 != 2
+      
+      Full diff: (-: missing in left side, +: extra in left side)
+        (
+      -     2,
+      ?     ^...
+      
+      ...Full output truncated, use '-vv' to show
+experiments/blood-engine/tests/test_wire.py:450: assert (0, '{"chunks...,"10":0}}]]}') == (2, '')
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-colourless-or-white]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-red-or-colourless]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-a-colour-outside-the-deck-s]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-one-of-two-outside-the-deck-s]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-nothing]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-blanks]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-colourless-or-white]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-red-or-colourless]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-a-colour-outside-the-deck-s]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-one-of-two-outside-the-deck-s]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-nothing]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-blanks]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-colourless-or-white]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-red-or-colourless]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-a-colour-outside-the-deck-s]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-one-of-two-outside-the-deck-s]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-nothing]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-blanks]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_land_of_more_than_one_mana[payment-W R]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_land_of_more_than_one_mana[payment-C C C]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[payment-white-twice]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[payment-red-twice-in-a-row]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[payment-in-another-order]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[payment-none]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-nothing]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-no-braces]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-a-blank-between]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-a-brace-left-open]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-two-halves]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-two-halves-in-a-symbol]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-x]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-a-hybrid-of-other-colours]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-nothing]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-no-braces]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-a-blank-between]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-a-brace-left-open]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-two-halves]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-two-halves-in-a-symbol]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-x]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-a-hybrid-of-other-colours]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-w_by_turn]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-zero_r_by_turn]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-mana_by_turn]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-hand_land_counts]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-mulligan_attempts]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-commander_castable_turn]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-commander_by_turn]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-castable_spell_by_turn]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-curve_out_games]
+FAILED experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-tapped_land_turns]
+================= 50 failed, 9 passed, 397 deselected in 0.30s =================
+exit 1
+Tue Dec 29 14:12:30 UTC 2026
+14:12  up 12 days,  5:13, 14 users, load averages: 11.74 12.60 12.82

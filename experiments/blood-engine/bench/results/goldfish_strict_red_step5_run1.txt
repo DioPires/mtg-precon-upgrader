@@ -1,0 +1,64 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/on_another.py strict-1 figures-1 --tb=short experiments/blood-engine/tests/test_goldfish_figures_blood.py -k 'strict-1 and (spelt or contracts_bound)'
+Settings: the tests of the two gaps on figures-1's binary, where each has to fail
+Fri Jan  1 01:48:03 UTC 2027
+ 1:48  up 14 days, 16:48, 12 users, load averages: 9.13 7.58 6.36
+figures-1's binary in the place of strict-1's
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+________ test_a_name_that_is_spelt_as_an_object[strict-1-trace-value0] _________
+experiments/blood-engine/tests/test_goldfish_figures_blood.py:220: in test_a_name_that_is_spelt_as_an_object
+    assert (done.returncode, done.stdout) == (run.REFUSED, ""), done.stderr
+E   AssertionError: chunk 0 loop_ns 67458
+E     chunk 1 loop_ns 31416
+E
+E   assert (0, '{"versio...rk":null}]]}') == (2, '')
+E
+E     At index 0 diff: 0 != 2
+E     Use -v to get more diff
+________ test_a_name_that_is_spelt_as_an_object[strict-1-trace-value1] _________
+experiments/blood-engine/tests/test_goldfish_figures_blood.py:220: in test_a_name_that_is_spelt_as_an_object
+    assert (done.returncode, done.stdout) == (run.REFUSED, ""), done.stderr
+E   AssertionError: chunk 0 loop_ns 51542
+E     chunk 1 loop_ns 32458
+E
+E   assert (0, '{"versio...rk":null}]]}') == (2, '')
+E
+E     At index 0 diff: 0 != 2
+E     Use -v to get more diff
+_________ test_a_name_that_is_spelt_as_an_object[strict-1-role-value2] _________
+experiments/blood-engine/tests/test_goldfish_figures_blood.py:220: in test_a_name_that_is_spelt_as_an_object
+    assert (done.returncode, done.stdout) == (run.REFUSED, ""), done.stderr
+E   AssertionError: chunk 0 loop_ns 77875
+E     chunk 1 loop_ns 53791
+E
+E   assert (0, '{"versio...rk":null}]]}') == (2, '')
+E
+E     At index 0 diff: 0 != 2
+E     Use -v to get more diff
+_________ test_a_name_that_is_spelt_as_an_object[strict-1-role-value3] _________
+experiments/blood-engine/tests/test_goldfish_figures_blood.py:220: in test_a_name_that_is_spelt_as_an_object
+    assert (done.returncode, done.stdout) == (run.REFUSED, ""), done.stderr
+E   AssertionError: chunk 0 loop_ns 76458
+E     chunk 1 loop_ns 53583
+E
+E   assert (0, '{"versio...rk":null}]]}') == (2, '')
+E
+E     At index 0 diff: 0 != 2
+E     Use -v to get more diff
+_______________ test_an_audit_past_the_contracts_bound[strict-1] _______________
+experiments/blood-engine/tests/test_goldfish_figures_blood.py:234: in test_an_audit_past_the_contracts_bound
+    assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", message)
+E   AssertionError: assert (2, '', 'audi...n 2 chunks\n') == (2, '', 'audi...2147483647\n')
+E
+E     At index 2 diff: 'audit: 2147483648 is not a place in 2 chunks\n' != 'audit: 2147483648 passes 2147483647\n'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_name_that_is_spelt_as_an_object[strict-1-trace-value0]
+FAILED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_name_that_is_spelt_as_an_object[strict-1-trace-value1]
+FAILED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_name_that_is_spelt_as_an_object[strict-1-role-value2]
+FAILED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_name_that_is_spelt_as_an_object[strict-1-role-value3]
+FAILED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_an_audit_past_the_contracts_bound[strict-1]
+5 failed, 780 deselected in 0.61s
+Exit code: 1
+Fri Jan  1 01:48:04 UTC 2027
+ 1:48  up 14 days, 16:48, 12 users, load averages: 9.13 7.58 6.36

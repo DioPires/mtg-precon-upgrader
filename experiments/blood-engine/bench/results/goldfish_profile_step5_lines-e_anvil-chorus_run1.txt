@@ -1,0 +1,23 @@
+Command, zsh, from the repository root: ANSWER=figures zsh experiments/blood-engine/bench/results/goldfish_step2_scripts/profile.sh $PWD/experiments/blood-engine/bench/results/goldfish_profile_step5_lines-e_anvil-chorus_run1 anvil-chorus 'Records.write_figures=the figures made and written'
+Settings: a trial's profile: lines-e; 100,000 games, own shuffles, answers of figures. Machine paths are cut to '...' or a variable
+Fri Jan  1 12:19:12 UTC 2027
+12:19  up 15 days,  3:19, 12 users, load averages: 17.98 17.55 14.91
+== plain
+{'run': 1, 'utc': '2027-01-01T12:19:15+00:00', 'load_before': 17.09814453125, 'cpu_s': 1.2399, 'peak_bytes': 15941632}
+{'run': 2, 'utc': '2027-01-01T12:19:17+00:00', 'load_before': 17.09814453125, 'cpu_s': 1.2705, 'peak_bytes': 17727488}
+{'run': 3, 'utc': '2027-01-01T12:19:19+00:00', 'load_before': 17.09814453125, 'cpu_s': 1.2959, 'peak_bytes': 18284544}
+{'run': 4, 'utc': '2027-01-01T12:19:20+00:00', 'load_before': 16.609375, 'cpu_s': 1.3629, 'peak_bytes': 13746176}
+{'run': 5, 'utc': '2027-01-01T12:19:22+00:00', 'load_before': 16.609375, 'cpu_s': 1.2941, 'peak_bytes': 13942784}
+{'run': 6, 'utc': '2027-01-01T12:19:24+00:00', 'load_before': 16.080078125, 'cpu_s': 1.302, 'peak_bytes': 15335424}
+{'run': 7, 'utc': '2027-01-01T12:19:25+00:00', 'load_before': 16.080078125, 'cpu_s': 1.3259, 'peak_bytes': 16482304}
+{'run': 8, 'utc': '2027-01-01T12:19:27+00:00', 'load_before': 16.080078125, 'cpu_s': 1.3225, 'peak_bytes': 14139392}
+8 runs, 8081 samples
+INSIDE
+Traceback (most recent call last):
+  File ".../experiments/blood-engine/bench/results/goldfish_step2_scripts/shares.py", line 58, in <module>
+    rows = {key: [count[key] / total for count, total in zip(per, totals)] for key in set().union(*per)}
+                  ~~~~~~~~~~~^~~~~~~
+ZeroDivisionError: division by zero
+Exit code: 1
+Fri Jan  1 12:19:28 UTC 2027
+12:19  up 15 days,  3:20, 12 users, load averages: 16.07 17.13 14.82

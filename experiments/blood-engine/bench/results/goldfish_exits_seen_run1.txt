@@ -1,0 +1,20 @@
+Command, zsh, from the repository root: python3 -B experiments/blood-engine/bench/results/goldfish_step2_scripts/seen.py
+Settings: the source of the binary zada-3, changed in one place at a time
+Wed Dec 30 17:22:04 UTC 2026
+17:22  up 13 days,  8:22, 11 users, load averages: 14.61 20.52 21.24
+no edit: exits.py passes
+edit 103: exits.py passes ('casts', 'best.sort_by {')
+edit 108: exits.py passes ('pool', 'source.unspent = 0')
+edit 126: exits.py passes ('game', '    game.pool.without(spent_by(tables, game.board, game.attackers))\n')
+edit 153: exits.py fails ('game', 'if !game.commander_out || spell == tables.commander ||')
+edit 155: exits.py fails ('game', 'tables.commander || !copying.is_spell { return 0 }')
+edit 167: exits.py fails ('game', '    if game.holds.is_empty() { return }\n    let all')
+edit 181: exits.py fails ('holds', 'if costs.is_empty() || costs[0].total != 0 { return false }')
+edit 194: exits.py fails ('lines', '    if from == lacking.ways.len() { return false }\n')
+edit 249: exits.py passes ('payments', '        room -= kind.len\n')
+edit 259: exits.py passes ('trace', 'if costs.is_empty() { trace.line.push_str("!") }')
+add_supplies as in zada-2: exits.py fails ('lines', 'priv fn ComboLine.add_supplies(\n    line: ComboLine,\n    tables: Tables,\n    zones: Zones,\n    library: Vec<goldfish.ids.CardId>,\n    mut lacking: Lacking,\n) -> bool {\n    // Python finds out where every one of them is, and then looks for ways to have each.\n    lacking.missing.clear()\n    for place in 0..line.pieces.len() {\n        let piece = line.pieces[place].card\n        if zones.out_as_spell.contains(piece) || zones.hand.contains(piece) { continue }\n        lacking.missing.push((place, whereabouts(piece, tables, zones, library)))\n    }\n    for index in 0..lacking.missing.len() {\n        let (place, there) = lacking.missing[index]\n        for supply in line.pieces[place].supplies {\n            let reaches = match supply.role {\n                .Tutor => there == .Library,\n                .Recursion => there == .Graveyard,\n            }\n            if reaches && zones.hand.contains(supply.card) {\n                lacking.ways.push(Way { cost: supply.cost, card: .Some(supply.card) })\n            }\n        }\n        if !lacking.close() { return false }\n    }\n    true\n}\n')
+assembly_costs as in zada-2: exits.py fails ('lines', 'pub fn assembly_costs(\n    line: AssemblyLine,\n    zones: Zones,\n    library: Vec<goldfish.ids.CardId>,\n    mut lacking: Lacking,\n    mut costs: Vec<Cost>,\n) {\n    lacking.clear()\n    // Python asks every slot whether it is open, and then looks for tutors for each.\n    lacking.open.clear()\n    for place in 0..line.slots.len() {\n        if !line.slots[place].members.any({ card => zones.hand.contains(card) || zones.out.contains(card) }) {\n            lacking.open.push(place)\n        }\n    }\n    if !lacking.open.is_empty() {\n        let there = set_of(library)\n        for index in 0..lacking.open.len() {\n            for fetch in line.slots[lacking.open[index]].fetches {\n                if zones.hand.contains(fetch.tutor) && there.contains(fetch.member) {\n                    lacking.ways.push(Way { cost: fetch.cost, card: .Some(fetch.tutor) })\n                }\n            }\n            if !lacking.close() { return }\n        }\n    }\n    lacking.cheapest(Cost.nothing(), mut costs)\n}\n')
+Exit code: 0
+Wed Dec 30 17:22:04 UTC 2026
+17:22  up 13 days,  8:22, 11 users, load averages: 14.61 20.52 21.24

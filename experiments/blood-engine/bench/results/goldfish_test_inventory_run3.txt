@@ -1,0 +1,111 @@
+Command, zsh, from the repository root: uv run --with pytest python experiments/blood-engine/bench/goldfish_test_inventory.py --json experiments/blood-engine/bench/results/goldfish_test_inventory_run3.json
+Settings: exporter and decks as at commit 6bc140d2; experiments/blood-engine as stage 2's step 0 leaves it
+Tue Dec 29 17:20:42 UTC 2026
+17:20  up 12 days,  8:21, 14 users, load averages: 5.94 10.47 15.64
+............................................................................................................................................................................ [ 21%]
+............................................................................................. [ 32%]
+..................................................................................................................................................................... [ 52%]
+........................................................................................................................ [ 67%]
+............................................................ [ 74%]
+..............................................................................................................................................................................................................                                  [100%]
+816 passed, 1887 subtests passed in 80.21s (0:01:20)
+
+430 tests play a whole game, 19092 games
+now: 9 tests, 10 games
+  for: {}
+  tables_changed: {}
+  also_replaced: {}
+later: 43 tests, 851 games
+  for: {'context comboLines': 24, 'context combatModifiers': 13, 'context hasteSources': 13, 'context hatchEngine': 13, 'reducer greatestPower': 13, 'context handOnlyPieces': 6, 'assembly line that a tutor fills': 4, 'card landCrack': 3, 'card manaOnCast': 1, 'context copyEngine': 1, 'CREATURE_ENTRY_TRIGGERS': 1}
+  tables_changed: {'GOLDFISH_GAMES': 22}
+  also_replaced: {}
+schema: 0 tests, 0 games
+  for: {}
+  tables_changed: {}
+  also_replaced: {}
+unpinned: 10 tests, 4836 games
+  for: {'assembly line that a tutor fills': 3, 'card manaOnCast': 1, 'context comboLines': 1, 'context copyEngine': 1, 'context handOnlyPieces': 1, 'land entry otherLandsAtMost': 1}
+  tables_changed: {'GOLDFISH_GAMES': 8, 'NUM_GAMES': 1}
+  also_replaced: {}
+never: 131 tests, 11860 games
+  for: {'card manaOnce': 48, 'card onceLeaves': 37, 'card cost {X}': 32, 'card manaBoard': 31, 'card manaOneColour': 30, 'context lifeGainEngine': 22, 'card landFetch': 22, 'land entry otherLandsAtLeast': 16, 'context drawEngines': 15, 'card landEntryCost': 15, 'card manaLandfall': 12, 'card imprint': 10, 'card landGrant': 10, 'land entry basicsAtLeast': 10, 'card eachLandIs': 9, 'reducer of another shape': 8, 'card landFaces': 8, 'context amassEngine': 7, 'card onceRearm': 7, 'card enchantsLandType': 6, 'card manaTurns': 6, 'context cascade': 5, 'reducer free': 5, 'reducer noncreatureArtifactMV': 5, 'card neverPlayed': 4, 'land search': 4, 'card landSwap': 4, 'card landEngineHeld': 4, 'context landEngine': 4, 'reducer affinity': 4, 'context tokenMakers': 3, 'land entry reveal': 3, 'card stationBody': 3, 'context pingEngine': 3, 'context tokenEngine': 2, 'context deployEngine': 2, 'reducer improvise': 2, 'combat modifier exertCombatNames': 1, 'assembly slot that the commander fills': 1}
+  tables_changed: {'GOLDFISH_GAMES': 55, 'NUM_GAMES': 15, 'TOKEN_MAKER_ENGINE': 1, 'LAND_SACRIFICE_ENGINE': 1, 'COMBAT_MODIFIERS': 1, 'KEY_COMBOS': 1, 'COMMANDER_DEPLOY_ENGINE': 1, 'COMMANDER_PING_ENGINE': 1, 'SPELL_COST_REDUCERS': 1}
+  also_replaced: {'run_parallel': 3, 'compute_threat_density': 2, 'derive_assessment': 2}
+spies: 237 tests, 1535 games
+  for: {'resolve_cast_effects': 173, 'choose_land_to_play': 53, 'spend_mana': 40, 'metrics_from_board': 35, 'hatch_from_library': 34, 'put_land_onto_battlefield': 7, 'rearm_once_sources': 7, 'imprint_from_hand': 6, 'resolve_cascade_triggers': 6, 'combo_ready_this_turn': 5, 'leave_battlefield': 4, 'ping_on_cast': 4, 'new_ping_state': 3, 'GoldfishManaPool._after': 2, 'GoldfishManaPool.add': 2, 'combat_phase_damage': 2, 'floated': 2, 'find_payment': 2, 'activate_land_fetches': 1, 'combo_assembled_this_turn': 1, 'fetch_lands': 1, 'imprint_on_entry': 1, 'refresh_pool': 1}
+  tables_changed: {'SPELL_COST_REDUCERS': 17, 'LAND_SACRIFICE_ENGINE': 13, 'GOLDFISH_GAMES': 3, 'COMMANDER_HASTE_SOURCES': 1, 'COMMANDER_COPY_ENGINE': 1}
+  also_replaced: {}
+tests with a game whose hand and library are not its decklist: 35
+
+now:
+  TurnOneDrawTests::test_the_goldfish_plays_the_land_its_turn_1_draw_took: 2 games []  
+  ManaModelGoldfishTests::test_a_land_face_is_played_and_enters_tapped: 1 games []  
+  ManaModelGoldfishTests::test_a_mana_creature_attacks_when_the_lands_pay: 1 games []  
+  ManaModelGoldfishTests::test_a_mana_creature_tapped_for_a_spell_does_not_attack: 1 games []  
+  ManaModelGoldfishTests::test_cultivate_puts_one_land_onto_the_battlefield_and_one_in_hand: 1 games []  
+  ManaRoundOneGoldfishTests::test_an_untapped_land_from_a_ramp_spell_joins_the_turns_mana: 1 games []  
+  ManaRoundTwoGoldfishTests::test_a_vigilant_mana_creature_is_not_tapped_while_lands_pay: 1 games []  
+  ManaRoundThreeGoldfishTests::test_a_vigilant_mana_creature_pays_and_attacks: 1 games []  
+  LandEntryReadingsGoldfishTests::test_genesis_device_puts_one_basic_tapped_as_it_enters: 1 games []  
+
+later:
+  ManaModelGoldfishTests::test_a_basic_fetch_enters_untapped_with_three_other_lands: 2 games ['card landCrack']  
+  ManaModelGoldfishTests::test_a_cast_trigger_adds_mana_for_the_next_spell: 1 games ['card manaOnCast']  
+  ManaModelGoldfishTests::test_a_typed_fetch_puts_a_land_of_its_types_onto_the_battlefield: 1 games ['card landCrack']  
+  ManaRoundOneGoldfishTests::test_a_reachable_combo_line_keeps_its_mana_creature_home: 1 games ['context comboLines', 'context handOnlyPieces']  
+  ManaRoundTwoGoldfishTests::test_a_reachable_assembly_keeps_its_mana_creature_home: 1 games ['assembly line that a tutor fills', 'context handOnlyPieces']  
+  ManaRoundThreeGoldfishTests::test_a_cast_never_held_back_still_keeps_the_gate_when_it_can: 1 games ['assembly line that a tutor fills', 'context handOnlyPieces']  
+  ManaRoundThreeGoldfishTests::test_a_filler_pays_with_the_payment_that_keeps_the_gate: 1 games ['assembly line that a tutor fills', 'context handOnlyPieces']  
+  ManaRoundThreeGoldfishTests::test_a_line_piece_keeps_the_rest_of_its_line: 1 games ['context comboLines', 'context handOnlyPieces']  
+  LandEntryReadingsGoldfishTests::test_riveteers_overlook_is_sacrificed_as_it_enters: 4 games ['card landCrack']  
+  CombatModifierGoldfishTests::test_a_mana_creature_aggravated_assault_needs_stays_home_for_it: 1 games ['context combatModifiers', 'context hasteSources', 'context hatchEngine', 'reducer greatestPower']  
+  CombatModifierGoldfishTests::test_aggravated_assault_is_paid_from_the_remaining_pool: 2 games ['context combatModifiers', 'context hasteSources', 'context hatchEngine', 'reducer greatestPower']  
+  CombatModifierGoldfishTests::test_aggravated_assault_repeats_while_the_pool_allows: 2 games ['context combatModifiers', 'context hasteSources', 'context hatchEngine', 'reducer greatestPower']  
+  CombatModifierGoldfishTests::test_annie_doubles_the_aurelia_and_tifa_triggers: 4 games ['context combatModifiers', 'context hasteSources', 'context hatchEngine', 'reducer greatestPower']  
+  CombatModifierGoldfishTests::test_aurelia_adds_one_extra_combat_per_turn: 2 games ['context combatModifiers', 'context hasteSources', 'context hatchEngine', 'reducer greatestPower']  
+  CombatModifierGoldfishTests::test_four_combat_phases_is_the_cap: 1 games ['context combatModifiers', 'context hasteSources', 'context hatchEngine', 'reducer greatestPower']  
+  CombatModifierGoldfishTests::test_raphael_doubles_every_phase: 2 games ['context combatModifiers', 'context hasteSources', 'context hatchEngine', 'reducer greatestPower']  
+  CombatModifierGoldfishTests::test_tifa_needs_a_printed_power_seven_attacker: 2 games ['context combatModifiers', 'context hasteSources', 'context hatchEngine', 'reducer greatestPower']  
+  CombatModifierGoldfishTests::test_tifa_only_triggers_from_the_first_combat_phase: 1 games ['context combatModifiers', 'context hasteSources', 'context hatchEngine', 'reducer greatestPower']  
+  CombatModifierGoldfishTests::test_unconfigured_deck_runs_one_unmodified_combat: 2 games ['context combatModifiers', 'context hasteSources', 'context hatchEngine', 'reducer greatestPower']  
+  CombatModifierGoldfishTests::test_xenagos_doubles_one_attacker_per_phase: 1 games ['context combatModifiers', 'context hasteSources', 'context hatchEngine', 'reducer greatestPower']  
+  CombatModifierGoldfishTests::test_zopandrel_compounds_across_the_turns_combat_phases: 2 games ['context combatModifiers', 'context hasteSources', 'context hatchEngine', 'reducer greatestPower']  
+  HeldForComboTests::test_a_held_spell_with_a_land_back_is_still_played_as_its_land: 16 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  HeldForComboTests::test_a_permanent_tutor_is_held_by_a_table_lines_slot_alone: 32 games ['assembly line that a tutor fills', 'context comboLines', 'context copyEngine'] ['GOLDFISH_GAMES'] 
+  HeldForComboTests::test_a_permanent_tutor_is_held_by_an_alternative_alone: 32 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  HeldForComboTests::test_an_aura_with_no_legal_target_and_a_card_gone_by_the_next_turn_stay_held: 48 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  HeldForComboTests::test_one_reading_of_the_routes_decides_the_hold_and_the_paid_mulligans_keep: 32 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  HeldForComboTests::test_reassembling_skeleton_is_cast_on_turn_two_as_the_line_piece_it_is: 16 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  HeldForComboTests::test_the_soul_stone_is_cast_on_turn_two_and_makes_black: 16 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  GraveyardRecursionTests::test_a_feeder_and_a_recursion_card_supply_one_piece_between_them: 48 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  GraveyardRecursionTests::test_a_feeder_that_is_a_piece_of_the_line_feeds_nothing: 16 games ['context comboLines', 'context handOnlyPieces'] ['GOLDFISH_GAMES'] 
+  GraveyardRecursionTests::test_a_land_piece_on_the_battlefield_is_neither_in_the_library_nor_in_the_graveyard: 64 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  GraveyardRecursionTests::test_a_paid_mulligan_keeps_a_fed_pair_and_bottoms_an_unfed_recursion_card: 32 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  GraveyardRecursionTests::test_a_pair_that_returns_to_the_hand_pays_for_the_piece_too: 32 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  GraveyardRecursionTests::test_a_piece_a_paid_mulligan_bottoms_is_in_the_library: 32 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  GraveyardRecursionTests::test_a_ready_piece_a_pair_returns_needs_its_haste_source: 48 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  GraveyardRecursionTests::test_a_recursion_permanent_nothing_can_feed_is_cast: 32 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  GraveyardRecursionTests::test_an_extra_cost_never_takes_a_card_of_the_pair: 32 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  GraveyardRecursionTests::test_buried_alive_feeds_a_creature_piece_only: 48 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  GraveyardRecursionTests::test_recursion_waits_until_its_target_is_in_the_graveyard: 64 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  GraveyardRecursionTests::test_victimize_pairs_with_buried_alive_while_the_library_holds_a_second_creature: 64 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  CommanderBeforeDearerSourceTests::test_a_credited_reducer_dearer_than_the_commander_still_goes_first: 32 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  CommanderBeforeDearerSourceTests::test_a_reducer_can_make_the_commander_the_cheaper: 32 games ['context comboLines'] ['GOLDFISH_GAMES'] 
+  CommanderBeforeDearerSourceTests::test_the_great_henge_waits_only_above_the_commanders_cost: 48 games ['CREATURE_ENTRY_TRIGGERS', 'context combatModifiers', 'context comboLines', 'context hasteSources', 'context hatchEngine', 'reducer greatestPower'] ['GOLDFISH_GAMES'] 
+
+schema:
+
+unpinned:
+  TurnOneDrawTests::test_the_goldfish_methodology_states_the_turn_1_draw: 16 games [] ['GOLDFISH_GAMES'] 
+  ManaShareFigureTests::test_enrich_result_hands_the_mana_counts_to_threat_density: 16 games [] ['GOLDFISH_GAMES'] 
+  HealthFlagsFromRolesTests::test_each_role_flags_by_the_table_as_primary_and_as_secondary: 128 games [] ['GOLDFISH_GAMES'] 
+  HealthFlagsFromRolesTests::test_the_card_text_is_not_a_fallback: 16 games [] ['GOLDFISH_GAMES'] 
+  HealthFlagsFromRolesTests::test_the_face_on_the_battlefield_and_each_copy_decide_the_count: 16 games [] ['GOLDFISH_GAMES'] 
+  HealthFlagsFromRolesTests::test_the_goldfish_threat_flag_reads_neither_a_group_name_nor_a_role: 32 games [] ['GOLDFISH_GAMES'] 
+  HealthFlagsFromRolesTests::test_the_groupings_never_move_the_health_counts: 96 games [] ['GOLDFISH_GAMES'] 
+  SpellLandCardCompositionExportTests::test_zada_publishes_valakut_awakening_as_a_land: 16 games ['assembly line that a tutor fills', 'card manaOnCast', 'context comboLines', 'context copyEngine', 'context handOnlyPieces', 'land entry otherLandsAtMost'] ['GOLDFISH_GAMES', 'NUM_GAMES'] 
+  MonteCarloAssemblyTests::test_fast_two_card_combo_with_tutors_scores_high: 1500 games ['assembly line that a tutor fills']  
+  MonteCarloAssemblyTests::test_tutors_strictly_increase_assembly: 3000 games ['assembly line that a tutor fills']  
+Exit code: 0
+Tue Dec 29 17:22:03 UTC 2026
+17:22  up 12 days,  8:22, 14 users, load averages: 7.16 9.68 14.87

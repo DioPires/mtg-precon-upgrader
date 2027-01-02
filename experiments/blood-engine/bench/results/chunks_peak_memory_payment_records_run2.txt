@@ -1,0 +1,58 @@
+Command, from the repository root: uv run python FOLDER/chunks_same_size.py .
+Settings: payment 11f21cb3, records 5ba75ad1, as STAGES lists them; requests built by the adapter. Run 1 holds the games, 100,000, and so changes a chunk's size with their number; this run holds the size.
+--- chunks_same_size.py
+"""python chunks.py REPO: peak memory of `payment` and `records` for 1, 4 and 16 chunks of 6,250 games each, the size of the benchmark's, seeded
+as the benchmark's: 5 runs each, a fresh process a run under /usr/bin/time -l, one after another, the two binaries in turn.
+"resident": its "maximum resident set size"; "footprint": its "peak memory footprint". MiB."""
+import os, re, statistics, subprocess, sys
+from pathlib import Path
+EXP = Path(sys.argv[1]).resolve() / "experiments/blood-engine"
+sys.path[:0] = [str(EXP / "bench"), str(EXP / "adapter")]
+import compare, run
+wire = run.wire
+SIZE, RUNS, LABELS = 6_250, 5, ("payment", "records")
+print("deck, chunks, binary: resident of each run, median; footprint of each run, median; answer's bytes; 1-minute load before each")
+for deck in wire.DECK_IDS:
+    for chunks in (1, 4, 16):
+        asked = [wire.Chunk(games=SIZE, deals=wire.Seeded(seed=compare.BLOOD_SEED + n)) for n in range(chunks)]
+        request = wire.encode(wire.build_request(*run.load(deck), asked, "chunk")).encode()
+        held, answers = {label: [] for label in LABELS}, set()
+        for turn in range(RUNS):
+            for label in LABELS if turn % 2 else LABELS[::-1]:
+                load = os.getloadavg()[0]
+                done = subprocess.run(["/usr/bin/time", "-l", run.binary_of(label)], input=request, capture_output=True, check=True)
+                said = done.stderr.decode()
+                held[label].append((*(int(re.search(rf"(\d+)  {what}", said)[1]) / 2**20
+                                      for what in ("maximum resident set size", "peak memory footprint")), load))
+                answers.add(done.stdout)
+        [answer] = answers
+        for label in LABELS:
+            resident, footprint, loads = zip(*held[label])
+            print(f"{deck}, {chunks:2}, {label}: {' '.join(f'{x:.1f}' for x in resident)}, median {statistics.median(resident):.1f}; "
+                  f"{' '.join(f'{x:.1f}' for x in footprint)}, median {statistics.median(footprint):.1f}; {len(answer)}; "
+                  f"{' '.join(f'{x:.0f}' for x in loads)}", flush=True)
+--- output
+Tue Dec 29 16:20:16 UTC 2026
+16:20  up 12 days,  7:21, 14 users, load averages: 22.93 37.78 37.26
+deck, chunks, binary: resident of each run, median; footprint of each run, median; answer's bytes; 1-minute load before each
+anvil-chorus,  1, payment: 5.5 6.4 5.5 5.5 6.3, median 5.5; 4.7 5.6 4.7 4.6 5.5, median 4.7; 266142; 23 23 23 23 23
+anvil-chorus,  1, records: 3.7 3.8 3.8 3.8 3.8, median 3.8; 2.9 2.9 2.9 3.0 2.9, median 2.9; 266142; 23 23 23 23 23
+anvil-chorus,  4, payment: 9.1 9.6 8.7 8.6 10.3, median 9.1; 8.3 8.7 7.8 7.7 9.4, median 8.3; 1064592; 23 23 23 23 23
+anvil-chorus,  4, records: 7.6 7.1 6.4 5.6 5.5, median 6.4; 6.8 6.3 5.6 4.7 4.7, median 5.6; 1064592; 23 23 23 23 23
+anvil-chorus, 16, payment: 19.3 19.9 21.2 19.9 19.3, median 19.9; 18.5 19.0 20.3 19.0 18.5, median 19.0; 4258817; 23 23 22 22 22
+anvil-chorus, 16, records: 16.8 16.2 16.8 16.0 16.9, median 16.8; 16.0 15.3 16.0 15.1 16.1, median 16.0; 4258817; 23 22 22 22 22
+zada-hedron-grinder,  1, payment: 5.6 5.5 5.5 6.5 5.5, median 5.5; 4.7 4.6 4.6 5.6 4.7, median 4.7; 263475; 22 22 22 22 22
+zada-hedron-grinder,  1, records: 3.8 3.8 3.8 3.8 3.8, median 3.8; 3.0 3.0 3.0 3.0 2.9, median 3.0; 263475; 22 22 22 22 22
+zada-hedron-grinder,  4, payment: 10.3 12.0 11.6 9.6 10.8, median 10.8; 9.5 11.2 10.8 8.7 9.9, median 9.9; 1054037; 22 22 22 22 22
+zada-hedron-grinder,  4, records: 6.9 7.6 7.0 6.9 6.9, median 6.9; 6.0 6.8 6.1 6.1 6.0, median 6.1; 1054037; 22 22 22 22 22
+zada-hedron-grinder, 16, payment: 19.5 20.9 21.0 18.8 19.8, median 19.8; 18.6 20.0 20.2 17.9 19.0, median 19.0; 4215896; 22 22 22 22 23
+zada-hedron-grinder, 16, records: 16.3 16.0 16.9 16.3 16.8, median 16.3; 15.5 15.1 16.1 15.5 16.0, median 15.5; 4215896; 22 22 22 22 22
+broodfire-hatchery,  1, payment: 10.8 13.5 13.6 10.8 11.1, median 11.1; 10.0 12.7 12.7 10.0 10.2, median 10.2; 765530; 23 23 23 23 23
+broodfire-hatchery,  1, records: 4.3 4.3 4.3 4.3 4.3, median 4.3; 3.4 3.5 3.4 3.5 3.5, median 3.5; 765530; 23 23 23 23 23
+broodfire-hatchery,  4, payment: 21.3 21.4 21.0 21.0 20.7, median 21.0; 20.5 20.5 20.2 20.2 19.9, median 20.2; 3062579; 23 23 23 23 23
+broodfire-hatchery,  4, records: 10.4 10.4 10.4 10.3 10.3, median 10.4; 9.5 9.6 9.5 9.5 9.5, median 9.5; 3062579; 23 23 23 23 23
+broodfire-hatchery, 16, payment: 49.0 55.2 52.1 47.0 52.1, median 52.1; 48.2 54.4 51.3 46.1 51.3, median 51.3; 12250140; 23 23 23 23 23
+broodfire-hatchery, 16, records: 31.4 31.2 31.2 32.1 32.0, median 31.4; 30.5 30.4 30.3 31.3 31.2, median 30.5; 12250140; 23 23 23 23 23
+exit 0
+Tue Dec 29 16:20:29 UTC 2026
+16:20  up 12 days,  7:21, 14 users, load averages: 23.27 37.11 37.02

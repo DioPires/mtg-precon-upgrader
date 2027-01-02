@@ -1,0 +1,25 @@
+Command, zsh, from the repository root: cat $TMPDIR/s0/mem.py; uv run python $TMPDIR/s0/mem.py
+Settings: the highest resident size so far of one Python process that asks the binary (anvil-2) for the export's 10,000 games, own shuffles, on one core, after each of its steps; mem.py is the script printed first
+Wed Dec 30 01:12:00 UTC 2026
+ 1:12  up 12 days, 16:12, 12 users, load averages: 38.28 46.76 50.54
+import sys,resource,subprocess
+B="experiments/blood-engine/"; sys.path[:0]=[B+"adapter",B+"bench"]
+def p(w): print(f"{resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/2**20:6.1f} MiB  {w}")
+import goldfish_reference as r, goldfish_run, goldfish_merge, run
+from goldfish_tables import tables_of
+from goldfish_wire import request_of, sendable, decoded
+p("imports"); d=r.load("anvil-chorus"); p("deck and card data loaded")
+q=request_of(tables_of(d.decklist,d.context,d.threshold), r.export_chunks(10000)); text=sendable(q); p("request made")
+done=run.started(goldfish_run.binary_of(goldfish_run.ANVIL), text); p(f"answer read, {len(done.stdout)/2**20:.1f} MiB of text")
+a=decoded(done.stdout,q); p("answer checked and made objects")
+c=[goldfish_merge.chunk_of(g) for g in a.chunks]; p("chunks made"); r.exporter.merge_goldfish_stats(c); p("merged")
+  34.2 MiB  imports
+  37.9 MiB  deck and card data loaded
+  39.2 MiB  request made
+  49.1 MiB  answer read, 3.2 MiB of text
+  73.0 MiB  answer checked and made objects
+  85.9 MiB  chunks made
+  99.0 MiB  merged
+Exit code: 0
+Wed Dec 30 01:12:04 UTC 2026
+ 1:12  up 12 days, 16:12, 12 users, load averages: 38.28 46.76 50.54

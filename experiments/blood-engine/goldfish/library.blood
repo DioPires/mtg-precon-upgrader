@@ -1,0 +1,84 @@
+/// The library: its cards in their order, drawn from the end, and which cards there are in
+/// it, kept as they come and go: what Python looks through the library for. Only the
+/// functions here change either, so the two say the same.
+namespace goldfish
+
+pub struct Library {
+    priv cards: Vec<goldfish.ids.CardId>
+    /// By card, its copies among `cards`, and the cards that have any.
+    priv copies: goldfish.ids.CardTable<u32>
+    priv held: goldfish.ids.CardSet
+}
+
+pub fn Library.new(tables: Tables) -> Library {
+    Library { cards: [], copies: tables.copies.clone(), held: tables.deck }
+}
+
+/// Another library: `cards`, which are the deck in some order but for those `out` of it. The
+/// list handed over holds the one before, for its buffer.
+pub fn Library.begin(
+    mut library: Library,
+    tables: Tables,
+    mut cards: Vec<goldfish.ids.CardId>,
+    out: Vec<goldfish.ids.CardId>,
+) {
+    std.mem.swap(mut library.cards, mut cards)
+    library.copies.become(tables.copies)
+    library.held = tables.deck
+    for card in out { library.leaves(card) }
+}
+
+/// Its cards, the one to be drawn first at the end.
+pub fn Library.cards(library: Library) -> [goldfish.ids.CardId] from { library } {
+    library.cards
+}
+
+/// The cards that there are any of in it.
+pub fn Library.held(library: Library) -> goldfish.ids.CardSet {
+    library.held
+}
+
+/// Takes the card that is drawn first, where there is one.
+pub fn Library.draw(mut library: Library) -> Option<goldfish.ids.CardId> {
+    let .Some(card) = library.cards.try_pop() else { return .None }
+    library.leaves(card)
+    .Some(card)
+}
+
+/// Takes the card at the place, counted from the bottom.
+pub fn Library.take(mut library: Library, place: u64) {
+    if library.cards.try_remove(place) is .Some(card) { library.leaves(card) }
+}
+
+/// Takes the first card drawn that is one of `wanted`, and puts those above it under the
+/// library, the topmost lowest; all of them where there is none of `wanted`.
+pub fn Library.dig(mut library: Library, wanted: goldfish.ids.CardSet) -> Option<goldfish.ids.CardId> {
+    let passed: Vec<goldfish.ids.CardId> = []
+    let hit: Option<goldfish.ids.CardId> = .None
+    while library.cards.try_pop() is .Some(card) {
+        if wanted.contains(card) {
+            hit = .Some(card)
+            library.leaves(card)
+            break
+        }
+        passed.push(card)
+    }
+    passed.append_copy(library.cards)
+    library.cards = move passed
+    hit
+}
+
+/// Puts the card at the bottom.
+pub fn Library.put_under(mut library: Library, card: goldfish.ids.CardId) {
+    let put = library.cards.insert_copy(0, card) catch { NotFound => assert false }
+    put
+    library.copies.set(card, library.copies.at(card).to_owned() + 1)
+    library.held.insert(card)
+}
+
+/// One copy of the card has left.
+priv fn Library.leaves(mut library: Library, card: goldfish.ids.CardId) {
+    let left = library.copies.at(card).to_owned() - 1
+    library.copies.set(card, left)
+    if left == 0 { library.held.remove(card) }
+}

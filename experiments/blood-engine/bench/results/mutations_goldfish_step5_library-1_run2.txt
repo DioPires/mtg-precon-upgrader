@@ -1,0 +1,15 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_label.py library-1 'a card that hatches is held on' 'a card is gone with its first copy' 'the hand that is dealt is held'
+Settings: 320 games, 2 random decks a draw; untimed; the forms that run 1 let stand, with the two tests written for them
+Fri Jan  1 15:14:24 UTC 2027
+15:14  up 15 days,  6:15, 13 users, load averages: 29.09 27.12 26.36
+a card that hatches is held on: SURVIVES
+      636 passed, 6668 deselected in 135.85s (0:02:15)
+a card is gone with its first copy: fails at an assertion
+      1 failed, 528 passed, 6668 deselected in 137.80s (0:02:17)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_line_s_card_that_is_cast_is_looked_for_in_the_library[library-1-drawn with a second copy left]: AssertionError: assert ['can 1:m::: ...: 0 yes', ...] == ['can 1:m::: ...: 0W no', ...] At index 5 diff: 'can 2:m::: 0 yes' != 'can 1:m::: 0W no' Right contains 2 more items, first extra item: 'can 10:m::: 30 no' Use
+the hand that is dealt is held: fails at an assertion
+      1 failed, 526 passed, 6668 deselected in 165.66s (0:02:45)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_line_s_card_that_is_cast_is_looked_for_in_the_library[library-1-dealt]: AssertionError: assert ['can 1:m::: ...: 30 no', ...] == ['can 1:m::: ...: 30 no', ...] At index 7 diff: 'can 1:m::: 0W no' != 'can 2:m::: 30 no' Left contains 20 more items, first extra item: 'can 6:m::: 30 no' Use
+Exit code: 0
+Fri Jan  1 15:21:57 UTC 2027
+15:21  up 15 days,  6:22, 13 users, load averages: 34.25 29.86 27.27

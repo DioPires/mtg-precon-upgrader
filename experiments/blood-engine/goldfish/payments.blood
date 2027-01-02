@@ -1,0 +1,194 @@
+/// The payments of a cost beside the preferred one, for a pool that has to keep
+/// something payable (`GoldfishManaPool._payments`, `_preference`).
+///
+/// Mana of one rank and the same colours is interchangeable, but for that of creatures
+/// that could attack, which counts by its creature: a payment is so many of each such
+/// kind. Python's order throughout, since the first payment that keeps the holds is the
+/// one taken.
+namespace goldfish
+
+/// Mana that is interchangeable: `len` places from `from` on in `Payments.members`, in
+/// the order they are taken.
+@derive(Copy)
+priv struct Alike {
+    rank: u64
+    colours: Colours
+    /// The creature, where it could attack.
+    creature: Option<goldfish.ids.PermanentId>
+    from: u64
+    len: u64
+}
+
+/// A mana as it stands among those of its kind: what is made already first, then what
+/// taps nothing, then that of the source with the most of the kind; the least first.
+@derive(Copy, Eq, Ord)
+priv struct Taken {
+    unused: u8
+    taps: u8
+    /// The kind's mana less that of its source.
+    fewer: u64
+    place: u64
+}
+
+/// How a payment is preferred, the least first (`_preference`): by the creatures it
+/// takes that could attack, the sum of their ranks, the ranks and the colours of its
+/// mana, and which was found first. A sum of 64 bits: a rank is below 2^33, and a pool has
+/// less than 2^31 mana.
+@derive(Copy, Eq, Ord)
+priv struct Preference {
+    creatures: u64
+    combat: u64
+    ranks: u64
+    colours: u64
+    /// Its number among the payments found; its mana is that run of `Payments.found`.
+    number: u64
+}
+
+/// The lists of a search, kept from one to the next for their buffers.
+pub struct Payments {
+    priv kinds: Vec<Alike>
+    /// Places in the pool.
+    priv members: Vec<u64>
+    priv order: Vec<Taken>
+    /// By kind, how much mana it and those after it have.
+    priv room: Vec<u64>
+    /// How many of each kind the payment under way takes.
+    priv picks: Vec<u64>
+    /// The places of each payment's mana after those of the one before, each as many as
+    /// the cost.
+    priv found: Vec<u64>
+    priv preferred: Vec<Preference>
+}
+
+pub fn Payments.new() -> Payments {
+    Payments { kinds: [], members: [], order: [], room: [], picks: [], found: [], preferred: [] }
+}
+
+/// Lists every payment of `cost` that leaves a different pool, the most preferred first,
+/// and says how many. Whether the colours of one pay the pips is still to be asked
+/// (`Pool.pays_pips`).
+pub fn Pool.list_payments(pool: Pool, mut payments: Payments, mut trace: Trace, cost: Cost) -> u64 {
+    pool.sort_kinds(mut payments)
+    let need = cost.total.to_u64()
+    payments.found.clear()
+    payments.picks.clear()
+    payments.pick(mut trace, need)
+    payments.preferred.clear()
+    for number in 0..payments.found.len() / need {
+        let preference = pool.preference(payments.found[number * need..(number + 1) * need], number)
+        payments.preferred.push(preference)
+    }
+    payments.preferred.sort()
+    payments.preferred.len()
+}
+
+/// The places in the pool of the mana of the payment at `index` of the order.
+pub fn Payments.at(payments: Payments, index: u64, cost: Cost) -> [u64] from { payments } {
+    let need = cost.total.to_u64()
+    let number = payments.preferred[index].number
+    payments.found[number * need..(number + 1) * need]
+}
+
+priv fn Pool.sort_kinds(pool: Pool, mut payments: Payments) {
+    payments.kinds.clear()
+    for mana in pool.mana {
+        let kind = pool.kind_of(mana)
+        let known = for each in mut payments.kinds {
+            if each.is_as(kind) {
+                each.len += 1
+                break true
+            }
+        } else {
+            false
+        }
+        if !known { payments.kinds.push(kind) }
+    }
+    // By rank, then the fewest colours, then their letters; stable, so among those of
+    // several creatures the one whose mana stands first.
+    payments.kinds.sort_by { a, b =>
+        a.rank.cmp(b.rank).then(a.colours.len().cmp(b.colours.len())).then(a.colours.cmp_by_letter(b.colours))
+    }
+    payments.members.clear()
+    for index in 0..payments.kinds.len() {
+        let kind = payments.kinds[index]
+        payments.order.clear()
+        for place in 0..pool.mana.len() {
+            let mana = pool.mana[place]
+            if !kind.is_as(pool.kind_of(mana)) { continue }
+            let same: u64 = 0
+            for other in pool.mana {
+                if other.source == mana.source && kind.is_as(pool.kind_of(other)) { same += 1 }
+            }
+            payments.order.push(Taken {
+                unused: if pool.is_from_a_used_source(mana) { 0 } else { 1 },
+                taps: if mana.taps { 1 } else { 0 },
+                fewer: kind.len - same,
+                place,
+            })
+        }
+        payments.order.sort()
+        payments.kinds[index].from = payments.members.len()
+        for each in payments.order { payments.members.push(each.place) }
+    }
+    payments.room.clear()
+    let room = pool.mana.len()
+    for kind in payments.kinds {
+        payments.room.push(room)
+        room -= kind.len
+    }
+}
+
+/// Of one mana, `len` 1.
+priv fn Pool.kind_of(pool: Pool, mana: Mana) -> Alike {
+    let rank = pool.rank(mana)
+    Alike { rank, colours: mana.colours, creature: if rank >= ATTACKER { mana.source } else { .None }, from: 0, len: 1 }
+}
+
+priv fn Alike.is_as(kind: Alike, other: Alike) -> bool {
+    kind.rank == other.rank && kind.colours == other.colours && kind.creature == other.creature
+}
+
+/// Adds to `found` every payment that takes `left` more mana from the kinds after those
+/// picked: the most of the first kind first. It calls itself once for each kind.
+priv fn Payments.pick(mut payments: Payments, mut trace: Trace, left: u64) {
+    trace.searches.walks += 1
+    if left == 0 {
+        for index in 0..payments.picks.len() {
+            let kind = payments.kinds[index]
+            for at in kind.from..kind.from + payments.picks[index] {
+                payments.found.push(payments.members[at])
+            }
+        }
+        return
+    }
+    let next = payments.picks.len()
+    if next == payments.kinds.len() || payments.room[next] < left { return }
+    let taken = std.num.min(payments.kinds[next].len, left)
+    loop {
+        payments.picks.push(taken)
+        payments.pick(mut trace, left - taken)
+        let _ = payments.picks.try_pop()
+        if taken == 0 { break }
+        taken -= 1
+    }
+}
+
+priv fn Pool.preference(pool: Pool, places: [u64], number: u64) -> Preference {
+    let preference = Preference { creatures: 0, combat: 0, ranks: 0, colours: 0, number }
+    for at in 0..places.len() {
+        let mana = pool.mana[places[at]]
+        let rank = pool.rank(mana)
+        preference.ranks += rank
+        preference.colours += mana.colours.len()
+        if rank < ATTACKER { continue }
+        // A creature counts once, whatever it makes.
+        let counted = false
+        for before in places[..at] {
+            if pool.mana[before].source == mana.source { counted = true }
+        }
+        if counted { continue }
+        preference.creatures += 1
+        preference.combat += rank
+    }
+    preference
+}

@@ -1,0 +1,771 @@
+Command, zsh, from the repository root: zsh sites.sh EMPTY_FOLDER
+Instrumented builds of blood profile --alloc, without --lto thin and with the request read from a file: ids is engine-1b/ of 67fb268b, buffers the working tree's, before its commit (binary 6ce3437c). Counts of the whole process, 100,000 games a deck; elem is the size of one element. The folder's path is cut out of the output.
+--- sites.sh
+# Run from the repository root with an empty folder as $1 (an absolute path).
+set -e
+work=$1
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+mkdir -p "$work/ids" "$work/buffers"
+git archive 67fb268b experiments/blood-engine/engine-1b | tar -x -C "$work/ids" --strip-components 3
+cp experiments/blood-engine/engine-1b/*.blood "$work/buffers/"
+uv run python experiments/blood-engine/bench/results/stage1_profile_2026-12-29/scripts/requests.py . "$work"      # DECK.json: 100,000 games as 16 seeded chunks
+for source in ids buffers; do
+    cd "$work/$source"
+    # `blood profile` hands the program no stdin: the request is read from the file named by its argument.
+    sed -i '' -e 's/needs { std.sys.Stdio } {/needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } {/' \
+        -e 's/std.sys.Stdio.read_all_bytes(std.u64.MAX)?/std.sys.Fs.read(std.os.args()[0])?/' \
+        -e 's/std.sys.Stdio.eprintln("chunk $index loop_ns $loop_ns")/let _ = loop_ns/' main.blood
+    sed -i '' 's/caps: \[.Stdio\]/caps: [.Stdio, .Fs, .Env]/' package.blood
+    for deck in anvil-chorus zada-hedron-grinder broodfire-hatchery; do
+        echo "== $source $deck"
+        ~/.blood/bin/blood profile mana.main --alloc --limit 60 --runs 2 --no-checksum -- "$work/$deck.json" 2>&1 | sed -n '/^ALLOC:/,$p' | sed "s#[^ (]*$(basename "$work")/##g"
+    done
+done
+--- output
+Tue Dec 29 12:25:22 UTC 2026
+12:25  up 12 days,  3:26, 14 users, load averages: 35.26 49.16 50.34
+== ids anvil-chorus
+ALLOC: allocs 19.04M  bytes 2706.6MiB (149.0 B/alloc)  buf-copies 4.03M  runtime-sites=60  static-relocs=60
+RUNTIME ALLOC SITES (60):
+  943.7MiB  1728305x  elem=72B  mana-engine:mana.castable (engine.blood:415)  <- mana_engine_mana.castable
+  740.1MiB  1000000x  elem=152B  mana-engine:mana.Game.point (game.blood:319)  <- mana_engine_mana.Game.point
+  230.1MiB  3586971x  elem=8B  mana-engine:mana.sources (pay.blood:91)  <- mana.sources
+  170.0MiB  2604826x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.pay
+  145.3MiB  835062x  elem=32B  std.Vec.with_capacity (std/vec.blood:172)  <- std.sort.sort_by_key_5b62230d8bdb8f145cab204d73a6402eb5a75e029a0
+  94.6MiB  1855470x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via mana_engine_mana.Game.pool]
+  68.7MiB  1126157x  elem=8B  mana-engine:mana.pay (pay.blood:33)  <- mana_engine_mana.pay
+  64.1MiB  1126157x  elem=8B  clone<Buf_u64> (ids/pay.blood:57)  <- mana_engine_mana.pay_symbols
+  40.0MiB  3840x  elem=8B  std.Vec.push (std/vec.blood:247)  <- std.Map.push_entry  [via mana_engine_mana.ManaEngine.run_simulation]
+  34.0MiB  778026x  elem=8B  std.slice.to_vec (std/slice.blood:2439)  <- std.Vec.slice  [via mana_engine_mana.pay]
+  33.1MiB  1085617x  elem=1B  clone<Buf_CardId> (ids/game.blood:319)  <- mana_engine_mana.Game.point
+  30.5MiB  1000000x  elem=1B  clone<Buf_CardId> (ids/game.blood:229)  <- mana_engine_mana.Game.play_turn
+  22.3MiB  729918x  elem=1B  mana-engine:mana.Game.best_land (game.blood:246)  <- mana_engine_mana.Game.best_land
+  21.4MiB  700575x  elem=8B  clone<Buf_u64> (ids/game.blood:127)  <- mana_engine_mana.Game.put_land
+  14.9MiB  114825x  elem=1B  clone<Buf_CardId> (ids/deals.blood:36)  <- mana_engine_mana.Dealer.deal
+  12.0MiB  2x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  6.0MiB  123815x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via mana_engine_mana.Game.mana_out]
+  5.7MiB  43765x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+  4.0MiB  8x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  3.5MiB  114825x  elem=1B  mana-engine:mana.Game.draw (game.blood:80)  <- mana_engine_mana.Game.draw
+  3.1MiB  99999x  elem=1B  mana-engine:mana.Game.put_land (game.blood:122)  <- mana_engine_mana.Game.put_land
+  2.9MiB  42674x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_2b84a57b5eab6f1a00890de57941378ddd33f9fc28a30a3  [via mana_engine_mana.Game.put_land]
+  2.7MiB  43783x  elem=4B  std.map_init_first_index (std/map.blood:153)
+  2.0MiB  66660x  elem=1B  mana-engine:mana.Game.find (game.blood:376)  <- mana_engine_mana.Game.find
+  2.0MiB  192x  elem=8B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:499)  <- mana_engine_mana.ManaEngine.run_simulation
+  2.0MiB  64948x  elem=1B  mana-engine:mana.ManaEngine.of_type (engine.blood:280)  <- mana_engine_mana.ManaEngine.of_type
+  1.2MiB  25341x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via mana_engine_mana.Game.cast_rock]
+  1023.0KiB  32736x  elem=1B  mana-engine:mana.Game.cast_rock (game.blood:302)  <- mana_engine_mana.Game.cast_rock
+  1000.2KiB  42674x  elem=8B  std.map_init_first_index (std/map.blood:156)  <- std.Map.put_slow_2b84a57b5eab6f1a00890de57941378ddd33f9fc28a30a3  [via mana_engine_mana.Game.put_land]
+  758.3KiB  288x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  688.8KiB  9280x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  560.8KiB  96x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  381.0KiB  384x  elem=24B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  354.8KiB  96x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  333.9KiB  42733x  elem=0B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_be6499fd192ba4b159b6347f9fdcd0941df3e1b30
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  204.9KiB  2353x  elem=16B  mana-engine:mana.by_value (engine.blood:352)  <- mana_engine_mana.by_value
+  120.5KiB  64x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_684e142f704822d4923e37e62fc9d111ddd0895e14300c09b5e5
+  69.0KiB  1002x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_move_5cdf6b9e46922b0af445f3c48abcb2469917e811e93d
+  65.5KiB  931x  elem=16B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.symbols_of
+  65.5KiB  931x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  64.1KiB  16x  elem=952B  mana-engine:mana.answer (main.blood:57)  <- mana_engine_mana.answer_9c7a2ae1a6698bd004b6f19fdb1b369f9d5547f7
+  60.3KiB  32x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_7f459c3d722feb388bdd4d52e90a478def8794674dabbae1ae54
+  53.8KiB  1721x  elem=1B  mana-engine:mana.by_value (engine.blood:355)  <- mana_engine_mana.by_value
+  53.8KiB  1720x  elem=1B  mana-engine:mana.ManaEngine.bottom_cards (engine.blood:319)  <- mana_engine_mana.ManaEngine.bottom_cards
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  33.5KiB  131x  elem=4B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_finish
+  32.6KiB  96x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  32.1KiB  16x  elem=24B  clone<Buf_Str> (ids/ids.blood:40)  <- std.Map.keys  [via mana.ids.Names.of]
+  31.5KiB  348x  elem=1B  clone<Str>
+  31.5KiB  99x  elem=4B  std.reindex_index (std/map/table.blood:207)  <- std.reindex_finish
+  31.4KiB  82x  elem=24B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_a44b7da8f8530a4f8bc7b05e7556cd2f81afd29f0
+  29.1KiB  931x  elem=1B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_7b8e58dc9a5766d10ee4edcd1d80ad876b697bdc6
+  27.6KiB  448x  elem=1B  clone<Str> (ids/engine.blood:235)  <- mana_engine_mana.has_land_back
+  27.6KiB  448x  elem=1B  clone<Str> (ids/engine.blood:247)  <- mana_engine_mana.ManaEngine.is_land
+  27.6KiB  1x  elem=1B  std.bytes.Bytes.with_capacity (std/bytes.blood:46)  <- std.read_to_end
+  24.1KiB  16x  elem=288B  mana-engine:mana.Record.new (record.blood:42)  <- mana_engine_mana.Record.new
+  23.2KiB  2x  elem=184B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_9458cc008a95d2a7a5e04bd14d252589b941a637996dc76cf9b5
+  21.8KiB  931x  elem=8B  std.map_init_first_index (std/map.blood:156)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+STATIC ALLOC RELOCS (60):
+  mana.ManaEngine.tables_of (alloc=18 copy=1, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  mana.answer (alloc=17 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay (alloc=14 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay_symbols (alloc=8 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Card (alloc=0 copy=7, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.text.words_views (alloc=6 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.rt.buf_grow_val (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_aligned (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_fast_a16 (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  mana.Game.pool (alloc=4 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.ManaEngine.bottom_cards (alloc=4 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Record.new (alloc=4 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  mana.wire.Json_for_Land (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_ManaDeck (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_Rock (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.ensure_str_cold_v (alloc=3 copy=1, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.ensure_str_miss_v (alloc=3 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.map_init_first_index (alloc=4 copy=0, blood$std.rt.buf_alloc_zeroed_buf$abc312a671222604d2557c743369c5d1)
+  mana.ManaEngine.run_simulation (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.counts (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.lists (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Creature (alloc=0 copy=3, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_LandSearch (alloc=0 copy=3, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Map.ensure_default (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.replace_grow (alloc=2 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.rt.buf_regrow_empty_fast (alloc=3 copy=0, blood$std.rt.buf_regrow_empty_miss$486c0d074b02631d0161784296a207d8)
+  std.sort_by_key_idx64 (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  buf_cow<Buf_Str> (alloc=0 copy=2, blood$std.rt.str_clone_val$8548db5de700d38fb14206914ccef549)
+  mana.Game.cast_rock (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.mana_out (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.play_turn (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Tables.new$clos5 (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Tables.new$clos7 (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.by_value (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_BackFace (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_Entry (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_PayoffsCast (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Json_for_Vec (alloc=1 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Vec.append_move (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.Vec.append_move (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.map_init_first_row (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_init_first_row (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_init_first_row (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+== ids zada-hedron-grinder
+ALLOC: allocs 19.55M  bytes 2783.5MiB (149.3 B/alloc)  buf-copies 4.16M  runtime-sites=60  static-relocs=60
+RUNTIME ALLOC SITES (60):
+  1049.6MiB  1842465x  elem=72B  mana-engine:mana.castable (engine.blood:415)  <- mana_engine_mana.castable
+  740.1MiB  1000000x  elem=152B  mana-engine:mana.Game.point (game.blood:319)  <- mana_engine_mana.Game.point
+  249.2MiB  4045152x  elem=8B  mana-engine:mana.sources (pay.blood:91)  <- mana.sources
+  159.9MiB  2570011x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.pay
+  121.0MiB  845094x  elem=32B  std.Vec.with_capacity (std/vec.blood:172)  <- std.sort.sort_by_key_5b62230d8bdb8f145cab204d73a6402eb5a75e029a0
+  77.7MiB  1694569x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via mana_engine_mana.Game.pool]
+  77.6MiB  1271067x  elem=8B  mana-engine:mana.pay (pay.blood:33)  <- mana_engine_mana.pay
+  66.4MiB  1271067x  elem=8B  clone<Buf_u64> (ids/pay.blood:57)  <- mana_engine_mana.pay_symbols
+  40.0MiB  3840x  elem=8B  std.Vec.push (std/vec.blood:247)  <- std.Map.push_entry  [via mana_engine_mana.ManaEngine.run_simulation]
+  36.6MiB  1197984x  elem=1B  clone<Buf_CardId> (ids/game.blood:319)  <- mana_engine_mana.Game.point
+  32.3MiB  794996x  elem=8B  std.slice.to_vec (std/slice.blood:2439)  <- std.Vec.slice  [via mana_engine_mana.pay]
+  30.5MiB  1000000x  elem=1B  clone<Buf_CardId> (ids/game.blood:229)  <- mana_engine_mana.Game.play_turn
+  19.0MiB  622029x  elem=1B  mana-engine:mana.Game.best_land (game.blood:246)  <- mana_engine_mana.Game.best_land
+  17.4MiB  569115x  elem=8B  clone<Buf_u64> (ids/game.blood:127)  <- mana_engine_mana.Game.put_land
+  16.4MiB  126332x  elem=1B  clone<Buf_CardId> (ids/deals.blood:36)  <- mana_engine_mana.Dealer.deal
+  12.0MiB  2x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  5.9MiB  45762x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+  4.0MiB  8x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  3.9MiB  126332x  elem=1B  mana-engine:mana.Game.draw (game.blood:80)  <- mana_engine_mana.Game.draw
+  3.6MiB  117135x  elem=1B  mana-engine:mana.ManaEngine.of_type (engine.blood:280)  <- mana_engine_mana.ManaEngine.of_type
+  3.1MiB  44447x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_2b84a57b5eab6f1a00890de57941378ddd33f9fc28a30a3  [via mana_engine_mana.Game.put_land]
+  3.1MiB  99999x  elem=1B  mana-engine:mana.Game.put_land (game.blood:122)  <- mana_engine_mana.Game.put_land
+  2.8MiB  45775x  elem=4B  std.map_init_first_index (std/map.blood:153)
+  2.0MiB  192x  elem=8B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:499)  <- mana_engine_mana.ManaEngine.run_simulation
+  1.8MiB  60398x  elem=1B  mana-engine:mana.Game.play_turn (game.blood:233)  <- mana_engine_mana.Game.play_turn
+  1.0MiB  44447x  elem=8B  std.map_init_first_index (std/map.blood:156)  <- std.Map.put_slow_2b84a57b5eab6f1a00890de57941378ddd33f9fc28a30a3  [via mana_engine_mana.Game.put_land]
+  758.3KiB  288x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  726.8KiB  9792x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  658.1KiB  7158x  elem=16B  mana-engine:mana.by_value (engine.blood:352)  <- mana_engine_mana.by_value
+  640.8KiB  13907x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via mana_engine_mana.Game.cast_rock]
+  570.1KiB  18244x  elem=1B  mana-engine:mana.Game.cast_rock (game.blood:302)  <- mana_engine_mana.Game.cast_rock
+  560.8KiB  96x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  381.0KiB  384x  elem=24B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  354.8KiB  96x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  347.7KiB  44502x  elem=0B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_be6499fd192ba4b159b6347f9fdcd0941df3e1b30
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  146.3KiB  4681x  elem=1B  mana-engine:mana.ManaEngine.bottom_cards (engine.blood:319)  <- mana_engine_mana.ManaEngine.bottom_cards
+  146.3KiB  4681x  elem=1B  mana-engine:mana.by_value (engine.blood:355)  <- mana_engine_mana.by_value
+  120.5KiB  64x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_684e142f704822d4923e37e62fc9d111ddd0895e14300c09b5e5
+  78.9KiB  1122x  elem=16B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.symbols_of
+  78.9KiB  1122x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  64.1KiB  16x  elem=952B  mana-engine:mana.answer (main.blood:57)  <- mana_engine_mana.answer_9c7a2ae1a6698bd004b6f19fdb1b369f9d5547f7
+  60.3KiB  32x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_7f459c3d722feb388bdd4d52e90a478def8794674dabbae1ae54
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  36.0KiB  94x  elem=24B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_a44b7da8f8530a4f8bc7b05e7556cd2f81afd29f0
+  35.1KiB  1122x  elem=1B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_7b8e58dc9a5766d10ee4edcd1d80ad876b697bdc6
+  33.4KiB  130x  elem=4B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_finish
+  32.6KiB  96x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  32.1KiB  16x  elem=24B  clone<Buf_Str> (ids/ids.blood:40)  <- std.Map.keys  [via mana.ids.Names.of]
+  32.1KiB  16x  elem=128B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_e3398f0121fbd5e54c1e60677fd971ba0352dc16f
+  31.4KiB  98x  elem=4B  std.reindex_index (std/map/table.blood:207)  <- std.reindex_finish
+  27.0KiB  277x  elem=1B  clone<Str>
+  26.9KiB  1x  elem=1B  std.bytes.Bytes.with_capacity (std/bytes.blood:46)  <- std.read_to_end
+  26.3KiB  1122x  elem=8B  std.map_init_first_index (std/map.blood:156)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  24.1KiB  16x  elem=288B  mana-engine:mana.Record.new (record.blood:42)  <- mana_engine_mana.Record.new
+  23.2KiB  2x  elem=184B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_9458cc008a95d2a7a5e04bd14d252589b941a637996dc76cf9b5
+  21.1KiB  336x  elem=1B  clone<Str> (ids/engine.blood:235)  <- mana_engine_mana.has_land_back
+  21.1KiB  336x  elem=1B  clone<Str> (ids/engine.blood:247)  <- mana_engine_mana.ManaEngine.is_land
+  12.6KiB  33x  elem=24B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_80a9f7f6350ce1fd596bf0de76b65b45457a61e99
+STATIC ALLOC RELOCS (60):
+  mana.ManaEngine.tables_of (alloc=18 copy=1, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  mana.answer (alloc=17 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay (alloc=14 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay_symbols (alloc=8 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Card (alloc=0 copy=7, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.text.words_views (alloc=6 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.rt.buf_grow_val (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_aligned (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_fast_a16 (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  mana.Game.pool (alloc=4 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.ManaEngine.bottom_cards (alloc=4 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Record.new (alloc=4 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  mana.wire.Json_for_Land (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_ManaDeck (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_Rock (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.ensure_str_cold_v (alloc=3 copy=1, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.ensure_str_miss_v (alloc=3 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.map_init_first_index (alloc=4 copy=0, blood$std.rt.buf_alloc_zeroed_buf$abc312a671222604d2557c743369c5d1)
+  mana.ManaEngine.run_simulation (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.counts (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.lists (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Creature (alloc=0 copy=3, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_LandSearch (alloc=0 copy=3, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Map.ensure_default (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.replace_grow (alloc=2 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.rt.buf_regrow_empty_fast (alloc=3 copy=0, blood$std.rt.buf_regrow_empty_miss$486c0d074b02631d0161784296a207d8)
+  std.sort_by_key_idx64 (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  buf_cow<Buf_Str> (alloc=0 copy=2, blood$std.rt.str_clone_val$8548db5de700d38fb14206914ccef549)
+  mana.Game.cast_rock (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.mana_out (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.play_turn (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Tables.new$clos5 (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Tables.new$clos7 (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.by_value (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_BackFace (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_Entry (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_PayoffsCast (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Json_for_Vec (alloc=1 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Vec.append_move (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.Vec.append_move (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.map_init_first_row (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_init_first_row (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_init_first_row (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+== ids broodfire-hatchery
+ALLOC: allocs 20.70M  bytes 2918.4MiB (147.8 B/alloc)  buf-copies 4.26M  runtime-sites=60  static-relocs=60
+RUNTIME ALLOC SITES (60):
+  988.3MiB  1781225x  elem=72B  mana-engine:mana.castable (engine.blood:415)  <- mana_engine_mana.castable
+  740.1MiB  1000000x  elem=152B  mana-engine:mana.Game.point (game.blood:319)  <- mana_engine_mana.Game.point
+  306.6MiB  5018715x  elem=8B  mana-engine:mana.sources (pay.blood:91)  <- mana.sources
+  172.0MiB  2661892x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.pay
+  129.1MiB  750285x  elem=32B  std.Vec.with_capacity (std/vec.blood:172)  <- std.sort.sort_by_key_5b62230d8bdb8f145cab204d73a6402eb5a75e029a0
+  120.1MiB  11520x  elem=8B  std.Vec.push (std/vec.blood:247)  <- std.Map.push_entry  [via mana_engine_mana.ManaEngine.run_simulation]
+  94.7MiB  1868648x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via mana_engine_mana.Game.pool]
+  76.2MiB  1248902x  elem=8B  mana-engine:mana.pay (pay.blood:33)  <- mana_engine_mana.pay
+  70.8MiB  1248902x  elem=8B  clone<Buf_u64> (ids/pay.blood:57)  <- mana_engine_mana.pay_symbols
+  33.7MiB  1102856x  elem=1B  clone<Buf_CardId> (ids/game.blood:319)  <- mana_engine_mana.Game.point
+  31.7MiB  775633x  elem=8B  std.slice.to_vec (std/slice.blood:2439)  <- std.Vec.slice  [via mana_engine_mana.pay]
+  30.5MiB  1000000x  elem=1B  clone<Buf_CardId> (ids/game.blood:229)  <- mana_engine_mana.Game.play_turn
+  28.0MiB  3x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  20.5MiB  670451x  elem=8B  clone<Buf_u64> (ids/game.blood:127)  <- mana_engine_mana.Game.put_land
+  20.1MiB  659492x  elem=1B  mana-engine:mana.Game.best_land (game.blood:246)  <- mana_engine_mana.Game.best_land
+  15.5MiB  119425x  elem=1B  clone<Buf_CardId> (ids/deals.blood:36)  <- mana_engine_mana.Dealer.deal
+  4.0MiB  8x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  3.7MiB  120676x  elem=8B  clone<Buf_u64> (ids/engine.blood:415)  <- mana_engine_mana.castable
+  3.6MiB  119425x  elem=1B  mana-engine:mana.Game.draw (game.blood:80)  <- mana_engine_mana.Game.draw
+  3.2MiB  45920x  elem=16B  mana-engine:mana.Game.mana_creatures (game.blood:271)  <- mana_engine_mana.Game.mana_creatures
+  3.1MiB  100000x  elem=1B  mana-engine:mana.Game.put_land (game.blood:122)  <- mana_engine_mana.Game.put_land
+  3.0MiB  23068x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+  2.3MiB  52407x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via mana_engine_mana.Game.mana_out]
+  2.0MiB  66080x  elem=1B  mana-engine:mana.ManaEngine.of_type (engine.blood:280)  <- mana_engine_mana.ManaEngine.of_type
+  2.0MiB  192x  elem=8B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:499)  <- mana_engine_mana.ManaEngine.run_simulation
+  1.5MiB  21689x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_2b84a57b5eab6f1a00890de57941378ddd33f9fc28a30a3  [via mana_engine_mana.Game.put_land]
+  1.4MiB  23055x  elem=4B  std.map_init_first_index (std/map.blood:153)
+  1.1MiB  25097x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via mana_engine_mana.Game.cast_rock]
+  1.0MiB  33486x  elem=1B  mana-engine:mana.Game.cast_rock (game.blood:302)  <- mana_engine_mana.Game.cast_rock
+  1.0MiB  33121x  elem=1B  mana-engine:mana.Game.find (game.blood:376)  <- mana_engine_mana.Game.find
+  957.4KiB  30636x  elem=1B  mana-engine:mana.Game.cast_mana_card (game.blood:292)  <- mana_engine_mana.Game.cast_mana_card
+  831.3KiB  11200x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  820.3KiB  12610x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.pay_symbols
+  758.3KiB  288x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  560.8KiB  96x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  508.3KiB  21689x  elem=8B  std.map_init_first_index (std/map.blood:156)  <- std.Map.put_slow_2b84a57b5eab6f1a00890de57941378ddd33f9fc28a30a3  [via mana_engine_mana.Game.put_land]
+  381.0KiB  384x  elem=24B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  354.8KiB  96x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  347.1KiB  3890x  elem=16B  mana-engine:mana.by_value (engine.blood:352)  <- mana_engine_mana.by_value
+  333.0KiB  4546x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_move_5cdf6b9e46922b0af445f3c48abcb2469917e811e93d
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  170.2KiB  21780x  elem=0B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_be6499fd192ba4b159b6347f9fdcd0941df3e1b30
+  132.6KiB  80x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_684e142f704822d4923e37e62fc9d111ddd0895e14300c09b5e5
+  84.8KiB  2713x  elem=1B  mana-engine:mana.by_value (engine.blood:355)  <- mana_engine_mana.by_value
+  84.7KiB  2711x  elem=1B  mana-engine:mana.ManaEngine.bottom_cards (engine.blood:319)  <- mana_engine_mana.ManaEngine.bottom_cards
+  76.5KiB  1059x  elem=16B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.symbols_of
+  72.2KiB  1027x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  64.1KiB  16x  elem=952B  mana-engine:mana.answer (main.blood:57)  <- mana_engine_mana.answer_9c7a2ae1a6698bd004b6f19fdb1b369f9d5547f7
+  60.3KiB  32x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_7f459c3d722feb388bdd4d52e90a478def8794674dabbae1ae54
+  48.1KiB  16x  elem=24B  clone<Buf_Str> (ids/ids.blood:40)  <- std.Map.keys  [via mana.ids.Names.of]
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  39.0KiB  294x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_move_5cdf6b9e46922b0af445f3c48abcb2469917e811e93d  [via mana_engine_mana.Game.cast_search]
+  37.1KiB  97x  elem=24B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_80a9f7f6350ce1fd596bf0de76b65b45457a61e99
+  36.3KiB  149x  elem=4B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_finish
+  34.3KiB  117x  elem=4B  std.reindex_index (std/map/table.blood:207)  <- std.reindex_finish
+  33.1KiB  1059x  elem=1B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_7b8e58dc9a5766d10ee4edcd1d80ad876b697bdc6
+  32.6KiB  96x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  31.9KiB  1x  elem=1B  std.bytes.Bytes.with_capacity (std/bytes.blood:46)  <- std.read_to_end
+  31.8KiB  83x  elem=24B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_a44b7da8f8530a4f8bc7b05e7556cd2f81afd29f0
+STATIC ALLOC RELOCS (60):
+  mana.ManaEngine.tables_of (alloc=18 copy=1, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  mana.answer (alloc=17 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay (alloc=14 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay_symbols (alloc=8 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Card (alloc=0 copy=7, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.text.words_views (alloc=6 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.rt.buf_grow_val (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_aligned (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_fast_a16 (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  mana.Game.pool (alloc=4 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.ManaEngine.bottom_cards (alloc=4 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Record.new (alloc=4 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  mana.wire.Json_for_Land (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_ManaDeck (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_Rock (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.ensure_str_cold_v (alloc=3 copy=1, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.ensure_str_miss_v (alloc=3 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.map_init_first_index (alloc=4 copy=0, blood$std.rt.buf_alloc_zeroed_buf$abc312a671222604d2557c743369c5d1)
+  mana.ManaEngine.run_simulation (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.counts (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.lists (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Creature (alloc=0 copy=3, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_LandSearch (alloc=0 copy=3, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Map.ensure_default (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.replace_grow (alloc=2 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.rt.buf_regrow_empty_fast (alloc=3 copy=0, blood$std.rt.buf_regrow_empty_miss$486c0d074b02631d0161784296a207d8)
+  std.sort_by_key_idx64 (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  buf_cow<Buf_Str> (alloc=0 copy=2, blood$std.rt.str_clone_val$8548db5de700d38fb14206914ccef549)
+  mana.Game.cast_rock (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.mana_out (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.play_turn (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Tables.new$clos5 (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Tables.new$clos7 (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.by_value (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_BackFace (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_Entry (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_PayoffsCast (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Json_for_Vec (alloc=1 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Vec.append_move (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.Vec.append_move (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.map_init_first_row (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_init_first_row (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_init_first_row (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+== buffers anvil-chorus
+ALLOC: allocs 11.81M  bytes 1718.3MiB (152.6 B/alloc)  buf-copies 1.13M  runtime-sites=60  static-relocs=60
+RUNTIME ALLOC SITES (60):
+  943.7MiB  1728305x  elem=72B  mana-engine:mana.castable (engine.blood:423)  <- mana_engine_mana.castable
+  230.1MiB  3586971x  elem=8B  mana-engine:mana.sources (pay.blood:91)  <- mana.sources
+  170.0MiB  2604826x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.pay
+  145.3MiB  835062x  elem=32B  std.Vec.with_capacity (std/vec.blood:172)  <- std.sort.sort_by_key_5b62230d8bdb8f145cab204d73a6402eb5a75e029a0
+  68.7MiB  1126157x  elem=8B  mana-engine:mana.pay (pay.blood:33)  <- mana_engine_mana.pay
+  64.1MiB  1126157x  elem=8B  clone<Buf_u64> (buffers/pay.blood:57)  <- mana_engine_mana.pay_symbols
+  40.0MiB  3840x  elem=8B  std.Vec.push (std/vec.blood:247)  <- std.Map.push_entry  [via mana_engine_mana.ManaEngine.run_simulation]
+  34.0MiB  778026x  elem=8B  std.slice.to_vec (std/slice.blood:2439)  <- std.Vec.slice  [via mana_engine_mana.pay]
+  12.0MiB  2x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  4.0MiB  8x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  2.0MiB  192x  elem=8B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:509)  <- mana_engine_mana.ManaEngine.run_simulation
+  758.3KiB  288x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  688.8KiB  9280x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  560.8KiB  96x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  381.0KiB  384x  elem=24B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  354.8KiB  96x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  147.0KiB  1107x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+  120.5KiB  64x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_684e142f704822d4923e37e62fc9d111ddd0895e14300c09b5e5
+  70.3KiB  1125x  elem=4B  std.map_init_first_index (std/map.blood:153)
+  65.5KiB  931x  elem=16B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.symbols_of
+  65.5KiB  931x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  64.1KiB  16x  elem=952B  mana-engine:mana.answer (main.blood:57)  <- mana_engine_mana.answer_9c7a2ae1a6698bd004b6f19fdb1b369f9d5547f7
+  60.3KiB  32x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_7f459c3d722feb388bdd4d52e90a478def8794674dabbae1ae54
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  33.5KiB  131x  elem=4B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_finish
+  32.6KiB  96x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  32.1KiB  16x  elem=24B  clone<Buf_Str> (buffers/ids.blood:40)  <- std.Map.keys  [via mana.ids.Names.of]
+  31.5KiB  348x  elem=1B  clone<Str>
+  31.5KiB  99x  elem=4B  std.reindex_index (std/map/table.blood:207)  <- std.reindex_finish
+  31.4KiB  82x  elem=24B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_a44b7da8f8530a4f8bc7b05e7556cd2f81afd29f0
+  29.1KiB  931x  elem=1B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_7b8e58dc9a5766d10ee4edcd1d80ad876b697bdc6
+  27.6KiB  448x  elem=1B  clone<Str> (buffers/engine.blood:235)  <- mana_engine_mana.has_land_back
+  27.6KiB  448x  elem=1B  clone<Str> (buffers/engine.blood:247)  <- mana_engine_mana.ManaEngine.is_land
+  27.6KiB  1x  elem=1B  std.bytes.Bytes.with_capacity (std/bytes.blood:46)  <- std.read_to_end
+  24.1KiB  16x  elem=288B  mana-engine:mana.Record.new (record.blood:42)  <- mana_engine_mana.Record.new
+  23.2KiB  2x  elem=184B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_9458cc008a95d2a7a5e04bd14d252589b941a637996dc76cf9b5
+  21.8KiB  931x  elem=8B  std.map_init_first_index (std/map.blood:156)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  12.6KiB  33x  elem=24B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_80a9f7f6350ce1fd596bf0de76b65b45457a61e99
+  12.1KiB  16x  elem=152B  mana-engine:mana.Points.add (scratch.blood:67)  <- mana_engine_mana.Points.add
+  11.4KiB  41x  elem=1B  std.unescape_body_buf_with (std/json.blood:420)  <- std.unescape_str_body_with
+  10.0KiB  176x  elem=1B  clone<Str> (buffers/engine.blood:368)  <- mana.check_type_lines
+  10.0KiB  176x  elem=1B  clone<Str> (buffers/ids.blood:35)  <- mana.ids.Names.of
+  10.0KiB  176x  elem=1B  mana-engine:mana.ids.Names.of (ids.blood:45)  <- mana.ids.Names.of
+  8.5KiB  64x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_7f172ddbaba5fb4dadc1c967a2136d94d12cc2c5dbc514188c5b
+  8.5KiB  99x  elem=8B  std.reindex_index (std/map/table.blood:206)  <- std.reindex_finish
+  7.8KiB  113x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via mana_engine_mana.Points.add]
+  6.5KiB  208x  elem=8B  clone<Buf_u64> (buffers/tables.blood:61)  <- std.Map.get_cloned  [via mana.Tables.new]
+  6.1KiB  16x  elem=24B  clone<Buf_Str> (buffers/engine.blood:444)  <- std.Map.keys  [via mana_engine_mana.ManaEngine.run_simulation]
+  6.0KiB  6x  elem=24B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_7751af0cb25180dda61688a344eb4bfa893a0215872cacb  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  5.2KiB  51x  elem=24B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_7751af0cb25180dda61688a344eb4bfa893a0215872cacb  [via mana_engine_mana.wire.Json_for_Card_da3a03d9a8b549aa83255431bb9c]
+  4.8KiB  64x  elem=1B  mana-engine:mana.ids.Names.numbered (ids.blood:57)  <- mana_engine_mana.ids.Names.numbered
+  4.5KiB  64x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put  [via mana_engine_mana.counts]
+  4.3KiB  36x  elem=1B  std.get_str_quoted (std/json.blood:529)  <- std.json.get_str  [via mana_engine_mana.wire.Json_for_Card_da3a03d9a8b549aa83255431bb9c]
+  4.0KiB  64x  elem=1B  clone<Str> (buffers/engine.blood:441)  <- mana_engine_mana.ManaEngine.run_simulation
+  3.8KiB  2x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_9458cc008a95d2a7a5e04bd14d252589b941a637996dc76cf9b5
+  3.6KiB  48x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via mana_engine_mana.Game.mana_out]
+  3.5KiB  3x  elem=128B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_db0e0b04d1a383b17fa5a12299c309143dcf8356c4c8a91  [via mana_engine_mana.wire.Json_for_ManaDeck_a1620109b6cb0f2d8832f155]
+  3.3KiB  32x  elem=16B  mana-engine:mana.by_value (engine.blood:355)  <- mana_engine_mana.by_value
+STATIC ALLOC RELOCS (60):
+  mana.ManaEngine.tables_of (alloc=18 copy=1, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  mana.answer (alloc=17 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay (alloc=14 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay_symbols (alloc=8 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Card (alloc=0 copy=7, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.ManaEngine.bottom_cards (alloc=6 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.text.words_views (alloc=6 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.rt.buf_grow_val (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_aligned (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_fast_a16 (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  mana.Game.pool (alloc=4 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Record.new (alloc=4 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  mana.wire.Json_for_Land (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_ManaDeck (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_Rock (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.ensure_str_cold_v (alloc=3 copy=1, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.ensure_str_miss_v (alloc=3 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.map_init_first_index (alloc=4 copy=0, blood$std.rt.buf_alloc_zeroed_buf$abc312a671222604d2557c743369c5d1)
+  mana.ManaEngine.run_simulation (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Points.add (alloc=3 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.counts (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.lists (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Creature (alloc=0 copy=3, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_LandSearch (alloc=0 copy=3, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Map.ensure_default (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.replace_grow (alloc=2 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.rt.buf_regrow_empty_fast (alloc=3 copy=0, blood$std.rt.buf_regrow_empty_miss$486c0d074b02631d0161784296a207d8)
+  std.sort_by_key_idx64 (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  buf_cow<Buf_Str> (alloc=0 copy=2, blood$std.rt.str_clone_val$8548db5de700d38fb14206914ccef549)
+  mana.Dealer.deal (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.cast_rock (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.mana_out (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.play_turn (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Game.put_land (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Tables.new$clos5 (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Tables.new$clos7 (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.by_value (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_BackFace (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_Entry (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_PayoffsCast (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Json_for_Vec (alloc=1 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Vec.append_cloned (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.map_init_first_row (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+== buffers zada-hedron-grinder
+ALLOC: allocs 12.67M  bytes 1818.6MiB (150.6 B/alloc)  buf-copies 1.27M  runtime-sites=60  static-relocs=60
+RUNTIME ALLOC SITES (60):
+  1049.6MiB  1842465x  elem=72B  mana-engine:mana.castable (engine.blood:423)  <- mana_engine_mana.castable
+  249.2MiB  4045152x  elem=8B  mana-engine:mana.sources (pay.blood:91)  <- mana.sources
+  159.9MiB  2570011x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.pay
+  121.0MiB  845094x  elem=32B  std.Vec.with_capacity (std/vec.blood:172)  <- std.sort.sort_by_key_5b62230d8bdb8f145cab204d73a6402eb5a75e029a0
+  77.6MiB  1271067x  elem=8B  mana-engine:mana.pay (pay.blood:33)  <- mana_engine_mana.pay
+  66.4MiB  1271067x  elem=8B  clone<Buf_u64> (buffers/pay.blood:57)  <- mana_engine_mana.pay_symbols
+  40.0MiB  3840x  elem=8B  std.Vec.push (std/vec.blood:247)  <- std.Map.push_entry  [via mana_engine_mana.ManaEngine.run_simulation]
+  32.3MiB  794996x  elem=8B  std.slice.to_vec (std/slice.blood:2439)  <- std.Vec.slice  [via mana_engine_mana.pay]
+  12.0MiB  2x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  4.0MiB  8x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  2.0MiB  192x  elem=8B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:509)  <- mana_engine_mana.ManaEngine.run_simulation
+  758.3KiB  288x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  726.8KiB  9792x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  560.8KiB  96x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  381.0KiB  384x  elem=24B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  354.8KiB  96x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  176.8KiB  1331x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+  120.5KiB  64x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_684e142f704822d4923e37e62fc9d111ddd0895e14300c09b5e5
+  84.0KiB  1344x  elem=4B  std.map_init_first_index (std/map.blood:153)
+  78.9KiB  1122x  elem=16B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.symbols_of
+  78.9KiB  1122x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  64.1KiB  16x  elem=952B  mana-engine:mana.answer (main.blood:57)  <- mana_engine_mana.answer_9c7a2ae1a6698bd004b6f19fdb1b369f9d5547f7
+  60.3KiB  32x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_7f459c3d722feb388bdd4d52e90a478def8794674dabbae1ae54
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  36.0KiB  94x  elem=24B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_a44b7da8f8530a4f8bc7b05e7556cd2f81afd29f0
+  35.1KiB  1122x  elem=1B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_7b8e58dc9a5766d10ee4edcd1d80ad876b697bdc6
+  33.4KiB  130x  elem=4B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_finish
+  32.6KiB  96x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  32.1KiB  16x  elem=24B  clone<Buf_Str> (buffers/ids.blood:40)  <- std.Map.keys  [via mana.ids.Names.of]
+  32.1KiB  16x  elem=128B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_e3398f0121fbd5e54c1e60677fd971ba0352dc16f
+  31.4KiB  98x  elem=4B  std.reindex_index (std/map/table.blood:207)  <- std.reindex_finish
+  27.0KiB  277x  elem=1B  clone<Str>
+  26.9KiB  1x  elem=1B  std.bytes.Bytes.with_capacity (std/bytes.blood:46)  <- std.read_to_end
+  26.3KiB  1122x  elem=8B  std.map_init_first_index (std/map.blood:156)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  24.1KiB  16x  elem=288B  mana-engine:mana.Record.new (record.blood:42)  <- mana_engine_mana.Record.new
+  23.2KiB  2x  elem=184B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_9458cc008a95d2a7a5e04bd14d252589b941a637996dc76cf9b5
+  21.1KiB  336x  elem=1B  clone<Str> (buffers/engine.blood:235)  <- mana_engine_mana.has_land_back
+  21.1KiB  336x  elem=1B  clone<Str> (buffers/engine.blood:247)  <- mana_engine_mana.ManaEngine.is_land
+  12.6KiB  33x  elem=24B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_80a9f7f6350ce1fd596bf0de76b65b45457a61e99
+  12.1KiB  16x  elem=152B  mana-engine:mana.Points.add (scratch.blood:67)  <- mana_engine_mana.Points.add
+  10.9KiB  45x  elem=1B  std.unescape_body_buf_with (std/json.blood:420)  <- std.unescape_str_body_with
+  9.0KiB  144x  elem=1B  clone<Str> (buffers/engine.blood:368)  <- mana.check_type_lines
+  9.0KiB  144x  elem=1B  clone<Str> (buffers/ids.blood:35)  <- mana.ids.Names.of
+  9.0KiB  144x  elem=1B  mana-engine:mana.ids.Names.of (ids.blood:45)  <- mana.ids.Names.of
+  8.7KiB  129x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via mana_engine_mana.Points.add]
+  8.5KiB  64x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_7f172ddbaba5fb4dadc1c967a2136d94d12cc2c5dbc514188c5b
+  8.4KiB  98x  elem=8B  std.reindex_index (std/map/table.blood:206)  <- std.reindex_finish
+  6.2KiB  61x  elem=24B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_7751af0cb25180dda61688a344eb4bfa893a0215872cacb  [via mana_engine_mana.wire.Json_for_Card_da3a03d9a8b549aa83255431bb9c]
+  6.0KiB  6x  elem=24B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_7751af0cb25180dda61688a344eb4bfa893a0215872cacb  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  5.6KiB  80x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put  [via mana_engine_mana.counts]
+  5.5KiB  176x  elem=8B  clone<Buf_u64> (buffers/tables.blood:61)  <- std.Map.get_cloned  [via mana.Tables.new]
+  4.8KiB  64x  elem=1B  mana-engine:mana.ids.Names.numbered (ids.blood:57)  <- mana_engine_mana.ids.Names.numbered
+  4.1KiB  16x  elem=24B  clone<Buf_Str> (buffers/engine.blood:444)  <- std.Map.keys  [via mana_engine_mana.ManaEngine.run_simulation]
+  3.9KiB  34x  elem=1B  std.get_str_quoted (std/json.blood:529)  <- std.json.get_str  [via mana_engine_mana.wire.Json_for_Card_da3a03d9a8b549aa83255431bb9c]
+  3.8KiB  2x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_9458cc008a95d2a7a5e04bd14d252589b941a637996dc76cf9b5
+  3.5KiB  3x  elem=128B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_db0e0b04d1a383b17fa5a12299c309143dcf8356c4c8a91  [via mana_engine_mana.wire.Json_for_ManaDeck_a1620109b6cb0f2d8832f155]
+  3.3KiB  32x  elem=16B  mana-engine:mana.by_value (engine.blood:355)  <- mana_engine_mana.by_value
+  3.1KiB  32x  elem=1B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_7f459c3d722feb388bdd4d52e90a478def8794674dabbae1ae54
+STATIC ALLOC RELOCS (60):
+  mana.ManaEngine.tables_of (alloc=18 copy=1, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  mana.answer (alloc=17 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay (alloc=14 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay_symbols (alloc=8 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Card (alloc=0 copy=7, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.ManaEngine.bottom_cards (alloc=6 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.text.words_views (alloc=6 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.rt.buf_grow_val (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_aligned (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_fast_a16 (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  mana.Game.pool (alloc=4 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Record.new (alloc=4 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  mana.wire.Json_for_Land (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_ManaDeck (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_Rock (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.ensure_str_cold_v (alloc=3 copy=1, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.ensure_str_miss_v (alloc=3 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.map_init_first_index (alloc=4 copy=0, blood$std.rt.buf_alloc_zeroed_buf$abc312a671222604d2557c743369c5d1)
+  mana.ManaEngine.run_simulation (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Points.add (alloc=3 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.counts (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.lists (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Creature (alloc=0 copy=3, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_LandSearch (alloc=0 copy=3, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Map.ensure_default (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.replace_grow (alloc=2 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.rt.buf_regrow_empty_fast (alloc=3 copy=0, blood$std.rt.buf_regrow_empty_miss$486c0d074b02631d0161784296a207d8)
+  std.sort_by_key_idx64 (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  buf_cow<Buf_Str> (alloc=0 copy=2, blood$std.rt.str_clone_val$8548db5de700d38fb14206914ccef549)
+  mana.Dealer.deal (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.cast_rock (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.mana_out (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.play_turn (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Game.put_land (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Tables.new$clos5 (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Tables.new$clos7 (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.by_value (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_BackFace (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_Entry (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_PayoffsCast (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Json_for_Vec (alloc=1 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Vec.append_cloned (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.map_init_first_row (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+== buffers broodfire-hatchery
+ALLOC: allocs 13.65M  bytes 1938.0MiB (148.8 B/alloc)  buf-copies 1.37M  runtime-sites=60  static-relocs=60
+RUNTIME ALLOC SITES (60):
+  988.3MiB  1781225x  elem=72B  mana-engine:mana.castable (engine.blood:423)  <- mana_engine_mana.castable
+  306.6MiB  5018715x  elem=8B  mana-engine:mana.sources (pay.blood:91)  <- mana.sources
+  172.0MiB  2661892x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.pay
+  129.1MiB  750285x  elem=32B  std.Vec.with_capacity (std/vec.blood:172)  <- std.sort.sort_by_key_5b62230d8bdb8f145cab204d73a6402eb5a75e029a0
+  120.1MiB  11520x  elem=8B  std.Vec.push (std/vec.blood:247)  <- std.Map.push_entry  [via mana_engine_mana.ManaEngine.run_simulation]
+  76.2MiB  1248902x  elem=8B  mana-engine:mana.pay (pay.blood:33)  <- mana_engine_mana.pay
+  70.8MiB  1248902x  elem=8B  clone<Buf_u64> (buffers/pay.blood:57)  <- mana_engine_mana.pay_symbols
+  31.7MiB  775633x  elem=8B  std.slice.to_vec (std/slice.blood:2439)  <- std.Vec.slice  [via mana_engine_mana.pay]
+  28.0MiB  3x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  4.0MiB  8x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  3.7MiB  120676x  elem=8B  clone<Buf_u64> (buffers/engine.blood:423)  <- mana_engine_mana.castable
+  2.0MiB  192x  elem=8B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:509)  <- mana_engine_mana.ManaEngine.run_simulation
+  831.3KiB  11200x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  820.3KiB  12610x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.pay_symbols
+  758.3KiB  288x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  560.8KiB  96x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  381.0KiB  384x  elem=24B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  354.8KiB  96x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  185.3KiB  1395x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+  132.6KiB  80x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_684e142f704822d4923e37e62fc9d111ddd0895e14300c09b5e5
+  86.4KiB  1382x  elem=4B  std.map_init_first_index (std/map.blood:153)
+  76.5KiB  1059x  elem=16B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.symbols_of
+  72.2KiB  1027x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  64.1KiB  16x  elem=952B  mana-engine:mana.answer (main.blood:57)  <- mana_engine_mana.answer_9c7a2ae1a6698bd004b6f19fdb1b369f9d5547f7
+  60.3KiB  32x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_7f459c3d722feb388bdd4d52e90a478def8794674dabbae1ae54
+  48.1KiB  16x  elem=24B  clone<Buf_Str> (buffers/ids.blood:40)  <- std.Map.keys  [via mana.ids.Names.of]
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  37.1KiB  97x  elem=24B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_80a9f7f6350ce1fd596bf0de76b65b45457a61e99
+  36.3KiB  149x  elem=4B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_finish
+  34.3KiB  117x  elem=4B  std.reindex_index (std/map/table.blood:207)  <- std.reindex_finish
+  33.1KiB  1059x  elem=1B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_7b8e58dc9a5766d10ee4edcd1d80ad876b697bdc6
+  32.6KiB  96x  elem=8B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  31.9KiB  1x  elem=1B  std.bytes.Bytes.with_capacity (std/bytes.blood:46)  <- std.read_to_end
+  31.8KiB  83x  elem=24B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_a44b7da8f8530a4f8bc7b05e7556cd2f81afd29f0
+  26.5KiB  239x  elem=1B  clone<Str>
+  24.1KiB  16x  elem=288B  mana-engine:mana.Record.new (record.blood:42)  <- mana_engine_mana.Record.new
+  24.1KiB  1027x  elem=8B  std.map_init_first_index (std/map.blood:156)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  23.2KiB  2x  elem=184B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_9458cc008a95d2a7a5e04bd14d252589b941a637996dc76cf9b5
+  20.6KiB  320x  elem=1B  clone<Str> (buffers/engine.blood:235)  <- mana_engine_mana.has_land_back
+  20.6KiB  320x  elem=1B  clone<Str> (buffers/engine.blood:247)  <- mana_engine_mana.ManaEngine.is_land
+  14.0KiB  448x  elem=8B  clone<Buf_u64> (buffers/tables.blood:61)  <- std.Map.get_cloned  [via mana.Tables.new]
+  13.4KiB  57x  elem=1B  std.unescape_body_buf_with (std/json.blood:420)  <- std.unescape_str_body_with
+  12.1KiB  16x  elem=24B  clone<Buf_Str> (buffers/engine.blood:444)  <- std.Map.keys  [via mana_engine_mana.ManaEngine.run_simulation]
+  12.1KiB  16x  elem=152B  mana-engine:mana.Points.add (scratch.blood:67)  <- mana_engine_mana.Points.add
+  9.3KiB  117x  elem=8B  std.reindex_index (std/map/table.blood:206)  <- std.reindex_finish
+  9.3KiB  143x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via mana_engine_mana.Points.add]
+  9.0KiB  128x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put  [via mana_engine_mana.counts]
+  8.5KiB  64x  elem=8B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_7f172ddbaba5fb4dadc1c967a2136d94d12cc2c5dbc514188c5b
+  8.1KiB  16x  elem=128B  mana-engine:mana.ManaDeck.parse_mana_cost (cost.blood:115)  <- mana_engine_mana.ManaDeck.parse_mana_cost
+  7.5KiB  4x  elem=128B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_db0e0b04d1a383b17fa5a12299c309143dcf8356c4c8a91  [via mana_engine_mana.wire.Json_for_ManaDeck_a1620109b6cb0f2d8832f155]
+  7.5KiB  4x  elem=24B  std.buf.reserve (std/vec.blood:42)  <- std.reindex_8fb67b9a83f887ca68558990559889732e4f7b5ccb80222522ff
+  7.0KiB  112x  elem=1B  clone<Str> (buffers/engine.blood:368)  <- mana.check_type_lines
+  7.0KiB  112x  elem=1B  clone<Str> (buffers/ids.blood:35)  <- mana.ids.Names.of
+  7.0KiB  112x  elem=1B  mana-engine:mana.ids.Names.of (ids.blood:45)  <- mana.ids.Names.of
+  6.8KiB  96x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put  [via mana_engine_mana.lists]
+  6.0KiB  6x  elem=24B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_7751af0cb25180dda61688a344eb4bfa893a0215872cacb  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  5.1KiB  50x  elem=24B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_7751af0cb25180dda61688a344eb4bfa893a0215872cacb  [via mana_engine_mana.wire.Json_for_Card_da3a03d9a8b549aa83255431bb9c]
+  4.8KiB  68x  elem=16B  std.Vec.with_capacity (std/vec.blood:172)  <- std.text.words_views
+STATIC ALLOC RELOCS (60):
+  mana.ManaEngine.tables_of (alloc=18 copy=1, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  mana.answer (alloc=17 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay (alloc=14 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.pay_symbols (alloc=8 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Card (alloc=0 copy=7, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.ManaEngine.bottom_cards (alloc=6 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.text.words_views (alloc=6 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.rt.buf_grow_val (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_aligned (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_fast_a16 (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  mana.Game.pool (alloc=4 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Record.new (alloc=4 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  mana.wire.Json_for_Land (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_ManaDeck (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_Rock (alloc=0 copy=4, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.ensure_str_cold_v (alloc=3 copy=1, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.ensure_str_miss_v (alloc=3 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.map_init_first_index (alloc=4 copy=0, blood$std.rt.buf_alloc_zeroed_buf$abc312a671222604d2557c743369c5d1)
+  mana.ManaEngine.run_simulation (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Points.add (alloc=3 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.counts (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.lists (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_Creature (alloc=0 copy=3, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_LandSearch (alloc=0 copy=3, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Map.ensure_default (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  std.Map.put (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.map_commit_home (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.replace_grow (alloc=2 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.rt.buf_regrow_empty_fast (alloc=3 copy=0, blood$std.rt.buf_regrow_empty_miss$486c0d074b02631d0161784296a207d8)
+  std.sort_by_key_idx64 (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  buf_cow<Buf_Str> (alloc=0 copy=2, blood$std.rt.str_clone_val$8548db5de700d38fb14206914ccef549)
+  mana.Dealer.deal (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.cast_rock (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.mana_out (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Game.play_turn (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Game.put_land (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  mana.Tables.new$clos5 (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.Tables.new$clos7 (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.by_value (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  mana.wire.Json_for_BackFace (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_Entry (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  mana.wire.Json_for_PayoffsCast (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Json_for_Vec (alloc=1 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Vec.append_cloned (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.map_init_first_row (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+exit 0

@@ -1,0 +1,103 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/shared.py uv run python $WORK/shared.py . $WORK/shared
+Settings: blood check of five one-place edits of a scratch copy of engine-1b/ (the threads source); the last is the control. The script is below.
+--- output
+Tue Dec 29 17:13:38 UTC 2026
+load averages: 21.37 18.85 20.26
+--- shared.py
+"""python shared.py REPO FOLDER: one thing that chunks of several threads would change together, in a copy of engine-1b/, and what the compiler says."""
+import os, shutil, subprocess, sys
+from pathlib import Path
+src, work = Path(sys.argv[1]).resolve() / "experiments/blood-engine/engine-1b", Path(sys.argv[2])
+GIVEN = "        let given = std.tasks.for_n_bounded(chunks, threads, { index => try play(playing, index) })\n"
+CLOSURE = "        let given = std.tasks.for_n_bounded(chunks, threads, { index =>\n%s            try play(playing, index)\n        })\n"
+EDITS = {
+ "a scratch": "        let shared = Scratch.new()\n" + CLOSURE % "            shared.in_hand.clear()\n",
+ "a dealer": "        let shared = Dealer.new(playing.request.chunks[0].deals)\n" + CLOSURE % "            let _ = try shared.deal([], [])\n",
+ "a count of chunks": "        let shared: u64 = 0\n" + CLOSURE % "            shared += 1\n",
+ "the pieces of the answer": CLOSURE % "            pieces.push(\"\")\n",
+ "control, a list of each chunk's own": CLOSURE % "            let own: Vec<u64> = []\n            own.push(index)\n",
+}
+env = {**os.environ, "BLOOD_CACHE_DIR": os.path.expanduser("~/.blood/cache"), "BLOOD_TOOLCHAIN_AUTO": "0"}
+for name, new in EDITS.items():
+    d = work / name.replace(" ", "-").replace(",", "").replace("'", ""); shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(src, d, ignore=shutil.ignore_patterns("build"))
+    text = (d / "main.blood").read_text(); assert text.count(GIVEN) == 1
+    (d / "main.blood").write_text(text.replace(GIVEN, new))
+    done = subprocess.run([os.path.expanduser("~/.blood/bin/blood"), "check"], cwd=d, capture_output=True, text=True, env=env)
+    print(f"== {name}: exit {done.returncode}\n{new}\n{(done.stdout + done.stderr).strip()[:1500]}\n")
+--- run
+== a scratch: exit 1
+        let shared = Scratch.new()
+        let given = std.tasks.for_n_bounded(chunks, threads, { index =>
+            shared.in_hand.clear()
+            try play(playing, index)
+        })
+
+[access] rejected worker_violation: parallel callbacks can only read captures: pass the data workers need and keep pinned state on the caller. Generic captures and direct fork views must be Shareable; values moved across threads must be Portable (mana-engine:mana.answer) at main.blood:95:21 (expr 65)
+  --> main.blood:95:21
+   |
+95 |         let given = std.tasks.for_n_bounded(chunks, threads, { index =>
+96 |             shared.in_hand.clear()
+97 |             try play(playing, index)
+98 |         })
+error: 1 definition(s) refused
+
+== a dealer: exit 1
+        let shared = Dealer.new(playing.request.chunks[0].deals)
+        let given = std.tasks.for_n_bounded(chunks, threads, { index =>
+            let _ = try shared.deal([], [])
+            try play(playing, index)
+        })
+
+[access] rejected worker_violation: parallel callbacks can only read captures: pass the data workers need and keep pinned state on the caller. Generic captures and direct fork views must be Shareable; values moved across threads must be Portable (mana-engine:mana.answer) at main.blood:95:21 (expr 71)
+  --> main.blood:95:21
+   |
+95 |         let given = std.tasks.for_n_bounded(chunks, threads, { index =>
+96 |             let _ = try shared.deal([], [])
+97 |             try play(playing, index)
+98 |         })
+error: 1 definition(s) refused
+
+== a count of chunks: exit 1
+        let shared: u64 = 0
+        let given = std.tasks.for_n_bounded(chunks, threads, { index =>
+            shared += 1
+            try play(playing, index)
+        })
+
+[access] rejected worker_violation: parallel callbacks can only read captures: pass the data workers need and keep pinned state on the caller. Generic captures and direct fork views must be Shareable; values moved across threads must be Portable (mana-engine:mana.answer) at main.blood:95:21 (expr 65)
+  --> main.blood:95:21
+   |
+95 |         let given = std.tasks.for_n_bounded(chunks, threads, { index =>
+96 |             shared += 1
+97 |             try play(playing, index)
+98 |         })
+error: 1 definition(s) refused
+
+== the pieces of the answer: exit 1
+        let given = std.tasks.for_n_bounded(chunks, threads, { index =>
+            pieces.push("")
+            try play(playing, index)
+        })
+
+[access] rejected worker_violation: parallel callbacks can only read captures: pass the data workers need and keep pinned state on the caller. Generic captures and direct fork views must be Shareable; values moved across threads must be Portable (mana-engine:mana.answer) at main.blood:94:21 (expr 63)
+  --> main.blood:94:21
+   |
+94 |         let given = std.tasks.for_n_bounded(chunks, threads, { index =>
+95 |             pieces.push("")
+96 |             try play(playing, index)
+97 |         })
+error: 1 definition(s) refused
+
+== control, a list of each chunk's own: exit 0
+        let given = std.tasks.for_n_bounded(chunks, threads, { index =>
+            let own: Vec<u64> = []
+            own.push(index)
+            try play(playing, index)
+        })
+
+ok: check
+
+exit 0
+Tue Dec 29 17:13:40 UTC 2026
+load averages: 20.94 18.80 20.23

@@ -1,0 +1,345 @@
+Command, zsh, from the repository root, R=experiments/blood-engine/bench/results: uv run python -B $R/goldfish_step4_scripts/summary.py $R/goldfish_compare_step4_anvil_run1.json+$R/goldfish_compare_step4_anvil_run2.json $R/goldfish_compare_step4_zada_run1.json+$R/goldfish_compare_step4_zada_run2.json $R/goldfish_compare_step3_broodfire_run4.json $R/goldfish_compare_run4.json $R/goldfish_compare_run6.json $R/goldfish_compare_run4.json,$R/goldfish_compare_step4_anvil_run1.json+$R/goldfish_compare_step4_anvil_run2.json $R/goldfish_compare_run6.json,$R/goldfish_compare_step4_zada_run1.json+$R/goldfish_compare_step4_zada_run2.json
+Settings: reads the samples of seven runs; the two runs of a deck on broodfire-2 pooled; nothing is timed
+Thu Dec 31 11:10:06 UTC 2026
+11:10  up 14 days,  2:10, 13 users, load averages: 12.99 17.89 19.83
+
+## goldfish_compare_step4_anvil_run1 + goldfish_compare_step4_anvil_run2, one_core, 20 rounds, load 12.4 to 31.4 before a sample
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 23.04 (18.53 to 29.79) | 15.36 (12.48 to 17.47) | 0.180 (0.155 to 0.195) | 0.212 (0.191 to 0.238) |
+| over pinned | | 1.49x (1.21x to 2.28x) | 129x (104x to 189x) | 104x (84.0x to 147x) |
+| over patched | | | 84.8x (79.4x to 94.2x) | 68.7x (62.0x to 78.3x) |
+| End to end, CPU s | 23.04 (18.53 to 29.80) | 15.37 (12.48 to 17.47) | 0.920 (0.780 to 1.033) | 2.227 (1.939 to 2.473) |
+| over pinned | | 1.49x (1.21x to 2.28x) | 24.6x (20.1x to 38.1x) | 10.0x (8.25x to 14.6x) |
+| over patched | | | 16.5x (15.2x to 18.2x) | 6.76x (6.25x to 7.36x) |
+| End to end, wall s | 26.36 (18.56 to 44.96) | 17.79 (12.53 to 29.15) | 1.012 (0.781 to 2.098) | 2.441 (1.940 to 4.803) |
+| over pinned | | 1.47x (-1.13x to 3.41x) | 24.3x (14.9x to 57.3x) | 9.52x (6.27x to 21.7x) |
+| over patched | | | 16.3x (13.9x to 24.9x) | 6.53x (5.51x to 10.3x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 67.2 (65.4 to 71.9) | 69.3 (52.1 to 73.6) | 108.9 (106.9 to 113.0) | 168.4 (152.9 to 173.3) |
+| over pinned | | -1.03x (-1.12x to 1.30x) | -1.62x (-1.69x to -1.49x) | -2.48x (-2.58x to -2.25x) |
+| over patched | | | -1.56x (-2.17x to -1.47x) | -2.39x (-2.94x to -2.30x) |
+| Peak memory of what plays, MiB | 54.0 (50.8 to 59.7) | 56.0 (50.1 to 59.6) | 11.3 (10.1 to 12.9) | 38.0 (36.9 to 39.0) |
+| over pinned | | 1.00x (-1.17x to 1.09x) | 4.71x (4.02x to 5.45x) | 1.43x (1.34x to 1.60x) |
+| over patched | | | 5.01x (4.05x to 5.72x) | 1.49x (1.30x to 1.61x) |
+
+shuffled, over pinned and patched: engine_cpu_s 129x and 85x (129x, 84.8x), by the sides' medians 128x, 85.4x; end_to_end_cpu_s 25x and 17x (24.6x, 16.5x), by the sides' medians 25.0x, 16.7x; end_to_end_wall_s 24x and 16x (24.3x, 16.3x), by the sides' medians 26.0x, 17.6x; end_to_end_peak_mib -1.6x and -1.6x (-1.62x, -1.56x), by the sides' medians -1.62x, -1.57x; peak_mib 4.7x and 5.0x (4.71x, 5.01x), by the sides' medians 4.76x, 4.93x
+shuffled: Python's part of the CPU time end to end: 81%, 80.7% (79.5% to 81.8%), s 0.744 (0.623 to 0.845)
+recorded, over pinned and patched: engine_cpu_s 104x and 69x (104x, 68.7x), by the sides' medians 109x, 72.4x; end_to_end_cpu_s 10x and 6.8x (10.0x, 6.76x), by the sides' medians 10.3x, 6.90x; end_to_end_wall_s 9.5x and 6.5x (9.52x, 6.53x), by the sides' medians 10.8x, 7.29x; end_to_end_peak_mib -2.5x and -2.4x (-2.48x, -2.39x), by the sides' medians -2.51x, -2.43x; peak_mib 1.4x and 1.5x (1.43x, 1.49x), by the sides' medians 1.42x, 1.47x
+recorded: Python's part of the CPU time end to end: 90%, 90.3% (89.8% to 90.7%), s 2.015 (1.746 to 2.236)
+together, wall end to end, all rounds: 20, load 12.4 to 31.4; shuffled over pinned 24.3x (14.9x to 57.3x), over patched 16.3x (13.9x to 24.9x), quoted 24x and 16x (24.3x, 16.3x); recorded over pinned 9.52x (6.27x to 21.7x), over patched 6.53x (5.51x to 10.3x), quoted 9.5x and 6.5x (9.52x, 6.53x)
+together, wall end to end, quiet rounds: 2, load 12.4 to 13.8; shuffled over pinned 26.0x (25.7x to 26.3x), over patched 16.3x (14.9x to 17.8x), quoted 26x and 16x (26.0x, 16.3x); recorded over pinned 10.6x (10.6x to 10.6x), over patched 6.69x (6.17x to 7.20x), quoted 11x and 6.7x (10.6x, 6.69x)
+goldfish_compare_step4_anvil_run1, wall end to end, all rounds: 10, load 12.4 to 29.4; shuffled over pinned 22.9x (14.9x to 57.3x), over patched 16.3x (13.9x to 24.9x), quoted 23x and 16x (22.9x, 16.3x); recorded over pinned 9.20x (6.27x to 21.7x), over patched 6.30x (6.06x to 10.3x), quoted 9.2x and 6.3x (9.20x, 6.30x)
+goldfish_compare_step4_anvil_run1, wall end to end, quiet rounds: 1, load 12.9 to 13.5; shuffled over pinned 25.7x (25.7x to 25.7x), over patched 14.9x (14.9x to 14.9x), quoted 26x and 15x (25.7x, 14.9x); recorded over pinned 10.6x (10.6x to 10.6x), over patched 6.17x (6.17x to 6.17x), quoted 11x and 6.2x (10.6x, 6.17x)
+goldfish_compare_step4_anvil_run2, wall end to end, all rounds: 10, load 12.4 to 31.4; shuffled over pinned 26.1x (17.4x to 32.2x), over patched 16.3x (15.2x to 20.2x), quoted 26x and 16x (26.1x, 16.3x); recorded over pinned 9.87x (8.12x to 13.1x), over patched 6.91x (5.51x to 8.77x), quoted 9.9x and 6.9x (9.87x, 6.91x)
+goldfish_compare_step4_anvil_run2, wall end to end, quiet rounds: 1, load 12.4 to 13.8; shuffled over pinned 26.3x (26.3x to 26.3x), over patched 17.8x (17.8x to 17.8x), quoted 26x and 18x (26.3x, 17.8x); recorded over pinned 10.6x (10.6x to 10.6x), over patched 7.20x (7.20x to 7.20x), quoted 11x and 7.2x (10.6x, 7.20x)
+
+## goldfish_compare_step4_anvil_run1 + goldfish_compare_step4_anvil_run2, processes, 20 rounds, load 11.5 to 29.5 before a sample
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 26.77 (25.03 to 28.77) | 18.42 (17.57 to 19.98) | 0.220 (0.189 to 0.244) | 0.243 (0.224 to 0.286) |
+| over pinned | | 1.46x (1.37x to 1.53x) | 123x (115x to 142x) | 109x (94.3x to 120x) |
+| over patched | | | 84.0x (77.9x to 95.6x) | 75.5x (65.6x to 81.8x) |
+| End to end, CPU s | 26.77 (25.03 to 28.78) | 18.42 (17.57 to 19.99) | 1.285 (1.127 to 1.471) | 2.520 (2.367 to 2.925) |
+| over pinned | | 1.46x (1.37x to 1.53x) | 20.6x (18.6x to 23.7x) | 10.4x (9.02x to 11.3x) |
+| over patched | | | 14.4x (13.1x to 16.1x) | 7.06x (6.26x to 7.74x) |
+| End to end, wall s | 2.392 (1.853 to 4.636) | 1.797 (1.321 to 3.133) | 1.105 (0.926 to 1.343) | 2.282 (2.118 to 2.940) |
+| over pinned | | 1.44x (-1.12x to 2.11x) | 2.43x (1.63x to 4.18x) | 1.06x (-1.32x to 1.80x) |
+| over patched | | | 1.63x (1.33x to 2.82x) | -1.34x (-1.71x to 1.37x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 768.7 (767.0 to 771.6) | 762.4 (760.3 to 763.7) | 152.0 (149.4 to 156.5) | 203.8 (198.0 to 211.8) |
+| over pinned | | 1.01x (1.00x to 1.01x) | 5.05x (4.91x to 5.15x) | 3.77x (3.64x to 3.90x) |
+| over patched | | | 5.02x (4.87x to 5.10x) | 3.74x (3.60x to 3.85x) |
+| Peak memory of what plays, MiB | 703.5 (702.3 to 704.6) | 697.1 (695.6 to 698.3) | 58.8 (57.9 to 60.5) | 81.4 (80.1 to 83.4) |
+| over pinned | | 1.01x (1.01x to 1.01x) | 12.0x (11.6x to 12.2x) | 8.64x (8.43x to 8.78x) |
+| over patched | | | 11.9x (11.5x to 12.0x) | 8.56x (8.36x to 8.70x) |
+
+shuffled, over pinned and patched: engine_cpu_s 123x and 84x (123x, 84.0x), by the sides' medians 122x, 83.8x; end_to_end_cpu_s 21x and 14x (20.6x, 14.4x), by the sides' medians 20.8x, 14.3x; end_to_end_wall_s 2.4x and 1.6x (2.43x, 1.63x), by the sides' medians 2.16x, 1.63x; end_to_end_peak_mib 5.1x and 5.0x (5.05x, 5.02x), by the sides' medians 5.06x, 5.02x; peak_mib 12x and 12x (12.0x, 11.9x), by the sides' medians 12.0x, 11.9x
+shuffled: Python's part of the CPU time end to end: 83%, 83.1% (82.2% to 84.1%), s 1.065 (0.938 to 1.228)
+recorded, over pinned and patched: engine_cpu_s 109x and 75x (109x, 75.5x), by the sides' medians 110x, 75.7x; end_to_end_cpu_s 10x and 7.1x (10.4x, 7.06x), by the sides' medians 10.6x, 7.31x; end_to_end_wall_s 1.1x and -1.3x (1.06x, -1.34x), by the sides' medians 1.05x, -1.27x; end_to_end_peak_mib 3.8x and 3.7x (3.77x, 3.74x), by the sides' medians 3.77x, 3.74x; peak_mib 8.6x and 8.6x (8.64x, 8.56x), by the sides' medians 8.64x, 8.56x
+recorded: Python's part of the CPU time end to end: 91%, 90.5% (90.0% to 90.8%), s 2.281 (2.143 to 2.649)
+together, wall end to end, all rounds: 20, load 11.5 to 29.5; shuffled over pinned 2.43x (1.63x to 4.18x), over patched 1.63x (1.33x to 2.82x), quoted 2.4x and 1.6x (2.43x, 1.63x); recorded over pinned 1.06x (-1.32x to 1.80x), over patched -1.34x (-1.71x to 1.37x), quoted 1.1x and -1.3x (1.06x, -1.34x)
+together, wall end to end, quiet rounds: 10, load 11.5 to 17.4; shuffled over pinned 2.25x (1.63x to 3.88x), over patched 1.55x (1.38x to 2.53x), quoted 2.3x and 1.5x (2.25x, 1.55x); recorded over pinned -1.02x (-1.32x to 1.65x), over patched -1.49x (-1.71x to 1.07x), quoted 1.0x and -1.5x (-1.02x, -1.49x)
+goldfish_compare_step4_anvil_run1, wall end to end, all rounds: 10, load 17.6 to 29.5; shuffled over pinned 2.73x (1.79x to 4.18x), over patched 1.87x (1.33x to 2.82x), quoted 2.7x and 1.9x (2.73x, 1.87x); recorded over pinned 1.22x (-1.16x to 1.80x), over patched -1.22x (-1.58x to 1.37x), quoted 1.2x and -1.2x (1.22x, -1.22x)
+goldfish_compare_step4_anvil_run1, wall end to end, quiet rounds: 0
+goldfish_compare_step4_anvil_run2, wall end to end, all rounds: 10, load 11.5 to 17.4; shuffled over pinned 2.25x (1.63x to 3.88x), over patched 1.55x (1.38x to 2.53x), quoted 2.3x and 1.5x (2.25x, 1.55x); recorded over pinned -1.02x (-1.32x to 1.65x), over patched -1.49x (-1.71x to 1.07x), quoted 1.0x and -1.5x (-1.02x, -1.49x)
+goldfish_compare_step4_anvil_run2, wall end to end, quiet rounds: 10, load 11.5 to 17.4; shuffled over pinned 2.25x (1.63x to 3.88x), over patched 1.55x (1.38x to 2.53x), quoted 2.3x and 1.5x (2.25x, 1.55x); recorded over pinned -1.02x (-1.32x to 1.65x), over patched -1.49x (-1.71x to 1.07x), quoted 1.0x and -1.5x (-1.02x, -1.49x)
+
+## goldfish_compare_step4_zada_run1 + goldfish_compare_step4_zada_run2, one_core, 20 rounds, load 8.0 to 38.9 before a sample
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 43.82 (34.82 to 53.89) | 30.29 (24.19 to 40.07) | 0.347 (0.311 to 0.385) | 0.408 (0.353 to 0.439) |
+| over pinned | | 1.43x (1.01x to 1.86x) | 129x (98.2x to 152x) | 105x (88.2x to 132x) |
+| over patched | | | 85.1x (67.1x to 110x) | 74.9x (60.4x to 91.4x) |
+| End to end, CPU s | 43.82 (34.82 to 53.90) | 30.29 (24.19 to 40.08) | 1.127 (0.971 to 1.312) | 2.730 (2.343 to 3.136) |
+| over pinned | | 1.43x (1.01x to 1.86x) | 39.1x (29.8x to 46.6x) | 16.1x (12.6x to 20.1x) |
+| over patched | | | 26.0x (22.9x to 35.0x) | 11.0x (8.92x to 14.1x) |
+| End to end, wall s | 51.32 (34.93 to 92.15) | 34.79 (24.21 to 71.74) | 1.213 (0.972 to 3.430) | 2.940 (2.345 to 5.993) |
+| over pinned | | 1.43x (-1.25x to 2.19x) | 40.3x (16.7x to 78.1x) | 15.0x (7.37x to 34.7x) |
+| over patched | | | 26.2x (10.7x to 67.2x) | 10.9x (6.14x to 26.1x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 65.8 (59.8 to 72.2) | 66.5 (64.6 to 71.7) | 109.5 (108.0 to 113.8) | 176.9 (165.8 to 179.4) |
+| over pinned | | 1.00x (-1.11x to 1.09x) | -1.66x (-1.84x to -1.53x) | -2.60x (-2.99x to -2.36x) |
+| over patched | | | -1.65x (-1.71x to -1.54x) | -2.66x (-2.74x to -2.40x) |
+| Peak memory of what plays, MiB | 51.1 (49.1 to 58.8) | 51.8 (48.9 to 58.9) | 11.6 (10.7 to 13.0) | 42.4 (41.0 to 43.8) |
+| over pinned | | 1.01x (-1.18x to 1.13x) | 4.47x (3.87x to 5.09x) | 1.22x (1.15x to 1.42x) |
+| over patched | | | 4.60x (3.75x to 4.97x) | 1.23x (1.14x to 1.40x) |
+
+shuffled, over pinned and patched: engine_cpu_s 129x and 85x (129x, 85.1x), by the sides' medians 126x, 87.3x; end_to_end_cpu_s 39x and 26x (39.1x, 26.0x), by the sides' medians 38.9x, 26.9x; end_to_end_wall_s 40x and 26x (40.3x, 26.2x), by the sides' medians 42.3x, 28.7x; end_to_end_peak_mib -1.7x and -1.6x (-1.66x, -1.65x), by the sides' medians -1.67x, -1.65x; peak_mib 4.5x and 4.6x (4.47x, 4.60x), by the sides' medians 4.42x, 4.48x
+shuffled: Python's part of the CPU time end to end: 69%, 69.2% (65.8% to 70.7%), s 0.785 (0.660 to 0.927)
+recorded, over pinned and patched: engine_cpu_s 105x and 75x (105x, 74.9x), by the sides' medians 107x, 74.2x; end_to_end_cpu_s 16x and 11x (16.1x, 11.0x), by the sides' medians 16.1x, 11.1x; end_to_end_wall_s 15x and 11x (15.0x, 10.9x), by the sides' medians 17.5x, 11.8x; end_to_end_peak_mib -2.6x and -2.7x (-2.60x, -2.66x), by the sides' medians -2.69x, -2.66x; peak_mib 1.2x and 1.2x (1.22x, 1.23x), by the sides' medians 1.21x, 1.22x
+recorded: Python's part of the CPU time end to end: 85%, 85.0% (83.9% to 86.0%), s 2.322 (1.990 to 2.697)
+together, wall end to end, all rounds: 20, load 8.0 to 38.9; shuffled over pinned 40.3x (16.7x to 78.1x), over patched 26.2x (10.7x to 67.2x), quoted 40x and 26x (40.3x, 26.2x); recorded over pinned 15.0x (7.37x to 34.7x), over patched 10.9x (6.14x to 26.1x), quoted 15x and 11x (15.0x, 10.9x)
+together, wall end to end, quiet rounds: 7, load 8.0 to 16.3; shuffled over pinned 39.2x (16.7x to 51.6x), over patched 27.6x (16.4x to 34.3x), quoted 39x and 28x (39.2x, 27.6x); recorded over pinned 17.1x (7.44x to 20.1x), over patched 12.0x (7.30x to 13.3x), quoted 17x and 12x (17.1x, 12.0x)
+goldfish_compare_step4_zada_run1, wall end to end, all rounds: 10, load 9.1 to 33.8; shuffled over pinned 41.6x (18.8x to 78.1x), over patched 25.3x (10.7x to 67.2x), quoted 42x and 25x (41.6x, 25.3x); recorded over pinned 16.9x (10.8x to 34.7x), over patched 10.8x (6.14x to 26.1x), quoted 17x and 11x (16.9x, 10.8x)
+goldfish_compare_step4_zada_run1, wall end to end, quiet rounds: 2, load 9.1 to 16.1; shuffled over pinned 46.8x (42.0x to 51.6x), over patched 27.5x (23.4x to 31.7x), quoted 47x and 28x (46.8x, 27.5x); recorded over pinned 19.6x (19.1x to 20.1x), over patched 11.5x (10.6x to 12.3x), quoted 20x and 11x (19.6x, 11.5x)
+goldfish_compare_step4_zada_run2, wall end to end, all rounds: 10, load 8.0 to 38.9; shuffled over pinned 37.6x (16.7x to 51.6x), over patched 28.5x (16.4x to 34.3x), quoted 38x and 28x (37.6x, 28.5x); recorded over pinned 15.0x (7.37x to 20.0x), over patched 11.2x (6.54x to 13.3x), quoted 15x and 11x (15.0x, 11.2x)
+goldfish_compare_step4_zada_run2, wall end to end, quiet rounds: 5, load 8.0 to 16.3; shuffled over pinned 35.9x (16.7x to 51.6x), over patched 27.6x (16.4x to 34.3x), quoted 36x and 28x (35.9x, 27.6x); recorded over pinned 14.9x (7.44x to 20.0x), over patched 12.0x (7.30x to 13.3x), quoted 15x and 12x (14.9x, 12.0x)
+
+## goldfish_compare_step4_zada_run1 + goldfish_compare_step4_zada_run2, processes, 20 rounds, load 15.6 to 51.5 before a sample
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 48.73 (46.18 to 60.12) | 34.56 (32.81 to 42.32) | 0.385 (0.343 to 0.442) | 0.415 (0.383 to 0.487) |
+| over pinned | | 1.41x (1.34x to 1.52x) | 130x (118x to 145x) | 119x (106x to 130x) |
+| over patched | | | 91.3x (85.7x to 100x) | 84.1x (76.1x to 91.0x) |
+| End to end, CPU s | 48.73 (46.18 to 60.13) | 34.57 (32.81 to 42.32) | 1.753 (1.517 to 2.190) | 3.169 (2.905 to 3.909) |
+| over pinned | | 1.41x (1.34x to 1.52x) | 29.2x (25.1x to 32.5x) | 15.4x (13.4x to 17.1x) |
+| over patched | | | 20.1x (18.2x to 22.9x) | 10.9x (9.54x to 12.0x) |
+| End to end, wall s | 4.310 (3.196 to 23.325) | 3.307 (2.363 to 13.502) | 1.360 (1.169 to 2.440) | 2.736 (2.500 to 4.452) |
+| over pinned | | 1.41x (-1.07x to 1.98x) | 3.26x (2.68x to 11.1x) | 1.59x (1.23x to 6.73x) |
+| over patched | | | 2.36x (1.95x to 6.21x) | 1.17x (-1.10x to 3.39x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 757.5 (664.9 to 764.5) | 757.6 (665.3 to 760.2) | 153.6 (148.2 to 157.4) | 212.7 (201.6 to 219.9) |
+| over pinned | | 1.00x (-1.11x to 1.04x) | 4.91x (4.36x to 5.01x) | 3.53x (3.13x to 3.73x) |
+| over patched | | | 4.92x (4.44x to 5.00x) | 3.55x (3.25x to 3.70x) |
+| Peak memory of what plays, MiB | 692.3 (617.8 to 693.5) | 692.4 (619.0 to 693.6) | 59.8 (57.8 to 61.2) | 85.3 (84.8 to 88.8) |
+| over pinned | | 1.00x (-1.09x to 1.03x) | 11.5x (10.3x to 11.8x) | 7.94x (7.01x to 8.16x) |
+| over patched | | | 11.5x (10.4x to 11.8x) | 8.06x (7.03x to 8.16x) |
+
+shuffled, over pinned and patched: engine_cpu_s 130x and 91x (130x, 91.3x), by the sides' medians 127x, 89.9x; end_to_end_cpu_s 29x and 20x (29.2x, 20.1x), by the sides' medians 27.8x, 19.7x; end_to_end_wall_s 3.3x and 2.4x (3.26x, 2.36x), by the sides' medians 3.17x, 2.43x; end_to_end_peak_mib 4.9x and 4.9x (4.91x, 4.92x), by the sides' medians 4.93x, 4.93x; peak_mib 12x and 12x (11.5x, 11.5x), by the sides' medians 11.6x, 11.6x
+shuffled: Python's part of the CPU time end to end: 78%, 78.0% (77.2% to 79.8%), s 1.364 (1.174 to 1.748)
+recorded, over pinned and patched: engine_cpu_s 119x and 84x (119x, 84.1x), by the sides' medians 117x, 83.3x; end_to_end_cpu_s 15x and 11x (15.4x, 10.9x), by the sides' medians 15.4x, 10.9x; end_to_end_wall_s 1.6x and 1.2x (1.59x, 1.17x), by the sides' medians 1.58x, 1.21x; end_to_end_peak_mib 3.5x and 3.6x (3.53x, 3.55x), by the sides' medians 3.56x, 3.56x; peak_mib 7.9x and 8.1x (7.94x, 8.06x), by the sides' medians 8.12x, 8.12x
+recorded: Python's part of the CPU time end to end: 87%, 86.9% (86.7% to 87.7%), s 2.754 (2.522 to 3.427)
+together, wall end to end, all rounds: 20, load 15.6 to 51.5; shuffled over pinned 3.26x (2.68x to 11.1x), over patched 2.36x (1.95x to 6.21x), quoted 3.3x and 2.4x (3.26x, 2.36x); recorded over pinned 1.59x (1.23x to 6.73x), over patched 1.17x (-1.10x to 3.39x), quoted 1.6x and 1.2x (1.59x, 1.17x)
+together, wall end to end, quiet rounds: 2, load 15.6 to 17.7; shuffled over pinned 3.25x (3.12x to 3.38x), over patched 2.08x (2.02x to 2.13x), quoted 3.2x and 2.1x (3.25x, 2.08x); recorded over pinned 1.50x (1.40x to 1.59x), over patched -1.05x (-1.10x to 1.01x), quoted 1.5x and 1.0x (1.50x, -1.05x)
+goldfish_compare_step4_zada_run1, wall end to end, all rounds: 10, load 15.6 to 22.3; shuffled over pinned 3.25x (2.77x to 4.22x), over patched 2.26x (1.95x to 2.82x), quoted 3.3x and 2.3x (3.25x, 2.26x); recorded over pinned 1.58x (1.23x to 1.99x), over patched 1.07x (-1.10x to 1.35x), quoted 1.6x and 1.1x (1.58x, 1.07x)
+goldfish_compare_step4_zada_run1, wall end to end, quiet rounds: 2, load 15.6 to 17.7; shuffled over pinned 3.25x (3.12x to 3.38x), over patched 2.08x (2.02x to 2.13x), quoted 3.2x and 2.1x (3.25x, 2.08x); recorded over pinned 1.50x (1.40x to 1.59x), over patched -1.05x (-1.10x to 1.01x), quoted 1.5x and 1.0x (1.50x, -1.05x)
+goldfish_compare_step4_zada_run2, wall end to end, all rounds: 10, load 33.3 to 51.5; shuffled over pinned 3.34x (2.68x to 11.1x), over patched 2.37x (1.99x to 6.21x), quoted 3.3x and 2.4x (3.34x, 2.37x); recorded over pinned 1.62x (1.24x to 6.73x), over patched 1.30x (-1.10x to 3.39x), quoted 1.6x and 1.3x (1.62x, 1.30x)
+goldfish_compare_step4_zada_run2, wall end to end, quiet rounds: 0
+
+## goldfish_compare_step3_broodfire_run4, one_core, 10 rounds, load 3.6 to 5.9 before a sample
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 30.98 (30.51 to 31.48) | 23.19 (22.76 to 23.28) | 0.428 (0.427 to 0.429) | 0.467 (0.463 to 0.472) |
+| over pinned | | 1.33x (1.32x to 1.36x) | 72.4x (71.1x to 73.7x) | 66.3x (65.1x to 67.4x) |
+| over patched | | | 54.2x (53.2x to 54.5x) | 49.6x (49.2x to 49.9x) |
+| End to end, CPU s | 30.98 (30.51 to 31.49) | 23.19 (22.76 to 23.28) | 1.080 (1.069 to 1.106) | 2.243 (2.217 to 2.310) |
+| over pinned | | 1.33x (1.32x to 1.36x) | 28.7x (27.6x to 29.5x) | 13.8x (13.2x to 14.1x) |
+| over patched | | | 21.5x (20.9x to 21.7x) | 10.3x (10.0x to 10.5x) |
+| End to end, wall s | 31.00 (30.52 to 31.51) | 23.21 (22.77 to 23.31) | 1.081 (1.070 to 1.157) | 2.244 (2.219 to 2.312) |
+| over pinned | | 1.33x (1.32x to 1.37x) | 28.7x (26.4x to 29.5x) | 13.8x (13.2x to 14.1x) |
+| over patched | | | 21.5x (20.0x to 21.7x) | 10.3x (10.0x to 10.5x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 71.1 (65.9 to 71.9) | 72.1 (71.5 to 72.1) | 109.3 (108.7 to 109.4) | 160.7 (160.4 to 161.6) |
+| over pinned | | -1.01x (-1.09x to 1.00x) | -1.54x (-1.66x to -1.51x) | -2.26x (-2.43x to -2.24x) |
+| over patched | | | -1.52x (-1.53x to -1.51x) | -2.23x (-2.25x to -2.23x) |
+| Peak memory of what plays, MiB | 58.9 (58.5 to 59.2) | 59.4 (59.3 to 59.4) | 11.5 (11.5 to 11.5) | 36.3 (36.3 to 36.6) |
+| over pinned | | -1.01x (-1.01x to 1.00x) | 5.11x (5.08x to 5.14x) | 1.62x (1.61x to 1.63x) |
+| over patched | | | 5.15x (5.14x to 5.15x) | 1.63x (1.63x to 1.64x) |
+
+shuffled, over pinned and patched: engine_cpu_s 72x and 54x (72.4x, 54.2x), by the sides' medians 72.4x, 54.2x; end_to_end_cpu_s 29x and 22x (28.7x, 21.5x), by the sides' medians 28.7x, 21.5x; end_to_end_wall_s 29x and 22x (28.7x, 21.5x), by the sides' medians 28.7x, 21.5x; end_to_end_peak_mib -1.5x and -1.5x (-1.54x, -1.52x), by the sides' medians -1.54x, -1.52x; peak_mib 5.1x and 5.1x (5.11x, 5.15x), by the sides' medians 5.11x, 5.15x
+shuffled: Python's part of the CPU time end to end: 60%, 60.3% (60.1% to 61.3%), s 0.651 (0.642 to 0.678)
+recorded, over pinned and patched: engine_cpu_s 66x and 50x (66.3x, 49.6x), by the sides' medians 66.3x, 49.7x; end_to_end_cpu_s 14x and 10x (13.8x, 10.3x), by the sides' medians 13.8x, 10.3x; end_to_end_wall_s 14x and 10x (13.8x, 10.3x), by the sides' medians 13.8x, 10.3x; end_to_end_peak_mib -2.3x and -2.2x (-2.26x, -2.23x), by the sides' medians -2.26x, -2.23x; peak_mib 1.6x and 1.6x (1.62x, 1.63x), by the sides' medians 1.62x, 1.63x
+recorded: Python's part of the CPU time end to end: 79%, 79.1% (79.0% to 79.9%), s 1.775 (1.752 to 1.846)
+the run, wall end to end, all rounds: 10, load 3.6 to 5.9; shuffled over pinned 28.7x (26.4x to 29.5x), over patched 21.5x (20.0x to 21.7x), quoted 29x and 22x (28.7x, 21.5x); recorded over pinned 13.8x (13.2x to 14.1x), over patched 10.3x (10.0x to 10.5x), quoted 14x and 10x (13.8x, 10.3x)
+the run, wall end to end, quiet rounds: 10, load 3.6 to 5.9; shuffled over pinned 28.7x (26.4x to 29.5x), over patched 21.5x (20.0x to 21.7x), quoted 29x and 22x (28.7x, 21.5x); recorded over pinned 13.8x (13.2x to 14.1x), over patched 10.3x (10.0x to 10.5x), quoted 14x and 10x (13.8x, 10.3x)
+
+## goldfish_compare_step3_broodfire_run4, processes, 10 rounds, load 4.2 to 13.9 before a sample
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 41.56 (40.27 to 42.64) | 31.37 (30.80 to 32.83) | 0.466 (0.459 to 0.475) | 0.499 (0.495 to 0.511) |
+| over pinned | | 1.32x (1.29x to 1.34x) | 89.1x (86.6x to 91.1x) | 83.2x (80.9x to 85.4x) |
+| over patched | | | 67.7x (66.8x to 69.2x) | 62.6x (62.2x to 64.6x) |
+| End to end, CPU s | 41.56 (40.28 to 42.64) | 31.37 (30.81 to 32.83) | 1.528 (1.506 to 1.566) | 2.718 (2.685 to 2.769) |
+| over pinned | | 1.32x (1.29x to 1.34x) | 27.2x (26.4x to 28.0x) | 15.2x (14.8x to 15.5x) |
+| over patched | | | 20.6x (20.3x to 21.0x) | 11.6x (11.4x to 11.9x) |
+| End to end, wall s | 2.765 (2.699 to 2.850) | 2.104 (2.048 to 2.199) | 1.054 (1.037 to 1.086) | 2.201 (2.168 to 2.238) |
+| over pinned | | 1.31x (1.28x to 1.34x) | 2.60x (2.57x to 2.73x) | 1.26x (1.23x to 1.30x) |
+| over patched | | | 1.99x (1.97x to 2.03x) | -1.04x (-1.07x to -1.02x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 773.9 (772.9 to 774.6) | 764.0 (762.2 to 765.4) | 154.4 (153.3 to 155.5) | 204.0 (201.7 to 207.4) |
+| over pinned | | 1.01x (1.01x to 1.02x) | 5.01x (4.98x to 5.05x) | 3.79x (3.73x to 3.84x) |
+| over patched | | | 4.94x (4.91x to 4.99x) | 3.74x (3.68x to 3.79x) |
+| Peak memory of what plays, MiB | 708.6 (708.2 to 709.6) | 698.9 (697.3 to 700.1) | 60.3 (60.0 to 60.5) | 81.2 (81.2 to 81.6) |
+| over pinned | | 1.01x (1.01x to 1.02x) | 11.7x (11.7x to 11.8x) | 8.73x (8.69x to 8.73x) |
+| over patched | | | 11.6x (11.5x to 11.6x) | 8.61x (8.56x to 8.62x) |
+
+shuffled, over pinned and patched: engine_cpu_s 89x and 68x (89.1x, 67.7x), by the sides' medians 89.2x, 67.3x; end_to_end_cpu_s 27x and 21x (27.2x, 20.6x), by the sides' medians 27.2x, 20.5x; end_to_end_wall_s 2.6x and 2.0x (2.60x, 1.99x), by the sides' medians 2.62x, 2.00x; end_to_end_peak_mib 5.0x and 4.9x (5.01x, 4.94x), by the sides' medians 5.01x, 4.95x; peak_mib 12x and 12x (11.7x, 11.6x), by the sides' medians 11.7x, 11.6x
+shuffled: Python's part of the CPU time end to end: 69%, 69.5% (69.2% to 69.8%), s 1.061 (1.043 to 1.092)
+recorded, over pinned and patched: engine_cpu_s 83x and 63x (83.2x, 62.6x), by the sides' medians 83.3x, 62.9x; end_to_end_cpu_s 15x and 12x (15.2x, 11.6x), by the sides' medians 15.3x, 11.5x; end_to_end_wall_s 1.3x and 1.0x (1.26x, -1.04x), by the sides' medians 1.26x, -1.05x; end_to_end_peak_mib 3.8x and 3.7x (3.79x, 3.74x), by the sides' medians 3.79x, 3.75x; peak_mib 8.7x and 8.6x (8.73x, 8.61x), by the sides' medians 8.73x, 8.61x
+recorded: Python's part of the CPU time end to end: 82%, 81.6% (81.4% to 81.8%), s 2.219 (2.189 to 2.258)
+the run, wall end to end, all rounds: 10, load 4.2 to 13.9; shuffled over pinned 2.60x (2.57x to 2.73x), over patched 1.99x (1.97x to 2.03x), quoted 2.6x and 2.0x (2.60x, 1.99x); recorded over pinned 1.26x (1.23x to 1.30x), over patched -1.04x (-1.07x to -1.02x), quoted 1.3x and 1.0x (1.26x, -1.04x)
+the run, wall end to end, quiet rounds: 10, load 4.2 to 13.9; shuffled over pinned 2.60x (2.57x to 2.73x), over patched 1.99x (1.97x to 2.03x), quoted 2.6x and 2.0x (2.60x, 1.99x); recorded over pinned 1.26x (1.23x to 1.30x), over patched -1.04x (-1.07x to -1.02x), quoted 1.3x and 1.0x (1.26x, -1.04x)
+
+## goldfish_compare_run4, one_core, 10 rounds, load 6.3 to 14.8 before a sample
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 21.55 (19.52 to 29.34) | 14.46 (12.12 to 16.30) | 0.161 (0.148 to 0.170) | 0.201 (0.181 to 0.216) |
+| over pinned | | 1.49x (1.35x to 1.89x) | 136x (129x to 178x) | 107x (98.2x to 144x) |
+| over patched | | | 91.5x (81.8x to 104x) | 72.1x (66.4x to 79.5x) |
+| End to end, CPU s | 21.55 (19.52 to 29.35) | 14.46 (12.12 to 16.30) | 0.849 (0.756 to 0.896) | 2.111 (1.906 to 2.242) |
+| over pinned | | 1.49x (1.35x to 1.89x) | 25.8x (24.3x to 32.7x) | 10.3x (9.93x to 13.6x) |
+| over patched | | | 17.2x (15.8x to 19.2x) | 6.96x (6.36x to 7.37x) |
+| End to end, wall s | 21.90 (19.59 to 38.33) | 14.76 (12.13 to 18.99) | 0.867 (0.756 to 0.918) | 2.152 (1.907 to 2.402) |
+| over pinned | | 1.48x (1.32x to 2.35x) | 25.8x (23.8x to 41.8x) | 10.3x (9.72x to 17.6x) |
+| over patched | | | 17.2x (15.4x to 21.6x) | 7.00x (6.36x to 7.90x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 70.6 (69.9 to 71.3) | 71.0 (70.8 to 72.5) | 105.8 (103.8 to 110.9) | 165.2 (163.6 to 168.6) |
+| over pinned | | -1.01x (-1.03x to 1.01x) | -1.50x (-1.57x to -1.46x) | -2.35x (-2.38x to -2.30x) |
+| over patched | | | -1.48x (-1.54x to -1.46x) | -2.32x (-2.37x to -2.29x) |
+| Peak memory of what plays, MiB | 58.0 (57.5 to 58.6) | 58.3 (58.0 to 59.1) | 9.3 (9.1 to 9.6) | 36.7 (36.2 to 37.2) |
+| over pinned | | -1.01x (-1.02x to 1.00x) | 6.24x (6.04x to 6.43x) | 1.58x (1.56x to 1.61x) |
+| over patched | | | 6.32x (6.14x to 6.43x) | 1.59x (1.57x to 1.61x) |
+
+shuffled, over pinned and patched: engine_cpu_s 136x and 92x (136x, 91.5x), by the sides' medians 134x, 89.8x; end_to_end_cpu_s 26x and 17x (25.8x, 17.2x), by the sides' medians 25.4x, 17.0x; end_to_end_wall_s 26x and 17x (25.8x, 17.2x), by the sides' medians 25.3x, 17.0x; end_to_end_peak_mib -1.5x and -1.5x (-1.50x, -1.48x), by the sides' medians -1.50x, -1.49x; peak_mib 6.2x and 6.3x (6.24x, 6.32x), by the sides' medians 6.25x, 6.28x
+shuffled: Python's part of the CPU time end to end: 81%, 80.7% (80.1% to 82.2%), s 0.688 (0.607 to 0.731)
+recorded, over pinned and patched: engine_cpu_s 107x and 72x (107x, 72.1x), by the sides' medians 107x, 72.1x; end_to_end_cpu_s 10x and 7.0x (10.3x, 6.96x), by the sides' medians 10.2x, 6.85x; end_to_end_wall_s 10x and 7.0x (10.3x, 7.00x), by the sides' medians 10.2x, 6.86x; end_to_end_peak_mib -2.3x and -2.3x (-2.35x, -2.32x), by the sides' medians -2.34x, -2.33x; peak_mib 1.6x and 1.6x (1.58x, 1.59x), by the sides' medians 1.58x, 1.59x
+recorded: Python's part of the CPU time end to end: 91%, 90.6% (89.8% to 90.7%), s 1.907 (1.723 to 2.031)
+the run, wall end to end, all rounds: 10, load 6.3 to 14.8; shuffled over pinned 25.8x (23.8x to 41.8x), over patched 17.2x (15.4x to 21.6x), quoted 26x and 17x (25.8x, 17.2x); recorded over pinned 10.3x (9.72x to 17.6x), over patched 7.00x (6.36x to 7.90x), quoted 10x and 7.0x (10.3x, 7.00x)
+the run, wall end to end, quiet rounds: 10, load 6.3 to 14.8; shuffled over pinned 25.8x (23.8x to 41.8x), over patched 17.2x (15.4x to 21.6x), quoted 26x and 17x (25.8x, 17.2x); recorded over pinned 10.3x (9.72x to 17.6x), over patched 7.00x (6.36x to 7.90x), quoted 10x and 7.0x (10.3x, 7.00x)
+
+## goldfish_compare_run4, processes, 10 rounds, load 8.7 to 20.3 before a sample
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 26.45 (25.49 to 27.78) | 18.17 (17.52 to 19.91) | 0.195 (0.182 to 0.217) | 0.228 (0.222 to 0.239) |
+| over pinned | | 1.45x (1.38x to 1.49x) | 136x (120x to 144x) | 115x (109x to 125x) |
+| over patched | | | 93.4x (86.9x to 103x) | 79.0x (75.2x to 89.7x) |
+| End to end, CPU s | 26.46 (25.50 to 27.78) | 18.17 (17.53 to 19.91) | 1.127 (1.074 to 1.264) | 2.419 (2.340 to 2.477) |
+| over pinned | | 1.45x (1.38x to 1.49x) | 23.4x (20.6x to 24.9x) | 10.8x (10.5x to 11.7x) |
+| over patched | | | 16.1x (15.0x to 17.9x) | 7.49x (7.22x to 8.41x) |
+| End to end, wall s | 2.208 (1.919 to 2.595) | 1.530 (1.360 to 1.900) | 0.924 (0.885 to 1.064) | 2.173 (2.098 to 2.223) |
+| over pinned | | 1.42x (1.17x to 1.53x) | 2.34x (2.09x to 2.78x) | 1.01x (-1.14x to 1.24x) |
+| over patched | | | 1.66x (1.49x to 1.98x) | -1.43x (-1.60x to -1.13x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 754.8 (753.9 to 759.2) | 749.0 (747.8 to 754.0) | 138.3 (136.3 to 139.6) | 193.3 (189.6 to 200.3) |
+| over pinned | | 1.01x (1.00x to 1.01x) | 5.48x (5.41x to 5.53x) | 3.91x (3.79x to 3.98x) |
+| over patched | | | 5.42x (5.36x to 5.49x) | 3.88x (3.74x to 3.98x) |
+| Peak memory of what plays, MiB | 690.5 (690.1 to 691.3) | 684.9 (683.7 to 686.9) | 47.7 (47.1 to 48.1) | 72.6 (71.8 to 73.3) |
+| over pinned | | 1.01x (1.01x to 1.01x) | 14.5x (14.4x to 14.7x) | 9.52x (9.42x to 9.61x) |
+| over patched | | | 14.4x (14.2x to 14.6x) | 9.44x (9.32x to 9.56x) |
+
+shuffled, over pinned and patched: engine_cpu_s 136x and 93x (136x, 93.4x), by the sides' medians 135x, 93.0x; end_to_end_cpu_s 23x and 16x (23.4x, 16.1x), by the sides' medians 23.5x, 16.1x; end_to_end_wall_s 2.3x and 1.7x (2.34x, 1.66x), by the sides' medians 2.39x, 1.66x; end_to_end_peak_mib 5.5x and 5.4x (5.48x, 5.42x), by the sides' medians 5.46x, 5.42x; peak_mib 14x and 14x (14.5x, 14.4x), by the sides' medians 14.5x, 14.4x
+shuffled: Python's part of the CPU time end to end: 83%, 82.7% (82.6% to 83.0%), s 0.931 (0.892 to 1.047)
+recorded, over pinned and patched: engine_cpu_s 115x and 79x (115x, 79.0x), by the sides' medians 116x, 79.8x; end_to_end_cpu_s 11x and 7.5x (10.8x, 7.49x), by the sides' medians 10.9x, 7.51x; end_to_end_wall_s 1.0x and -1.4x (1.01x, -1.43x), by the sides' medians 1.02x, -1.42x; end_to_end_peak_mib 3.9x and 3.9x (3.91x, 3.88x), by the sides' medians 3.91x, 3.87x; peak_mib 9.5x and 9.4x (9.52x, 9.44x), by the sides' medians 9.52x, 9.44x
+recorded: Python's part of the CPU time end to end: 91%, 90.5% (90.4% to 90.7%), s 2.190 (2.117 to 2.238)
+the run, wall end to end, all rounds: 10, load 8.7 to 20.3; shuffled over pinned 2.34x (2.09x to 2.78x), over patched 1.66x (1.49x to 1.98x), quoted 2.3x and 1.7x (2.34x, 1.66x); recorded over pinned 1.01x (-1.14x to 1.24x), over patched -1.43x (-1.60x to -1.13x), quoted 1.0x and -1.4x (1.01x, -1.43x)
+the run, wall end to end, quiet rounds: 8, load 8.7 to 16.0; shuffled over pinned 2.34x (2.10x to 2.62x), over patched 1.64x (1.49x to 1.98x), quoted 2.3x and 1.6x (2.34x, 1.64x); recorded over pinned -1.01x (-1.14x to 1.13x), over patched -1.45x (-1.60x to -1.17x), quoted 1.0x and -1.4x (-1.01x, -1.45x)
+
+## goldfish_compare_run6, one_core, 10 rounds, load 4.9 to 30.6 before a sample
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 39.52 (34.07 to 47.99) | 29.42 (23.94 to 32.01) | 0.347 (0.302 to 0.365) | 0.390 (0.344 to 0.420) |
+| over pinned | | 1.42x (1.25x to 1.61x) | 123x (100x to 135x) | 109x (90.7x to 120x) |
+| over patched | | | 83.6x (78.0x to 93.7x) | 73.7x (67.0x to 85.8x) |
+| End to end, CPU s | 39.52 (34.07 to 47.99) | 29.43 (23.94 to 32.02) | 1.090 (0.953 to 1.260) | 2.652 (2.302 to 2.862) |
+| over pinned | | 1.42x (1.25x to 1.61x) | 38.4x (28.9x to 43.8x) | 16.1x (12.7x to 17.6x) |
+| over patched | | | 26.2x (22.8x to 29.4x) | 11.1x (9.77x to 12.4x) |
+| End to end, wall s | 40.63 (34.14 to 50.69) | 30.61 (23.98 to 33.98) | 1.130 (0.953 to 1.362) | 2.735 (2.305 to 3.088) |
+| over pinned | | 1.44x (1.21x to 1.65x) | 38.1x (27.1x to 44.3x) | 16.2x (12.0x to 18.4x) |
+| over patched | | | 26.0x (22.1x to 29.8x) | 11.0x (9.62x to 12.7x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 68.3 (63.6 to 73.6) | 66.5 (64.4 to 72.6) | 108.5 (104.9 to 111.7) | 175.5 (172.5 to 177.8) |
+| over pinned | | 1.00x (-1.08x to 1.12x) | -1.61x (-1.71x to -1.47x) | -2.59x (-2.75x to -2.39x) |
+| over patched | | | -1.62x (-1.73x to -1.49x) | -2.66x (-2.75x to -2.44x) |
+| Peak memory of what plays, MiB | 56.1 (50.1 to 58.2) | 56.2 (50.3 to 58.5) | 9.9 (9.3 to 10.8) | 41.3 (40.5 to 42.1) |
+| over pinned | | 1.00x (-1.15x to 1.05x) | 5.54x (4.87x to 6.21x) | 1.37x (1.22x to 1.43x) |
+| over patched | | | 5.62x (5.05x to 6.19x) | 1.37x (1.22x to 1.42x) |
+
+shuffled, over pinned and patched: engine_cpu_s 123x and 84x (123x, 83.6x), by the sides' medians 114x, 84.8x; end_to_end_cpu_s 38x and 26x (38.4x, 26.2x), by the sides' medians 36.3x, 27.0x; end_to_end_wall_s 38x and 26x (38.1x, 26.0x), by the sides' medians 35.9x, 27.1x; end_to_end_peak_mib -1.6x and -1.6x (-1.61x, -1.62x), by the sides' medians -1.59x, -1.63x; peak_mib 5.5x and 5.6x (5.54x, 5.62x), by the sides' medians 5.67x, 5.67x
+shuffled: Python's part of the CPU time end to end: 69%, 68.7% (67.6% to 71.1%), s 0.742 (0.647 to 0.896)
+recorded, over pinned and patched: engine_cpu_s 109x and 74x (109x, 73.7x), by the sides' medians 101x, 75.4x; end_to_end_cpu_s 16x and 11x (16.1x, 11.1x), by the sides' medians 14.9x, 11.1x; end_to_end_wall_s 16x and 11x (16.2x, 11.0x), by the sides' medians 14.9x, 11.2x; end_to_end_peak_mib -2.6x and -2.7x (-2.59x, -2.66x), by the sides' medians -2.57x, -2.64x; peak_mib 1.4x and 1.4x (1.37x, 1.37x), by the sides' medians 1.36x, 1.36x
+recorded: Python's part of the CPU time end to end: 85%, 85.4% (85.0% to 86.0%), s 2.260 (1.956 to 2.460)
+the run, wall end to end, all rounds: 10, load 4.9 to 30.6; shuffled over pinned 38.1x (27.1x to 44.3x), over patched 26.0x (22.1x to 29.8x), quoted 38x and 26x (38.1x, 26.0x); recorded over pinned 16.2x (12.0x to 18.4x), over patched 11.0x (9.62x to 12.7x), quoted 16x and 11x (16.2x, 11.0x)
+the run, wall end to end, quiet rounds: 8, load 4.9 to 15.4; shuffled over pinned 36.4x (27.1x to 41.4x), over patched 25.5x (22.1x to 26.9x), quoted 36x and 25x (36.4x, 25.5x); recorded over pinned 15.2x (12.0x to 17.1x), over patched 10.6x (9.62x to 11.1x), quoted 15x and 11x (15.2x, 10.6x)
+
+## goldfish_compare_run6, processes, 10 rounds, load 6.8 to 23.3 before a sample
+
+| | Python, pinned | Python, patched | Blood, its own shuffles | Blood, Python's games |
+|---|---|---|---|---|
+| Engine alone, CPU s | 49.98 (48.25 to 52.05) | 35.12 (33.78 to 38.10) | 0.380 (0.351 to 0.441) | 0.417 (0.385 to 0.471) |
+| over pinned | | 1.41x (1.31x to 1.44x) | 130x (118x to 141x) | 120x (106x to 128x) |
+| over patched | | | 95.5x (83.1x to 99.9x) | 85.3x (76.6x to 90.5x) |
+| End to end, CPU s | 49.99 (48.26 to 52.06) | 35.13 (33.78 to 38.10) | 1.617 (1.525 to 1.982) | 3.176 (2.924 to 3.405) |
+| over pinned | | 1.41x (1.31x to 1.44x) | 30.5x (25.9x to 33.1x) | 15.9x (14.4x to 16.8x) |
+| over patched | | | 22.3x (18.1x to 23.4x) | 11.3x (10.1x to 12.1x) |
+| End to end, wall s | 4.110 (3.715 to 4.586) | 2.920 (2.506 to 3.730) | 1.244 (1.176 to 1.673) | 2.793 (2.528 to 3.042) |
+| over pinned | | 1.43x (1.04x to 1.66x) | 3.23x (2.40x to 3.86x) | 1.55x (1.29x to 1.79x) |
+| over patched | | | 2.32x (1.56x to 2.67x) | 1.07x (-1.20x to 1.30x) |
+| End to end, peak memory, MiB, the processes' peaks added, an upper bound | 754.6 (717.7 to 755.6) | 751.4 (690.5 to 752.8) | 145.5 (142.8 to 149.1) | 205.8 (190.8 to 210.6) |
+| over pinned | | 1.00x (-1.05x to 1.09x) | 5.18x (4.81x to 5.28x) | 3.65x (3.44x to 3.95x) |
+| over patched | | | 5.15x (4.74x to 5.27x) | 3.63x (3.39x to 3.94x) |
+| Peak memory of what plays, MiB | 689.4 (669.7 to 690.5) | 685.6 (640.2 to 687.7) | 52.0 (51.5 to 53.2) | 79.8 (78.9 to 82.3) |
+| over pinned | | 1.01x (-1.03x to 1.08x) | 13.3x (12.6x to 13.4x) | 8.64x (8.30x to 8.75x) |
+| over patched | | | 13.2x (12.2x to 13.4x) | 8.57x (8.10x to 8.72x) |
+
+shuffled, over pinned and patched: engine_cpu_s 130x and 96x (130x, 95.5x), by the sides' medians 132x, 92.5x; end_to_end_cpu_s 30x and 22x (30.5x, 22.3x), by the sides' medians 30.9x, 21.7x; end_to_end_wall_s 3.2x and 2.3x (3.23x, 2.32x), by the sides' medians 3.30x, 2.35x; end_to_end_peak_mib 5.2x and 5.2x (5.18x, 5.15x), by the sides' medians 5.19x, 5.17x; peak_mib 13x and 13x (13.3x, 13.2x), by the sides' medians 13.3x, 13.2x
+shuffled: Python's part of the CPU time end to end: 77%, 76.9% (76.1% to 78.2%), s 1.237 (1.174 to 1.541)
+recorded, over pinned and patched: engine_cpu_s 120x and 85x (120x, 85.3x), by the sides' medians 120x, 84.1x; end_to_end_cpu_s 16x and 11x (15.9x, 11.3x), by the sides' medians 15.7x, 11.1x; end_to_end_wall_s 1.5x and 1.1x (1.55x, 1.07x), by the sides' medians 1.47x, 1.05x; end_to_end_peak_mib 3.7x and 3.6x (3.65x, 3.63x), by the sides' medians 3.67x, 3.65x; peak_mib 8.6x and 8.6x (8.64x, 8.57x), by the sides' medians 8.64x, 8.59x
+recorded: Python's part of the CPU time end to end: 87%, 86.7% (86.2% to 87.4%), s 2.763 (2.538 to 2.934)
+the run, wall end to end, all rounds: 10, load 6.8 to 23.3; shuffled over pinned 3.23x (2.40x to 3.86x), over patched 2.32x (1.56x to 2.67x), quoted 3.2x and 2.3x (3.23x, 2.32x); recorded over pinned 1.55x (1.29x to 1.79x), over patched 1.07x (-1.20x to 1.30x), quoted 1.5x and 1.1x (1.55x, 1.07x)
+the run, wall end to end, quiet rounds: 4, load 6.8 to 16.7; shuffled over pinned 3.03x (2.74x to 3.56x), over patched 2.37x (2.23x to 2.67x), quoted 3.0x and 2.4x (3.03x, 2.37x); recorded over pinned 1.46x (1.32x to 1.59x), over patched 1.18x (-1.07x to 1.30x), quoted 1.5x and 1.2x (1.46x, 1.18x)
+
+## goldfish_compare_step4_anvil_run1 + goldfish_compare_step4_anvil_run2 beside goldfish_compare_run4
+one_core, engine_cpu_s: pinned +6.9%, patched +6.2%, shuffled +11.7%, recorded +5.8%
+  shuffled, by pairs: over pinned 136x to 129x (-4.7%), over patched 91.5x to 84.8x (-7.4%)
+  recorded, by pairs: over pinned 107x to 104x (-3.1%), over patched 72.1x to 68.7x (-4.7%)
+one_core, end_to_end_cpu_s: pinned +6.9%, patched +6.2%, shuffled +8.4%, recorded +5.5%
+  shuffled, by pairs: over pinned 25.8x to 24.6x (-4.8%), over patched 17.2x to 16.5x (-3.9%)
+  recorded, by pairs: over pinned 10.3x to 10.0x (-2.5%), over patched 6.96x to 6.76x (-2.9%)
+one_core, end_to_end_peak_mib: pinned -4.9%, patched -2.5%, shuffled +3.0%, recorded +1.9%
+  shuffled, by pairs: over pinned -1.50x to -1.62x (-7.5%), over patched -1.48x to -1.56x (-5.4%)
+  recorded, by pairs: over pinned -2.35x to -2.48x (-5.3%), over patched -2.32x to -2.39x (-3.1%)
+one_core, peak_mib: pinned -6.9%, patched -4.0%, shuffled +22.2%, recorded +3.8%
+  shuffled, by pairs: over pinned 6.24x to 4.71x (-24.5%), over patched 6.32x to 5.01x (-20.7%)
+  recorded, by pairs: over pinned 1.58x to 1.43x (-9.7%), over patched 1.59x to 1.49x (-6.2%)
+processes, engine_cpu_s: pinned +1.2%, patched +1.4%, shuffled +12.5%, recorded +6.8%
+  shuffled, by pairs: over pinned 136x to 123x (-9.7%), over patched 93.4x to 84.0x (-10.0%)
+  recorded, by pairs: over pinned 115x to 109x (-5.2%), over patched 79.0x to 75.5x (-4.4%)
+processes, end_to_end_cpu_s: pinned +1.2%, patched +1.4%, shuffled +14.0%, recorded +4.2%
+  shuffled, by pairs: over pinned 23.4x to 20.6x (-12.1%), over patched 16.1x to 14.4x (-10.1%)
+  recorded, by pairs: over pinned 10.8x to 10.4x (-3.6%), over patched 7.49x to 7.06x (-5.7%)
+processes, end_to_end_peak_mib: pinned +1.8%, patched +1.8%, shuffled +9.9%, recorded +5.4%
+  shuffled, by pairs: over pinned 5.48x to 5.05x (-7.8%), over patched 5.42x to 5.02x (-7.3%)
+  recorded, by pairs: over pinned 3.91x to 3.77x (-3.4%), over patched 3.88x to 3.74x (-3.7%)
+processes, peak_mib: pinned +1.9%, patched +1.8%, shuffled +23.3%, recorded +12.2%
+  shuffled, by pairs: over pinned 14.5x to 12.0x (-17.3%), over patched 14.4x to 11.9x (-17.4%)
+  recorded, by pairs: over pinned 9.52x to 8.64x (-9.2%), over patched 9.44x to 8.56x (-9.3%)
+
+## goldfish_compare_step4_zada_run1 + goldfish_compare_step4_zada_run2 beside goldfish_compare_run6
+one_core, engine_cpu_s: pinned +10.9%, patched +2.9%, shuffled -0.0%, recorded +4.6%
+  shuffled, by pairs: over pinned 123x to 129x (+4.8%), over patched 83.6x to 85.1x (+1.8%)
+  recorded, by pairs: over pinned 109x to 105x (-3.0%), over patched 73.7x to 74.9x (+1.7%)
+one_core, end_to_end_cpu_s: pinned +10.9%, patched +2.9%, shuffled +3.4%, recorded +2.9%
+  shuffled, by pairs: over pinned 38.4x to 39.1x (+1.8%), over patched 26.2x to 26.0x (-0.7%)
+  recorded, by pairs: over pinned 16.1x to 16.1x (-0.2%), over patched 11.1x to 11.0x (-0.7%)
+one_core, end_to_end_peak_mib: pinned -3.7%, patched +0.1%, shuffled +0.9%, recorded +0.8%
+  shuffled, by pairs: over pinned -1.61x to -1.66x (-3.4%), over patched -1.62x to -1.65x (-1.6%)
+  recorded, by pairs: over pinned -2.59x to -2.60x (-0.4%), over patched -2.66x to -2.66x (-0.1%)
+one_core, peak_mib: pinned -8.9%, patched -7.8%, shuffled +16.9%, recorded +2.6%
+  shuffled, by pairs: over pinned 5.54x to 4.47x (-19.3%), over patched 5.62x to 4.60x (-18.2%)
+  recorded, by pairs: over pinned 1.37x to 1.22x (-11.0%), over patched 1.37x to 1.23x (-9.9%)
+processes, engine_cpu_s: pinned -2.5%, patched -1.6%, shuffled +1.3%, recorded -0.6%
+  shuffled, by pairs: over pinned 130x to 130x (+0.3%), over patched 95.5x to 91.3x (-4.4%)
+  recorded, by pairs: over pinned 120x to 119x (-1.0%), over patched 85.3x to 84.1x (-1.5%)
+processes, end_to_end_cpu_s: pinned -2.5%, patched -1.6%, shuffled +8.4%, recorded -0.2%
+  shuffled, by pairs: over pinned 30.5x to 29.2x (-4.2%), over patched 22.3x to 20.1x (-9.8%)
+  recorded, by pairs: over pinned 15.9x to 15.4x (-3.0%), over patched 11.3x to 10.9x (-3.4%)
+processes, end_to_end_peak_mib: pinned +0.4%, patched +0.8%, shuffled +5.6%, recorded +3.4%
+  shuffled, by pairs: over pinned 5.18x to 4.91x (-5.3%), over patched 5.15x to 4.92x (-4.6%)
+  recorded, by pairs: over pinned 3.65x to 3.53x (-3.4%), over patched 3.63x to 3.55x (-2.1%)
+processes, peak_mib: pinned +0.4%, patched +1.0%, shuffled +15.0%, recorded +6.9%
+  shuffled, by pairs: over pinned 13.3x to 11.5x (-13.2%), over patched 13.2x to 11.5x (-12.7%)
+  recorded, by pairs: over pinned 8.64x to 7.94x (-8.1%), over patched 8.57x to 8.06x (-5.9%)
+Exit code: 0
+Thu Dec 31 11:10:06 UTC 2026
+11:10  up 14 days,  2:10, 13 users, load averages: 12.99 17.89 19.83

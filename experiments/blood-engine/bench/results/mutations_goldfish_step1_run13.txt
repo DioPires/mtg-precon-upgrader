@@ -1,0 +1,37 @@
+Command, zsh, from the repository root: uv run python $D/pymut3.py
+Settings: one-line edits of bench/, each put back after its run (pymut3.py, a throwaway driver, not kept)
+Wed Dec 30 02:30:39 UTC 2026
+ 2:30  up 12 days, 17:31, 12 users, load averages: 53.39 36.97 26.15
+
+bench/goldfish_compare.py: 'if found != asked:' -> 'if False:', -k 'further_games_that'
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[another deck]
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[one seed]
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[other seeds]
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[fewer games]
+4 failed, 2 passed, 24 deselected in 31.38s
+
+bench/goldfish_compare.py: '"deck": self.args.deck, "seeds"' -> '"seeds"', -k 'further_games_that and deck'
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[another deck]
+1 failed, 29 deselected in 7.80s
+
+bench/goldfish_compare.py: '"seeds": [first, first + CHUNKS - 1],' -> '', -k 'further_games_that and seed'
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[one seed]
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[other seeds]
+2 failed, 28 deselected in 14.70s
+
+bench/goldfish_compare.py: '"games": CHUNKS * (self.args.games // chunks)}' -> '}', -k 'further_games_that and fewer'
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[fewer games]
+1 failed, 29 deselected in 8.48s
+
+bench/goldfish_compare.py: 'if bool(args.further) != bool(args.patched):' -> 'if args.further and not args.patched:', -k 'without_its'
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_a_patched_exporter_is_not_timed_without_its_further_games
+1 failed, 29 deselected in 3.26s
+
+bench/goldfish_compare.py: 'if [further["same_as"], further["exporter_sha1"]] != [' -> 'if [further["same_as"], further["exporter_sha1"]] == [None] + [', -k 'further_games_that or without_its'
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[another pinned one]
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[another patched one]
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_a_patched_exporter_is_not_timed_without_its_further_games
+3 failed, 4 passed, 23 deselected in 41.03s
+Exit code: 0
+Wed Dec 30 02:32:28 UTC 2026
+ 2:32  up 12 days, 17:33, 12 users, load averages: 21.04 30.42 24.85

@@ -1,0 +1,77 @@
+Command, zsh, from the repository root: uv run python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/figures_parts.py payable-1 experiments/blood-engine/bench/results/goldfish_figures_parts_step5_payable-1_run1.json 10
+Settings: 10,000 games in 16 chunks, one core, own shuffles, 10 rounds after a warm-up; the first sample at a load under 25
+Fri Jan  1 07:28:33 UTC 2027
+ 7:28  up 14 days, 22:29, 12 users, load averages: 22.82 13.84 12.37
+2027-01-01T07:28:33+00:00 to 2027-01-01T07:29:02+00:00
+
+## anvil-chorus: 10 samples a mode, load 16.1 to 21.9; 1 result; request 42928 letters, answer 125581
+plain: CPU s, Python 0.0441 (0.0410 to 0.0494), the binary 0.1290 (0.1273 to 0.1464); wall s 0.1735 (0.1683 to 0.2013); Python's highest resident MiB 60.7 (59.8 to 64.9)
+parts: CPU s, Python 0.0435 (0.0413 to 0.0480), the binary 0.1286 (0.1273 to 0.1473); wall s 0.1716 (0.1686 to 0.2065); Python's highest resident MiB 61.2 (60.6 to 61.4)
+| Part | CPU ms | share of the whole |
+|---|---|---|
+| the tables made (tables_of) | 8.70 (8.61 to 10.05) | 5.1 (4.6 to 5.4)% |
+| the request checked as it is made | 7.10 (6.94 to 7.92) | 4.1 (3.6 to 4.3)% |
+| the request checked again as it is sent | 9.35 (9.08 to 11.93) | 5.4 (4.9 to 6.5)% |
+| the request written as JSON | 0.17 (0.16 to 0.20) | 0.1 (0.1 to 0.1)% |
+| the process started | 1.85 (1.46 to 3.21) | 1.1 (0.9 to 1.9)% |
+| the binary waited for, its answer read off the pipe | 0.74 (0.60 to 1.35) | 0.4 (0.3 to 0.7)% |
+| the rest | 0.39 (0.35 to 0.49) | 0.2 (0.2 to 0.3)% |
+| the answer parsed (json.loads) | 1.33 (1.29 to 2.04) | 0.8 (0.7 to 1.0)% |
+| each value held against the contract (held) | 2.57 (2.51 to 3.48) | 1.5 (1.4 to 1.8)% |
+| the figures made objects (figures_from) | 0.27 (0.26 to 0.37) | 0.2 (0.1 to 0.2)% |
+| each chunk's rules checked (figures_fault) | 2.71 (2.63 to 3.97) | 1.6 (1.5 to 2.0)% |
+| the figures made the exporter's lists (chunk_of_figures) | 4.59 (4.47 to 5.85) | 2.7 (2.6 to 3.0)% |
+| the merge (merge_goldfish_stats) | 2.75 (2.48 to 3.33) | 1.6 (1.4 to 1.9)% |
+| what the parts leave out | 0.08 (0.07 to 0.14) | 0.0 (0.0 to 0.1)% |
+| Python, all of it | 43.49 (41.32 to 47.97) | 25.0 (24.5 to 25.8)% |
+| the binary | 128.61 (127.27 to 147.31) | 75.0 (74.2 to 75.5)% |
+| the whole | 171.53 (168.58 to 195.28) | 100.0 (100.0 to 100.0)% |
+
+## zada-hedron-grinder: 10 samples a mode, load 16.1 to 21.9; 1 result; request 59880 letters, answer 129891
+plain: CPU s, Python 0.0663 (0.0647 to 0.0691), the binary 0.2670 (0.2653 to 0.2938); wall s 0.3335 (0.3312 to 0.3785); Python's highest resident MiB 60.9 (60.7 to 61.5)
+parts: CPU s, Python 0.0672 (0.0650 to 0.0755), the binary 0.2681 (0.2656 to 0.2926); wall s 0.3346 (0.3304 to 0.3856); Python's highest resident MiB 61.7 (61.1 to 61.9)
+| Part | CPU ms | share of the whole |
+|---|---|---|
+| the tables made (tables_of) | 18.50 (18.04 to 20.62) | 5.5 (5.4 to 5.8)% |
+| the request checked as it is made | 12.89 (12.66 to 14.93) | 3.9 (3.8 to 4.3)% |
+| the request checked again as it is sent | 16.65 (16.31 to 20.83) | 5.0 (4.9 to 5.7)% |
+| the request written as JSON | 0.25 (0.25 to 0.42) | 0.1 (0.1 to 0.1)% |
+| the process started | 2.11 (1.45 to 4.05) | 0.6 (0.4 to 1.2)% |
+| the binary waited for, its answer read off the pipe | 0.97 (0.82 to 1.30) | 0.3 (0.2 to 0.4)% |
+| the rest | 0.44 (0.37 to 0.65) | 0.1 (0.1 to 0.2)% |
+| the answer parsed (json.loads) | 1.37 (1.33 to 1.44) | 0.4 (0.4 to 0.4)% |
+| each value held against the contract (held) | 2.62 (2.55 to 2.69) | 0.8 (0.7 to 0.8)% |
+| the figures made objects (figures_from) | 0.28 (0.27 to 0.30) | 0.1 (0.1 to 0.1)% |
+| each chunk's rules checked (figures_fault) | 2.76 (2.68 to 2.97) | 0.8 (0.8 to 0.9)% |
+| the figures made the exporter's lists (chunk_of_figures) | 4.55 (4.49 to 5.07) | 1.4 (1.3 to 1.5)% |
+| the merge (merge_goldfish_stats) | 2.69 (2.49 to 4.25) | 0.8 (0.7 to 1.3)% |
+| what the parts leave out | 0.08 (0.06 to 0.19) | 0.0 (0.0 to 0.1)% |
+| Python, all of it | 67.20 (65.04 to 75.53) | 20.0 (19.7 to 20.6)% |
+| the binary | 268.15 (265.58 to 292.60) | 80.0 (79.4 to 80.3)% |
+| the whole | 334.39 (330.62 to 368.13) | 100.0 (100.0 to 100.0)% |
+
+## broodfire-hatchery: 10 samples a mode, load 16.1 to 21.9; 1 result; request 54749 letters, answer 339980
+plain: CPU s, Python 0.0623 (0.0604 to 0.0676), the binary 0.3020 (0.2984 to 0.3092); wall s 0.3636 (0.3597 to 0.3777); Python's highest resident MiB 63.4 (63.0 to 64.1)
+parts: CPU s, Python 0.0622 (0.0596 to 0.0633), the binary 0.3006 (0.2982 to 0.3079); wall s 0.3623 (0.3594 to 0.3722); Python's highest resident MiB 64.5 (63.7 to 65.0)
+| Part | CPU ms | share of the whole |
+|---|---|---|
+| the tables made (tables_of) | 12.80 (12.58 to 13.75) | 3.5 (3.5 to 3.7)% |
+| the request checked as it is made | 9.80 (9.59 to 10.15) | 2.7 (2.7 to 2.7)% |
+| the request checked again as it is sent | 12.58 (12.24 to 13.21) | 3.5 (3.4 to 3.7)% |
+| the request written as JSON | 0.22 (0.20 to 0.23) | 0.1 (0.1 to 0.1)% |
+| the process started | 1.93 (1.27 to 3.42) | 0.5 (0.4 to 0.9)% |
+| the binary waited for, its answer read off the pipe | 1.15 (0.94 to 1.26) | 0.3 (0.3 to 0.3)% |
+| the rest | 0.44 (0.36 to 0.57) | 0.1 (0.1 to 0.2)% |
+| the answer parsed (json.loads) | 3.16 (3.08 to 3.29) | 0.9 (0.9 to 0.9)% |
+| each value held against the contract (held) | 3.60 (3.51 to 3.67) | 1.0 (1.0 to 1.0)% |
+| the figures made objects (figures_from) | 0.27 (0.26 to 0.28) | 0.1 (0.1 to 0.1)% |
+| each chunk's rules checked (figures_fault) | 6.52 (6.43 to 6.75) | 1.8 (1.8 to 1.8)% |
+| the figures made the exporter's lists (chunk_of_figures) | 5.89 (5.73 to 6.32) | 1.6 (1.6 to 1.7)% |
+| the merge (merge_goldfish_stats) | 2.80 (2.35 to 3.69) | 0.8 (0.7 to 1.0)% |
+| what the parts leave out | 0.09 (0.06 to 0.15) | 0.0 (0.0 to 0.0)% |
+| Python, all of it | 62.23 (59.57 to 63.31) | 17.1 (16.6 to 17.4)% |
+| the binary | 300.60 (298.25 to 307.93) | 82.9 (82.6 to 83.4)% |
+| the whole | 362.09 (359.09 to 371.24) | 100.0 (100.0 to 100.0)% |
+Exit code: 0
+Fri Jan  1 07:29:02 UTC 2027
+ 7:29  up 14 days, 22:29, 12 users, load averages: 16.11 13.09 12.15

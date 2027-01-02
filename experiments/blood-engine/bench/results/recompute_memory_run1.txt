@@ -1,0 +1,32 @@
+Command, from the repository root: uv run python experiments/blood-engine/bench/recompute_memory.py experiments/blood-engine/bench/results/compare_layouts_memory_records_threads_run2.json
+The figures of the memory run (run 2) made again off its kept sweeps.
+--- output
+Tue Dec 29 19:55:43 UTC 2026
+load averages: 25.77 27.98 30.69
+
+anvil-chorus: 124 samples, 414774 readings of living processes and 45762 of ended ones, left out; the furthest fall of a living one, bytes: resident 3784704, footprint 2834696; samples whose sweeps do not say: 1
+  resident: one process 22.3 MiB; the others at least 28.4, at most 45.2; less
+    against at least: change 0.7845 (0.7243 to 0.8460); control 1.0547 (0.9839 to 1.1886)
+    against at most: change 0.5036 (0.4670 to 0.5170); control 0.9996 (0.9379 to 1.0690)
+  footprint: one process 21.3 MiB; the others at least 21.3, at most 35.1; not decided by these measurements
+    against at least: change 0.9837 (0.9142 to 1.0932); control 1.0515 (0.9785 to 1.1796)
+    against at most: change 0.6222 (0.5765 to 0.6383); control 0.9995 (0.9382 to 1.0692)
+
+zada-hedron-grinder: 124 samples, 399301 readings of living processes and 63750 of ended ones, left out; the furthest fall of a living one, bytes: resident 1507328, footprint 983136; samples whose sweeps do not say: 1
+  resident: one process 21.7 MiB; the others at least 28.9, at most 47.2; less
+    against at least: change 0.7608 (0.6733 to 0.8207); control 0.9408 (0.8840 to 1.0090)
+    against at most: change 0.4733 (0.4084 to 0.5213); control 1.0055 (0.9952 to 1.0854)
+  footprint: one process 20.8 MiB; the others at least 21.8, at most 36.6; not decided by these measurements
+    against at least: change 0.9572 (0.8474 to 1.0349); control 0.9404 (0.8858 to 1.0064)
+    against at most: change 0.5837 (0.5008 to 0.6415); control 1.0074 (0.9933 to 1.0823)
+
+broodfire-hatchery: 124 samples, 755087 readings of living processes and 43501 of ended ones, left out; the furthest fall of a living one, bytes: resident 49152, footprint 49152; samples whose sweeps do not say: 0
+  resident: one process 33.5 MiB; the others at least 35.7, at most 47.5; not decided by these measurements
+    against at least: change 0.9323 (0.8712 to 1.0036); control 0.9594 (0.8820 to 1.0859)
+    against at most: change 0.6745 (0.6373 to 0.7061); control 0.9637 (0.9054 to 1.0035)
+  footprint: one process 32.5 MiB; the others at least 28.1, at most 38.3; not decided by these measurements
+    against at least: change 1.1545 (1.0920 to 1.2491); control 0.9623 (0.8796 to 1.0701)
+    against at most: change 0.8133 (0.7697 to 0.8545); control 0.9625 (0.9056 to 1.0051)
+exit 0
+Tue Dec 29 19:55:47 UTC 2026
+load averages: 26.27 28.05 30.70

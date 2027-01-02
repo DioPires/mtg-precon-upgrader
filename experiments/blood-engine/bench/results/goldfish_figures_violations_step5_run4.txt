@@ -1,0 +1,70 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/violations.py
+Settings: 320 games, one random deck a draw; untimed
+Thu Dec 31 22:14:15 UTC 2026
+22:14  up 14 days, 13:14, 12 users, load averages: 15.25 12.91 13.87
+as it is: test_goldfish_figures_blood.py -k 'before_the_adapter': 3 passed, 157 deselected in 2.40s
+as it is: test_goldfish_figures_blood.py -k 'exports_games': 3 passed, 157 deselected in 6.20s
+as it is: test_goldfish_figures_blood.py -k 'own_shuffles': 3 passed, 157 deselected in 1.41s
+as it is: test_goldfish_figures_blood.py -k 'each_kind_of_deal': 3 passed, 157 deselected in 4.93s
+as it is: test_goldfish_figures_blood.py -k 'other_turns and turns-1': 3 passed, 157 deselected in 0.82s
+as it is: test_goldfish_figures_blood.py -k 'other_turns and assembly_lines': 3 passed, 157 deselected in 1.02s
+as it is: test_goldfish_figures_blood.py -k 'other_turns and combo_lines': 3 passed, 157 deselected in 1.10s
+as it is: test_goldfish_figures_blood.py -k 'at_random': 8 passed, 152 deselected in 7.48s
+as it is: test_goldfish_figures_blood.py -k 'a_refusal': 30 passed, 130 deselected in 2.02s
+as it is: test_goldfish_figures_blood.py -k 'twice': 2 passed, 158 deselected in 0.59s
+as it is: test_goldfish_figures_blood.py -k 'spelt': 4 passed, 156 deselected in 1.01s
+as it is: test_goldfish_figures_blood.py -k 'another_version': 1 passed, 159 deselected in 0.50s
+as it is: test_goldfish_figures_blood.py -k 'no_request': 8 passed, 152 deselected in 0.74s
+as it is: test_goldfish_figures_blood.py -k 'small_answer': 1 passed, 159 deselected in 0.61s
+as it is: test_goldfish_figures_blood.py -k 'right_beside': 1 passed, 159 deselected in 0.74s
+as it is: test_goldfish_figures_blood.py -k 'is_named': 3 passed, 157 deselected in 0.84s
+as it is: test_goldfish_same_answers.py -k 'named and stand-in': 3 passed, 21 deselected in 6.66s
+as it is: test_goldfish_same_answers.py -k 'a_null': 3 passed, 21 deselected in 0.72s
+as it is: test_goldfish_bench.py -k 'wrong_figure': 4 passed, 60 deselected in 4.92s
+as it is: test_goldfish_bench.py -k 'wrong_figure and dealt': 2 passed, 62 deselected in 2.53s
+fails there: a key more in a chunk: assert found.keys() == expected.keys()
+    3 of 3 failures there; 3 failed, 157 deselected in 1.98s
+fails there: a mana more, before the adapter: assert {key: found[key] for key in found if found[key] != expected[key]}
+    3 of 3 failures there; 3 failed, 157 deselected in 2.10s
+fails there: the audit under another number: assert said == {"version": 1, "chunks": list(map(figures_of, chunks))
+    3 of 3 failures there; 3 failed, 157 deselected in 1.95s
+fails there: a mana more in the export's games: assert canon(goldfish_merge.chunk_of_figures(figures)) == canon(
+    3 of 3 failures there; 3 failed, 157 deselected in 4.32s
+fails there: the first chunk in every place, in the merge: assert json.dumps(goldfish_merge.sections(plays.deck, found.chunks))
+    3 of 3 failures there; 3 failed, 157 deselected in 5.33s
+fails there: a mana more off own shuffles: assert canon(goldfish_merge.chunk_of_figures(figures)) == canon(
+    3 of 3 failures there; 3 failed, 157 deselected in 1.25s
+fails there: the audited games the other way round: assert (found.audit.chunk, found.audit.games) == (audit, records[audit])
+    3 of 3 failures there; 3 failed, 157 deselected in 1.07s
+fails there: a mana more where no audit is asked for: assert plays.figures(seeded) == replace(found, audit=None)
+    3 of 3 failures there; 3 failed, 157 deselected in 1.39s
+fails there: a mana more from after the mulligan: assert canon(goldfish_merge.chunk_of_figures(figures)) == canon(
+    3 of 3 failures there; 3 failed, 157 deselected in 2.37s
+fails there: two audited games of a deal that change places, both of one shuffle: assert (found.audit and found.audit.games) == expected
+    3 of 3 failures there; 3 failed, 157 deselected in 3.20s
+fails there: a mana more, turns-1: assert canon(goldfish_merge.chunk_of_figures(figures)) == canon(
+    3 of 3 failures there; 3 failed, 157 deselected in 0.72s
+fails there: a mana more, assembly_lines: assert canon(goldfish_merge.chunk_of_figures(figures)) == canon(
+    3 of 3 failures there; 3 failed, 157 deselected in 1.00s
+fails there: a mana more, combo_lines: assert canon(goldfish_merge.chunk_of_figures(figures)) == canon(
+    3 of 3 failures there; 3 failed, 157 deselected in 1.13s
+fails there: a mana more in a random deck: assert canon(goldfish_merge.chunk_of_figures(figures)) == canon(
+    8 of 8 failures there; 8 failed, 152 deselected in 7.08s
+fails there: any answer is taken: assert (done.returncode, done.stdout) == (run.REFUSED, ""), done.stderr
+    11 of 11 failures there; 11 failed, 19 passed, 130 deselected in 2.30s
+fails there: figures with a trace are taken: assert (done.returncode, done.stdout) == (run.REFUSED, ""), done.stderr
+    2 of 2 failures there; 2 failed, 28 passed, 130 deselected in 2.07s
+fails there: any audit is taken: assert (done.returncode, done.stdout) == (run.REFUSED, ""), done.stderr
+    15 of 15 failures there; 15 failed, 15 passed, 130 deselected in 2.51s
+fails there: an audit of records is taken: assert (done.returncode, done.stdout) == (run.REFUSED, ""), done.stderr
+    2 of 2 failures there; 2 failed, 28 passed, 130 deselected in 1.91s
+fails there: a refusal that does not say of what: assert len(done.stderr.splitlines()) == 1 and word in done.stderr
+    30 of 30 failures there; 30 failed, 130 deselected in 1.90s
+fails there: a refusal of two lines: assert len(done.stderr.splitlines()) == 1 and word in done.stderr
+    30 of 30 failures there; 30 failed, 130 deselected in 2.06s
+fails there: a key that is there twice is taken: assert (done.returncode, done.stdout, len(done.stderr.splitlines()))
+    2 of 2 failures there; 2 failed, 158 deselected in 0.57s
+tests/goldfish_stand_in.py: 0 times: message = str(twice)
+Exit code: 1
+Thu Dec 31 22:16:00 UTC 2026
+22:16  up 14 days, 13:16, 12 users, load averages: 9.54 11.72 13.29

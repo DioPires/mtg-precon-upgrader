@@ -1,0 +1,15 @@
+Command, zsh, from the repository root: export UV_OFFLINE=1 COVERAGE_FILE=$(mktemp -d)/.coverage; uv run --with coverage --with pytest python -m coverage run --rcfile=experiments/blood-engine/tests/coverage.ini -m pytest -q experiments/blood-engine/tests/test_goldfish_bench.py -k 'further_games or parity'; uv run --with coverage python -m coverage combine --rcfile=experiments/blood-engine/tests/coverage.ini; uv run --with coverage python -m coverage report --rcfile=experiments/blood-engine/tests/coverage.ini -m --include='*goldfish_parity.py'
+Settings: UV_OFFLINE=1 COVERAGE_FILE=$(mktemp -d)/.coverage; exporter and decks as at commit 6bc140d2. Machine paths are cut to '...'
+Wed Dec 30 00:46:53 UTC 2026
+ 0:46  up 12 days, 15:47, 12 users, load averages: 72.66 68.56 62.31
+.                                                                        [100%]
+1 passed, 19 deselected in 1.99s
+Combined 4 files, skipped 2
+Name                                                Stmts   Miss  Cover   Missing
+---------------------------------------------------------------------------------
+experiments/blood-engine/bench/goldfish_parity.py      60      1    98%   66
+---------------------------------------------------------------------------------
+TOTAL                                                  60      1    98%
+Exit code: 0
+Wed Dec 30 00:46:56 UTC 2026
+ 0:46  up 12 days, 15:47, 12 users, load averages: 72.29 68.55 62.35

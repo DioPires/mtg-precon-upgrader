@@ -1,0 +1,26 @@
+Command, zsh, from the repository root: uv run python $D/pymut3.py
+Settings: one-line edits of bench/, each put back after its run (pymut3.py, a throwaway driver, not kept)
+Wed Dec 30 02:42:08 UTC 2026
+ 2:42  up 12 days, 17:42, 12 users, load averages: 18.42 20.42 22.21
+
+bench/goldfish_compare.py: 'if self.args.games % chunks:' -> 'if False:', -k 'no_report_can'
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_chunks_that_no_report_can_match_time_nothing[33]
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_chunks_that_no_report_can_match_time_nothing[47]
+2 failed, 33 deselected in 4.00s
+
+bench/goldfish_compare.py: 'if not re.fullmatch("[0-9a-f]{64}", str(report.get("records"))):' -> 'if False:', -k 'further_games_that and records'
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[no records]
+1 failed, 34 deselected in 12.64s
+
+bench/goldfish_compare.py: 'if args.layout != "games" and not args.admitted:' -> 'if False:', -k 'only_by'
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_a_side_is_timed_only_by_the_comparison[one_core]
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_a_side_is_timed_only_by_the_comparison[processes]
+2 failed, 33 deselected in 5.03s
+
+bench/goldfish_compare.py: 'if exporter_sha1() != admitted:' -> 'if False:', -k 'only_by'
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_a_side_is_timed_only_by_the_comparison[one_core]
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_a_side_is_timed_only_by_the_comparison[processes]
+2 failed, 33 deselected in 5.78s
+Exit code: 0
+Wed Dec 30 02:42:37 UTC 2026
+ 2:42  up 12 days, 17:43, 12 users, load averages: 21.72 21.02 22.37

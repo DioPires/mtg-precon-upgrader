@@ -1,0 +1,12 @@
+Command, zsh, from the repository root: uv run --with pytest python -B -m pytest -q -p no:cacheprovider experiments/blood-engine/tests/test_goldfish_pairs.py; code=$?; uv run --with pytest python -B -m pytest -q -p no:cacheprovider experiments/blood-engine/tests/test_goldfish_blood.py -k 'its_own_functions or becomes_an_id or early_exit or hatches_and_is or looked_for_in_the_library' && (exit $code)
+Settings: the stopped run's file, and of the other the tests that read the source and the cases that were added, for every label
+Sat Jan  2 00:06:01 UTC 2027
+ 0:06  up  1:24, 14 users, load averages: 7.11 8.80 8.70
+...............                                                          [100%]
+15 passed in 7.05s
+........................................................................ [ 72%]
+...........................                                              [100%]
+99 passed, 9757 deselected in 5.52s
+Exit code: 0
+Sat Jan  2 00:06:14 UTC 2027
+ 0:06  up  1:24, 14 users, load averages: 6.86 8.69 8.66

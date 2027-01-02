@@ -1,0 +1,13 @@
+Command, zsh, from the repository root: zsh $D/fail.sh
+Settings: allocs.sh before (old) and after (new) its change, with a stand-in for blood whose binary gives a wrong answer or whose profile fails; fail.sh, a throwaway script, not kept
+Wed Dec 30 02:32:50 UTC 2026
+ 2:32  up 12 days, 17:33, 12 users, load averages: 16.33 28.55 24.33
+allocs.sh, old: the answer wrong, blood profile ends with 0: exit code 0, last line: ALLOC: allocs 1
+allocs.sh, old: the answer right, blood profile ends with 1: exit code 0, last line: ALLOC: allocs 1
+allocs.sh, old: the answer right, blood profile ends with 0: exit code 0, last line: ALLOC: allocs 1
+allocs.sh, new: the answer wrong, blood profile ends with 0: exit code 1, last line: .../fw_new_wrong_0/answer.json .../fw_new_wrong_0/expected.json differ: char 1, line 1
+allocs.sh, new: the answer right, blood profile ends with 1: exit code 1, last line: ALLOC: allocs 1
+allocs.sh, new: the answer right, blood profile ends with 0: exit code 0, last line: ALLOC: allocs 1
+Exit code: 0
+Wed Dec 30 02:32:53 UTC 2026
+ 2:32  up 12 days, 17:33, 12 users, load averages: 16.33 28.55 24.33

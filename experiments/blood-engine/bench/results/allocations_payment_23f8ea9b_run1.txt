@@ -1,0 +1,82 @@
+Command, zsh, from the repository root: zsh allocations.sh EMPTY_FOLDER
+An instrumented build: std.perf's counters printed in place of the loop time. EMPTY_FOLDER/counters.diff is the part of that name in allocations_stage1_lto_run1.txt, unchanged.
+--- allocations.sh
+# Run from the repository root with an empty folder as $1 (an absolute path), into
+# which the counters.diff part of allocations_stage1_lto_run1.txt has been saved.
+set -e
+work=$1 results=experiments/blood-engine/bench/results
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+mkdir -p "$work/source" "$work/bin"
+cp experiments/blood-engine/engine-1b/*.blood "$work/source/"
+mkdir "$work/plain"
+(cd "$work/source" && ~/.blood/bin/blood build --lto thin -o "$work/plain/mana-engine" > /dev/null 2>&1)
+echo "the source, not instrumented: sha1 $(shasum "$work/plain/mana-engine" | cut -c1-40)"
+patch -s "$work/source/main.blood" "$work/counters.diff"
+uv run python "$results/stage1_profile_2026-12-29/scripts/requests.py" . "$work"      # DECK.json: 100,000 games as 16 seeded chunks
+(cd "$work/source" && ~/.blood/bin/blood build --lto thin -o "$work/bin/counted" > /dev/null 2>&1)
+echo "== flags [--lto thin], instrumented binary sha1 $(shasum "$work/bin/counted" | cut -c1-40)"
+for deck in anvil-chorus zada-hedron-grinder broodfire-hatchery; do
+    "$work/bin/counted" < "$work/$deck.json" > "$work/answer.json" 2> "$work/counts.txt"
+    experiments/blood-engine/engine/mana-engine < "$work/$deck.json" 2> /dev/null | cmp - "$work/answer.json"
+    awk -v deck=$deck '{g += $4; a += $6; b += $8; c += $10} END {printf "%s games %d heap_allocs %.0f (%.1f a game) heap_bytes %.0f (%.0f a game) buffer_copies %.0f (%.1f a game); the answer is stage 1'"'"'s, byte for byte\n", deck, g, a, a/g, b, b/g, c, c/g}' "$work/counts.txt"
+    cat "$work/counts.txt"
+done
+--- output
+Tue Dec 29 14:00:40 UTC 2026
+14:00  up 12 days,  5:01, 14 users, load averages: 20.09 16.26 12.11
+the source, not instrumented: sha1 23f8ea9b064b646916362d7be2228d092714a55e
+== flags [--lto thin], instrumented binary sha1 f683d8dc1c261762169c69f133197ddadd8f0fec
+anvil-chorus games 100000 heap_allocs 24311 (0.2 a game) heap_bytes 48625848 (486 a game) buffer_copies 288 (0.0 a game); the answer is stage 1's, byte for byte
+chunk 0 games 6250 heap_allocs 1521 heap_bytes 3039280 buffer_copies 18
+chunk 1 games 6250 heap_allocs 1519 heap_bytes 3039072 buffer_copies 18
+chunk 2 games 6250 heap_allocs 1520 heap_bytes 3039136 buffer_copies 18
+chunk 3 games 6250 heap_allocs 1519 heap_bytes 3039072 buffer_copies 18
+chunk 4 games 6250 heap_allocs 1519 heap_bytes 3039072 buffer_copies 18
+chunk 5 games 6250 heap_allocs 1519 heap_bytes 3039072 buffer_copies 18
+chunk 6 games 6250 heap_allocs 1519 heap_bytes 3039072 buffer_copies 18
+chunk 7 games 6250 heap_allocs 1519 heap_bytes 3039072 buffer_copies 18
+chunk 8 games 6250 heap_allocs 1519 heap_bytes 3039072 buffer_copies 18
+chunk 9 games 6250 heap_allocs 1522 heap_bytes 3039312 buffer_copies 18
+chunk 10 games 6250 heap_allocs 1519 heap_bytes 3039072 buffer_copies 18
+chunk 11 games 6250 heap_allocs 1520 heap_bytes 3039248 buffer_copies 18
+chunk 12 games 6250 heap_allocs 1519 heap_bytes 3039080 buffer_copies 18
+chunk 13 games 6250 heap_allocs 1519 heap_bytes 3039072 buffer_copies 18
+chunk 14 games 6250 heap_allocs 1519 heap_bytes 3039072 buffer_copies 18
+chunk 15 games 6250 heap_allocs 1519 heap_bytes 3039072 buffer_copies 18
+zada-hedron-grinder games 100000 heap_allocs 25602 (0.3 a game) heap_bytes 48761248 (488 a game) buffer_copies 208 (0.0 a game); the answer is stage 1's, byte for byte
+chunk 0 games 6250 heap_allocs 1599 heap_bytes 3047512 buffer_copies 13
+chunk 1 games 6250 heap_allocs 1600 heap_bytes 3047656 buffer_copies 13
+chunk 2 games 6250 heap_allocs 1599 heap_bytes 3047512 buffer_copies 13
+chunk 3 games 6250 heap_allocs 1599 heap_bytes 3047512 buffer_copies 13
+chunk 4 games 6250 heap_allocs 1599 heap_bytes 3047512 buffer_copies 13
+chunk 5 games 6250 heap_allocs 1601 heap_bytes 3047576 buffer_copies 13
+chunk 6 games 6250 heap_allocs 1601 heap_bytes 3047576 buffer_copies 13
+chunk 7 games 6250 heap_allocs 1601 heap_bytes 3047576 buffer_copies 13
+chunk 8 games 6250 heap_allocs 1598 heap_bytes 3047448 buffer_copies 13
+chunk 9 games 6250 heap_allocs 1599 heap_bytes 3047512 buffer_copies 13
+chunk 10 games 6250 heap_allocs 1603 heap_bytes 3047784 buffer_copies 13
+chunk 11 games 6250 heap_allocs 1600 heap_bytes 3047688 buffer_copies 13
+chunk 12 games 6250 heap_allocs 1601 heap_bytes 3047576 buffer_copies 13
+chunk 13 games 6250 heap_allocs 1601 heap_bytes 3047576 buffer_copies 13
+chunk 14 games 6250 heap_allocs 1601 heap_bytes 3047688 buffer_copies 13
+chunk 15 games 6250 heap_allocs 1600 heap_bytes 3047544 buffer_copies 13
+broodfire-hatchery games 100000 heap_allocs 35127 (0.4 a game) heap_bytes 132862600 (1329 a game) buffer_copies 512 (0.0 a game); the answer is stage 1's, byte for byte
+chunk 0 games 6250 heap_allocs 2195 heap_bytes 8303864 buffer_copies 32
+chunk 1 games 6250 heap_allocs 2195 heap_bytes 8303864 buffer_copies 32
+chunk 2 games 6250 heap_allocs 2198 heap_bytes 8304104 buffer_copies 32
+chunk 3 games 6250 heap_allocs 2195 heap_bytes 8303864 buffer_copies 32
+chunk 4 games 6250 heap_allocs 2196 heap_bytes 8303928 buffer_copies 32
+chunk 5 games 6250 heap_allocs 2194 heap_bytes 8303832 buffer_copies 32
+chunk 6 games 6250 heap_allocs 2195 heap_bytes 8303864 buffer_copies 32
+chunk 7 games 6250 heap_allocs 2196 heap_bytes 8303896 buffer_copies 32
+chunk 8 games 6250 heap_allocs 2195 heap_bytes 8303864 buffer_copies 32
+chunk 9 games 6250 heap_allocs 2195 heap_bytes 8303864 buffer_copies 32
+chunk 10 games 6250 heap_allocs 2195 heap_bytes 8303864 buffer_copies 32
+chunk 11 games 6250 heap_allocs 2195 heap_bytes 8303864 buffer_copies 32
+chunk 12 games 6250 heap_allocs 2195 heap_bytes 8303864 buffer_copies 32
+chunk 13 games 6250 heap_allocs 2195 heap_bytes 8303864 buffer_copies 32
+chunk 14 games 6250 heap_allocs 2196 heap_bytes 8304128 buffer_copies 32
+chunk 15 games 6250 heap_allocs 2197 heap_bytes 8304072 buffer_copies 32
+exit 0
+Tue Dec 29 14:00:49 UTC 2026
+14:00  up 12 days,  5:01, 14 users, load averages: 20.17 16.40 12.21

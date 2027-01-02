@@ -1,0 +1,25 @@
+Command, zsh, from the repository root: export BLOOD_PARITY_GAMES=320 COVERAGE_FILE=$(mktemp -d)/.coverage; uv run --with coverage --with pytest python -m coverage run --rcfile=experiments/blood-engine/tests/coverage.ini -m pytest -q experiments/blood-engine/tests/test_goldfish_*.py; uv run --with coverage python -m coverage combine --rcfile=experiments/blood-engine/tests/coverage.ini; uv run --with coverage python -m coverage report --rcfile=experiments/blood-engine/tests/coverage.ini -m
+Settings: BLOOD_PARITY_GAMES=320 COVERAGE_FILE=$(mktemp -d)/.coverage; exporter and decks as at commit 6bc140d2
+Tue Dec 29 22:16:31 UTC 2026
+22:16  up 12 days, 13:17, 1 user, load averages: 23.54 34.29 30.48
+error: Request failed after 3 retries in 6.6s
+  Caused by: Failed to fetch: `https://pypi.org/simple/coverage/`
+  Caused by: error sending request for url (https://pypi.org/simple/coverage/)
+  Caused by: client error (Connect)
+  Caused by: dns error
+  Caused by: failed to lookup address information: nodename nor servname provided, or not known
+error: Request failed after 3 retries in 7.2s
+  Caused by: Failed to fetch: `https://pypi.org/simple/coverage/`
+  Caused by: error sending request for url (https://pypi.org/simple/coverage/)
+  Caused by: client error (Connect)
+  Caused by: dns error
+  Caused by: failed to lookup address information: nodename nor servname provided, or not known
+error: Request failed after 3 retries in 7.8s
+  Caused by: Failed to fetch: `https://pypi.org/simple/coverage/`
+  Caused by: error sending request for url (https://pypi.org/simple/coverage/)
+  Caused by: client error (Connect)
+  Caused by: dns error
+  Caused by: failed to lookup address information: nodename nor servname provided, or not known
+Exit code: 2
+Tue Dec 29 22:16:53 UTC 2026
+22:16  up 12 days, 13:17, 1 user, load averages: 18.52 32.45 29.91

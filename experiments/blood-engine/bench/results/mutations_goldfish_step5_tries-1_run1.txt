@@ -1,0 +1,33 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_label.py tries-1
+Settings: 320 games, 2 random decks a draw; untimed
+Fri Jan  1 04:25:56 UTC 2027
+ 4:25  up 14 days, 19:26, 12 users, load averages: 15.50 23.55 29.96
+no edit: SURVIVES
+      619 passed, 3525 deselected in 357.12s (0:05:57)
+one creature is as none: fails at an assertion
+      1 failed, 17 passed, 3525 deselected in 47.69s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[tries-1-broodfire-hatchery]: AssertionError: chunk 4 assert "dict{'lands'...1,9:2,10:2}]}" == "dict{'lands'...1,9:2,10:2}]}" Skipping 2992 identical leading characters in diff, use -v to show Skipping 216 identical trailing characters in diff, u
+the try with every creature is the answer: fails at an assertion
+      1 failed, 17 passed, 3525 deselected in 31.70s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[tries-1-broodfire-hatchery]: AssertionError: chunk 4 assert "dict{'lands'...1,9:2,10:2}]}" == "dict{'lands'...1,9:2,10:2}]}" Skipping 2869 identical leading characters in diff, use -v to show Skipping 216 identical trailing characters in diff, u
+the try with no creature is made again: fails at an assertion
+      1 failed, 106 passed, 3525 deselected in 51.12s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_how_many_tries_a_search_makes[tries-1-anvil-chorus]: AssertionError: assert [80, 48, 50, 34, 58, 44, ...] == [40, 24, 25, 17, 29, 22, ...] At index 0 diff: 80 != 40 Use -v to get more diff
+a try without creatures is left out: fails at an assertion
+      1 failed, 17 passed, 3525 deselected in 16.38s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[tries-1-broodfire-hatchery]: AssertionError: chunk 4 assert "dict{'lands'...1,9:2,10:2}]}" == "dict{'lands'...1,9:2,10:2}]}" Skipping 2992 identical leading characters in diff, use -v to show Skipping 216 identical trailing characters in diff, u
+what pays is tried again: fails at an assertion
+      1 failed, 108 passed, 3525 deselected in 43.57s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_how_many_tries_a_search_makes[tries-1-broodfire-hatchery]: AssertionError: assert [46, 17, 30, 14, 21, 57, ...] == [32, 17, 30, 14, 21, 42, ...] At index 0 diff: 46 != 32 Use -v to get more diff
+choices in the order they are made: fails at an assertion
+      1 failed, 368 passed, 3525 deselected in 234.01s (0:03:54)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[tries-1-broodfire-hatchery-with_lines-52]: AssertionError: assert [[Game(shuffl...=234))), ...]] == [[Game(shuffl...=234))), ...]] At index 0 diff: [Game(shuffles=1, turns=[[13, 6, 1, 4, 3, 0, 0, 1, 1, 0, 0, 0], [19, 27, 12, 22, 37, 124, 124, 1, 1, 1, 1, 1],
+choices of as much combat in any order: fails at an assertion
+      1 failed, 368 passed, 3525 deselected in 146.19s (0:02:26)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[tries-1-broodfire-hatchery-with_lines-52]: AssertionError: question 976 of the first game assert 'pay 3:m:RG12...2,33,36,37,38' == 'pay 3:m:RG12...2,33,36,37,38' Skipping 275 identical leading characters in diff, use -v to show - m:RG12o5t,RC19o6t,UBG21o6t,WR
+creatures in the pool's order: fails at an assertion
+      1 failed, 384 passed, 3525 deselected in 95.04s (0:01:35)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_of_two_payments_with_as_much_combat_the_one_with_the_least_attacker[tries-1]: AssertionError: assert ['can 1:m::: ...:: 9 no', ...] == ['can 1:m::: ...:: 9 no', ...] At index 26 diff: 'pay 2:m:W0o4t,U0o4t,R1o4t,U2o5t,R2o5t,W3o3t:: 0WUR - 2:m:U2o5t,R2o5t,W3o3t:0,1:0,1' != 'pay 2:m:W0o4t,U0o4t,R
+Exit code: 0
+Fri Jan  1 04:43:50 UTC 2027
+ 4:43  up 14 days, 19:44, 12 users, load averages: 26.64 38.00 40.00

@@ -1,0 +1,54 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/race.py uv run --with pytest python $WORK/race.py . $WORK/mut/refusal_the-first-to-end/mana-engine 200
+Settings: which of two refusing chunks ends first, off the binary of the mutation refusal:the-first-to-end (mutations_threads_d8ed6a2b_run2.txt holds the edit), 200 runs a cell. Personal paths stripped.
+--- output
+Tue Dec 29 17:10:49 UTC 2026
+load averages: 21.37 15.75 19.63
+--- race.py
+"""python race.py REPO BINARY RUNS: BINARY tells the refusal of the chunk that ends first (the mutation refusal:the-first-to-end, or, in
+the binary as it is, the lowest chunk's). In how many of RUNS runs is it chunk 1's, the lowest that refuses, for each case of
+test_of_several_refusals_the_lowest_chunk_s_is_told? Chunk 1 is the long one, chunk 2 the one of a single game."""
+import os, subprocess, sys
+from pathlib import Path
+EXP = Path(sys.argv[1]).resolve() / "experiments/blood-engine"
+sys.path[:0] = [str(EXP / name) for name in ("adapter", "bench", "tests")]
+import wire
+from test_chunk_schedule import LONG, PATH, SWORDS, asked, chunk, dealt, last_game
+binary, runs = sys.argv[2], int(sys.argv[3])
+CASES = {"a cost its last game reads": last_game(SWORDS), "no deal for its last game": chunk(*[dealt(3)] * LONG, games=LONG + 1),
+         "a deal left after its last game": chunk(*[dealt(3)] * (LONG + 1), games=LONG)}
+for name, lowest in CASES.items():
+    for mode in ("chunk", "per_game"):
+        text = wire.encode(asked(chunk(dealt(2)), lowest, chunk(dealt(2, PATH)), chunk(dealt(4)), mode=mode))
+        told = lambda n: subprocess.run([binary], input=text, capture_output=True, text=True, env={**os.environ, "BLOOD_THREADS": str(n)}).stderr.splitlines()[-1]
+        one = subprocess.run([binary], input=wire.encode(asked(chunk(dealt(2)), lowest, mode=mode)), capture_output=True, text=True, env={**os.environ, "BLOOD_THREADS": "1"}).stderr.splitlines()[-1]
+        for threads in (2, 3, 16, 64):
+            first = sum(told(threads) == one for _ in range(runs))
+            print(f"{name}, {mode}, {threads} threads: chunk 1's told in {first} of {runs}, chunk 2's in {runs - first}", flush=True)
+--- run
+a cost its last game reads, chunk, 2 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a cost its last game reads, chunk, 3 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a cost its last game reads, chunk, 16 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a cost its last game reads, chunk, 64 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a cost its last game reads, per_game, 2 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a cost its last game reads, per_game, 3 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a cost its last game reads, per_game, 16 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a cost its last game reads, per_game, 64 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+no deal for its last game, chunk, 2 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+no deal for its last game, chunk, 3 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+no deal for its last game, chunk, 16 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+no deal for its last game, chunk, 64 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+no deal for its last game, per_game, 2 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+no deal for its last game, per_game, 3 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+no deal for its last game, per_game, 16 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+no deal for its last game, per_game, 64 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a deal left after its last game, chunk, 2 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a deal left after its last game, chunk, 3 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a deal left after its last game, chunk, 16 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a deal left after its last game, chunk, 64 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a deal left after its last game, per_game, 2 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a deal left after its last game, per_game, 3 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a deal left after its last game, per_game, 16 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+a deal left after its last game, per_game, 64 threads: chunk 1's told in 0 of 200, chunk 2's in 200
+exit 0
+Tue Dec 29 17:11:59 UTC 2026
+load averages: 22.86 17.45 19.97

@@ -1,0 +1,31 @@
+diff -ru a/lines.blood b/lines.blood
+--- a/lines.blood
++++ b/lines.blood
+@@ -281,22 +281,13 @@
+             lacking.open.push(place)
+         }
+     }
+-    if !lacking.open.is_empty() {
+-        let there = set_of(library)
+-        for index in 0..lacking.open.len() {
+-            for fetch in line.slots[lacking.open[index]].fetches {
+-                if zones.hand.contains(fetch.tutor) && there.contains(fetch.member) {
+-                    lacking.ways.push(Way { cost: fetch.cost, card: .Some(fetch.tutor) })
+-                }
++    for index in 0..lacking.open.len() {
++        for fetch in line.slots[lacking.open[index]].fetches {
++            if zones.hand.contains(fetch.tutor) && library.contains(fetch.member) {
++                lacking.ways.push(Way { cost: fetch.cost, card: .Some(fetch.tutor) })
+             }
+-            if !lacking.close() { return }
+         }
++        if !lacking.close() { return }
+     }
+     lacking.cheapest(Cost.nothing(), mut costs, mut trace)
+-}
+-
+-priv fn set_of(cards: Vec<goldfish.ids.CardId>) -> goldfish.ids.CardSet {
+-    let set = goldfish.ids.CardSet.new()
+-    for card in cards { set.insert(card) }
+-    set
+ }

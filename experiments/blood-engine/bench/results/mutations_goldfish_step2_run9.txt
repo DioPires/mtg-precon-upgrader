@@ -1,0 +1,160 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step2_scripts/python_edits.py
+Settings: every edit of the adapter and the bench; an edit counts by a failed assertion alone (outcome.py); edits 3, 32 and 33 put the way back to a set-up right too
+Wed Dec 30 16:19:17 UTC 2026
+16:19  up 13 days,  7:20, 11 users, load averages: 18.42 29.50 27.48
+0
+    SURVIVES:
+    no edit
+    313 passed, 734 deselected in 61.62s (0:01:01)
+1
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'raise refused(cost, "a cost whose total is the sum of its mana", *path)' -> 'pass'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_refused[a total that is not the sum]: Failed: DID NOT RAISE Refused
+2
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'for cost in costs) for kind in ("generic", *COLOURS)' -> 'for cost in costs[:1]) for kind in ("generic", *COLOURS)'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_zadas_lines_read_by_hand: AssertionError: assert ComboLine(pie..., G=0, C=0))]) == ComboLine(pie..., G=0, C=0))]) Omitting 3 identical items, use -vv to show Differing attributes: ['pieces'] Drill down into differing attribute pieces: pieces:
+3
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'return OtherLandsAtMost(lands=lands)' -> 'return OtherLandsAtMost(lands=lands + 1)'; '("otherLandsAtMost", entry.lands)' -> '("otherLandsAtMost", entry.lands - 1)'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_zadas_lines_read_by_hand: AssertionError: assert OtherLandsAtM...ost', lands=2) == OtherLandsAtM...ost', lands=1) Omitting 1 identical items, use -vv to show Differing attributes: ['lands'] Drill down into differing attribute lands: lands: 2 
+4
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'if fetch["card"] in members and not fetch["use"]["frontPermanent"]:' -> 'if False:'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[a tutor used up that its line needs]: Failed: DID NOT RAISE Refused
+5
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'fetches=fetches if any(fetches) else []' -> 'fetches=fetches'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_wire.py::test_what_says_nothing_is_not_sent: AssertionError: assert {'fetches'} == set() Extra items in the left set: 'fetches' Use -v to get more diff
+6
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'if len(line["costs"]) != len(pieces):' -> 'if False:'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up]: AssertionError: assert [(Spot(path='... of range')")] == [] Left contains 2 more items, first extra item: (Spot(path='.context.comboLines.*.costs', keys=('context', 'comboLines', 0, 'costs'), kind=Each(container=<cla
+7
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'if len(line["deliveries"]) != len(pieces):' -> 'if False:'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up]: AssertionError: assert [(Spot(path='... deliveries')] == [] Left contains 2 more items, first extra item: (Spot(path='.context.comboLines.*.deliveries', keys=('context', 'comboLines', 0, 'deliveries'), kind=ByName(ki
+8
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'if piece not in line["deliveries"]:' -> 'if False:'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up]: AssertionError: assert [(Spot(path='...of the line')] == [] Left contains one more item: (Spot(path='.context.comboLines.*.pieces.*', keys=('context', 'comboLines', 0, 'pieces', 0), kind=Text(ascii=False, le... with 
+9
+    fails at an assertion:
+    adapter/goldfish_tables.py: '            if card not in pieces:\n' -> '            if False:\n'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up]: AssertionError: assert [(Spot(path='...let through')] == [] Left contains 4 more items, first extra item: (Spot(path='.context.comboLines.*.readyPieces.*', keys=('context', 'comboLines', 0, 'readyPieces', 0), kind=Te
+10
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'if delivery["card"] in pieces:' -> 'if False:'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[a way by a piece of the line]: Failed: DID NOT RAISE Refused
+11
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'cost=sum_of(cost_of(delivery["use"]["useCost"], *path, "use", "useCost"), *parts)' -> 'cost=cost_of(delivery["use"]["useCost"], *path, "use", "useCost")'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_zadas_lines_read_by_hand: AssertionError: assert ComboLine(pie..., G=0, C=0))]) == ComboLine(pie..., G=0, C=0))]) Omitting 3 identical items, use -vv to show Differing attributes: ['pieces'] Drill down into differing attribute pieces: pieces:
+12
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'cast_from_hand=piece in line["castFromHand"]' -> 'cast_from_hand=False'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_zadas_lines_read_by_hand: AssertionError: assert ComboLine(pie..., G=0, C=0))]) == ComboLine(pie..., G=0, C=0))]) Omitting 3 identical items, use -vv to show Differing attributes: ['pieces'] Drill down into differing attribute pieces: pieces:
+13
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'for number in spells if cards[number]["targetsOnlyCreature"]]' -> 'for number in range(len(cards)) if cards[number]["targetsOnlyCreature"]]'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_card_that_targets_a_creature_and_is_no_instant_or_sorcery[Kindred-False]: AssertionError: assert (True, False) == (False, False) At index 0 diff: True != False Use -v to get more diff
+14
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'if "Creature" in card["typeLine"]]' -> 'if card["isPermanent"]]'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_zadas_lines_read_by_hand: AssertionError: assert {'Mountain'} == set() Extra items in the left set: 'Mountain' Use -v to get more diff
+15
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'if lands := sorted(name for name in context["handOnlyPieces"]' -> 'if lands := sorted(name for name in frozenset()'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_refused[a land kept in the hand]: Failed: DID NOT RAISE Refused
+16
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'len(each.makes) * copies[each.card] for each in' -> 'len(each.makes) for each in'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_the_mana_of_a_decks_casts_is_bounded: Failed: DID NOT RAISE Refused
+17
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'sum(total([piece.cost]) + total(' -> 'sum(max(total([piece.cost]), 0) + 0 * total('
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[a line past 2^31 - 1]: Failed: DID NOT RAISE Refused
+18
+    fails at an assertion:
+    adapter/goldfish_tables.py: '+ len(line.ready) * total(' -> '+ total('
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[haste for two pieces past 2^31 - 1]: Failed: DID NOT RAISE Refused
+19
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'return total(card.cost for card in tables.cards) + max(' -> 'return max('
+    ASSERTED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[a line past 32 bits]: Failed: DID NOT RAISE Refused
+20
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'most += most * tokens.get(card, 0)' -> 'most += tokens.get(card, 0)'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[copies past 2^31 - 1]: Failed: DID NOT RAISE Refused
+21
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'if value or field not in silent}' -> '}'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_wire.py::test_what_says_nothing_is_not_sent: AssertionError: assert {'combo_lines...mana_on_cast'} == set() Extra items in the left set: 'mana_on_cast' 'fetches' 'combo_lines' 'copy_engine' Use -v to get more diff
+22
+    fails at an assertion:
+    adapter/goldfish_schema.py: 'return all(same(keys[key], key) and same(found[key], each) for' -> 'return all(same(keys[key], key) for'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_schema.py::test_a_dict_that_is_the_only_value_is_so_to_its_types: Failed: DID NOT RAISE Refused
+23
+    fails at an assertion:
+    adapter/goldfish_schema.py: 'refusal.path[0] if isinstance(each, Items) and refusal.path else 0, refusal' -> '0, refusal'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up]: AssertionError: assert [(Spot(path='...yType'"), ...] == [] Left contains 14 more items, first extra item: (Spot(path='.context.profiles.*.landEntry|5.1', keys=('context', 'profiles', 'Den of the Bugbear', 'landEntry
+24
+    fails at an assertion:
+    adapter/goldfish_wire.py: 'min(turn["comboLethal"], int(bool(tables.combo_lines)))' -> 'turn["comboLethal"]'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_wire.py::test_an_answer_that_no_game_gives_is_refused[a combo of a deck with none]: Failed: DID NOT RAISE ValueError
+25
+    fails at an assertion:
+    adapter/goldfish_wire.py: 'max(before["comboLethal"], ' -> 'max(0, '
+    ASSERTED experiments/blood-engine/tests/test_goldfish_wire.py::test_a_combo_that_is_ready_stays_so: Failed: DID NOT RAISE ValueError
+26
+    fails at an assertion:
+    bench/goldfish_test_inventory.py: 'compare("combo line", line, COMBO_LINE)' -> 'pass'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_bench.py::test_what_of_a_context_is_beyond_the_schema: AssertionError: assert {'combo line ...iece feeders'} == {'combo line ...iece feeders'} Extra items in the right set: 'combo line startPiece' Use -v to get more diff
+27
+    fails at an assertion:
+    bench/goldfish_test_inventory.py: 'compare("tutor of an assembly line", fetch, FETCH)' -> 'pass'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_bench.py::test_what_of_a_context_is_beyond_the_schema: AssertionError: assert {'combo line ...iece feeders'} == {'combo line ...iece feeders'} Extra items in the right set: 'tutor of an assembly line kinds' Use -v to get more diff
+28
+    fails at an assertion:
+    bench/goldfish_fields.py: '**of_copies(profile, context["copyEngine"])' -> '**{}'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_the_tables_alone_give_the_same_games[zada-hedron-grinder]: AssertionError: a game reads 'targetsOnlyCreature', which the tables do not hold
+29
+    fails at an assertion:
+    bench/goldfish_fields.py: 'use=closed(USE, each["use"])) for each in tutors]' -> 'use=each["use"]) for each in tutors]'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_a_key_of_a_line_or_of_its_tutor_that_the_tables_do_not_hold_cannot_be_read: Failed: DID NOT RAISE AssertionError
+30
+    fails at an assertion:
+    bench/goldfish_fields.py: 'if tables.combo_lines:\n' -> 'if False:\n'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_bench.py::test_the_fields_that_a_decks_lines_have: AssertionError: assert set() == {'combo_lines...es.cost', ...} Extra items in the right set: 'combo_lines.haste_static' 'combo_lines.pieces.cast_from_hand' 'combo_lines.pieces.supplies.role: all recursion' 'combo_lin
+31
+    fails at an assertion:
+    adapter/goldfish_tables.py: '\n              and ("Instant" in card["typeLine"] or "Sorcery" in card["typeLine"])]' -> ']'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[copied spells in another order]: AssertionError: assert 'copy_engine spells' == 'copy_engine creatures 0' - copy_engine creatures 0 + copy_engine spells
+32
+    fails at an assertion:
+    adapter/goldfish_tables.py: '"route": Only("hand")' -> '"route": OneOf((Only("hand"), Only("bargain")))'; '"card": names[supply.card], "role"' -> '"route": "hand", "card": names[supply.card], "role"'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[a way by a bargain]: AssertionError: assert "comboLines: 0: deliveries: Conspicuous Snoop: 0: route='bargain' is not" in "the set-up: context: comboLines: 0: deliveries: Conspicuous Snoop: 0: kinds=('bargain',) is not ()" + where "the se
+33
+    fails at an assertion:
+    adapter/goldfish_tables.py: '"parts": Each(list, COST), "kinds": Only(())' -> '"parts": Each(list, COST), "kinds": OneOf((Only(()), Only(("bargain",))))'; '"card": names[supply.card], "role"' -> '"kinds": (), "card": names[supply.card], "role"'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[a way that takes a card for a bargain]: Failed: DID NOT RAISE Refused
+34
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'for card in tables.cards) + max(' -> 'for card in tables.cards) - 1 + max('
+    ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_at_the_bound_of_a_games_sums[a line]: Failed: DID NOT RAISE ValueError
+35
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'most = 1 + copies.total() + once' -> 'most = copies.total() + once'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_at_the_bound_of_a_games_sums[tokens made once]: Failed: DID NOT RAISE ValueError
+36
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'most += most * tokens.get(card, 0)' -> 'most += (most - 1) * tokens.get(card, 0)'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_at_the_bound_of_a_games_sums[tokens of a spell that is copied]: Failed: DID NOT RAISE ValueError
+37
+    fails at an assertion:
+    adapter/goldfish_tables.py: 'if card not in engine.copied)' -> 'if False)'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[copies past 32 bits]: Failed: DID NOT RAISE Refused
+37 edits beside the control: {'fails at an assertion': 37}
+Exit code: 0
+Wed Dec 30 16:53:44 UTC 2026
+16:53  up 13 days,  7:54, 11 users, load averages: 16.52 14.23 17.08

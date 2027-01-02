@@ -1,0 +1,210 @@
+Command, from the repository root, the three scripts below in one scratch folder: uv run python FOLDER/mutate4.py .
+Settings: each mutant is a copy of engine-1b/ (the source of 5fd7533b) with one place changed and every check of the engine as it is, built with --lto thin and listed under a label of its own in the test process alone; one named test, every case of it (no -x), BLOOD_PARITY_GAMES=320. "The records differ": the test's comparison with Python's record failed. "THE PROGRAM STOPPED": the binary refused or stopped where Python plays. "OTHER": the binary played what Python refuses. The two named "none:" are run against every test and expected to pass.
+--- b.sh
+#!/bin/zsh
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+exec $HOME/.blood/bin/blood "$@"
+--- mutplug.py
+import os, sys, hashlib
+from pathlib import Path
+sys.path.insert(0, os.environ["MUT_EXP"] + "/adapter")
+import run
+b = Path(os.environ["MUT_BIN"])
+src = run.STAGES["payment"]
+run.STAGES.clear()
+run.STAGES["stage1"] = run.Stage(commit="f7ee7534", folder=Path(os.environ["MUT_EXP"]) / "engine", flags=(),
+                                 binary=Path(os.environ["MUT_EXP"]) / "engine" / "mana-engine", sha1="0914dc2b4ec2a3483313b11c9c8d7ba7c621e138")
+run.STAGES["mutant"] = run.Stage("scratch", src.folder, src.flags, b, hashlib.sha1(b.read_bytes()).hexdigest())
+--- mutate4.py
+"""python mutate4.py REPO: each mutation in a scratch copy of engine-1b/, against the one test named, every case of it run
+(no -x). For each case that fails: whether an assertion of the test failed (on the records, or on a figure read off
+them), or the program had stopped. "expected: none" marks an edit that no test here can tell."""
+import os, re, shutil, subprocess, sys
+from pathlib import Path
+S = Path(__file__).parent; REPO = Path(sys.argv[1]).resolve(); EXP = REPO / "experiments/blood-engine"; SRC = EXP / "engine-1b"
+T = "experiments/blood-engine/tests/"
+def pays(name): return T + "test_paying.py::test_" + name
+COLOURED, HYBRID, GENERIC = pays("coloured_symbols_are_paid_scarcest_first"), pays("hybrid_symbols_are_paid_after_the_coloured_ones"), pays("generic_takes_the_mana_that_does_least")
+ORDER, SPELL = pays("what_is_left_stands_in_the_order_generic_takes_it"), pays("a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next")
+CARD, COMMANDER = pays("a_card_that_cannot_be_paid_leaves_the_pool_to_the_next"), pays("a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells")
+WHOLE, PARITY = pays("a_hand_is_priced_whole_before_its_first_spell_is_paid"), T + "test_parity.py"
+STORAGE, REFUSALS = T + "test_storage_between_games.py::test_", T + "test_refusals.py::test_"
+CLEAR = ("pay.blood", "    left.clear()\n", "")
+READ = "        for card in point.hand {\n            let _ = cards.spell(engine.deck, tables, card)?\n"
+# One line of the source changed or left out, but for those named "moved:"; every check of the engine stands.
+M = {
+ "pool-of-the-payment-before-kept:spell": ([CLEAR], SPELL),
+ "pool-of-the-payment-before-kept:card": ([CLEAR], CARD),
+ "pool-of-the-payment-before-kept:commander": ([CLEAR], COMMANDER),
+ "size-not-tested": ([("pay.blood", "    if pool.len() < cost.total() {\n", "    if false {\n")], HYBRID),
+ "hybrid-not-counted-in-the-size": ([("pay.blood", "    if pool.len() < cost.total() {\n", "    if pool.len() < cost.total() - cost.hybrid.len() {\n")], HYBRID),
+ "scarcest-by-sources-alone": ([("pay.blood", "sources(left, colour).to_f64() / needed[colour].to_f64()", "sources(left, colour).to_f64()")], COLOURED),
+ "scarcest-by-the-need-at-first": ([("pay.blood", "/ needed[colour].to_f64()", "/ cost.pips[colour].to_f64()")], COLOURED),
+ "scarcest-not-sought": ([("pay.blood", "if fewest is .Some(least) && ratio >= least { continue }", "if fewest is .Some(_) { continue }")], COLOURED),
+ "scarcest-the-last-of-equals": ([("pay.blood", "ratio >= least { continue }", "ratio > least { continue }")], pays("of_two_colours_as_scarce_the_first_is_paid_first")),
+ "source-the-last-of-equals": ([("pay.blood", "order >= least { continue }", "order > least { continue }")], pays("of_two_sources_as_good_the_first_pays")),
+ "source-the-first-of-all:coloured": ([("pay.blood", "if best is .Some(_) && order >= least { continue }", "if best is .Some(_) { continue }")], COLOURED),
+ "source-the-first-of-all:hybrid": ([("pay.blood", "if best is .Some(_) && order >= least { continue }", "if best is .Some(_) { continue }")], HYBRID),
+ "last-mana-put-in-the-place-of-the-one-taken": ([("pay.blood", "    left.try_remove(place).is_some()\n", "    left.swap(place, left.len() - 1)\n    left.try_pop().is_some()\n")], pays("the_mana_that_pays_leaves_the_others_as_they_stood")),
+ "hybrid-by-one-of-its-colours": ([("pay.blood", "if !take(mut left, either) {", "if !take(mut left, 1 << either.trailing_zeros()) {")], HYBRID),
+ "hybrid-unpaid-let-through": ([("pay.blood", "if !take(mut left, either) {", "if !take(mut left, either) && false {")], HYBRID),
+ "hybrid-in-the-other-order": ([("pay.blood", "    for either in cost.hybrid {\n", "    for i in 0..cost.hybrid.len() {\n        let either = cost.hybrid[cost.hybrid.len() - 1 - i]\n")], HYBRID),
+ "moved:hybrid-before-the-coloured": ([("pay.blood", "    for either in cost.hybrid {\n        if !take(mut left, either) {\n            return false\n        }\n    }\n    true\n", "    true\n"),
+    ("pay.blood", "    let needed = cost.pips\n", "    for either in cost.hybrid {\n        if !take(mut left, either) {\n            return false\n        }\n    }\n    let needed = cost.pips\n")], HYBRID),
+ "left-not-sorted": ([("pay.blood", "    left.sort_by { a, b => generic_order(a).cmp(generic_order(b)) }\n", "")], GENERIC),
+ "left-sorted-for-generic-alone": ([("pay.blood", "    left.sort_by { a, b => generic_order(a).cmp(generic_order(b)) }\n", "    if cost.generic > 0 { left.sort_by { a, b => generic_order(a).cmp(generic_order(b)) } }\n")], ORDER),
+ "generic-colourless-last": ([("pay.blood", "(width, colours != COLOURLESS,", "(width, colours == COLOURLESS,")], GENERIC),
+ "generic-width-not-read": ([("pay.blood", "(width, colours != COLOURLESS,", "(0, colours != COLOURLESS,")], GENERIC),
+ "generic-one-colour-as-it-stands": ([("pay.blood", "if width == 1 { colours } else { 0 })", "0)")], GENERIC),
+ "generic-wider-by-its-colours": ([("pay.blood", "if width == 1 { colours } else { 0 })", "colours)")], GENERIC),
+ "generic-equals-the-other-way-round": ([("pay.blood", "    left.sort_by {", "    left.reverse()\n    left.sort_by {")], GENERIC),
+ "generic-not-taken": ([("pay.blood", "    left.drop_front(cost.generic)\n", "")], GENERIC),
+ "generic-takes-the-dearest": ([("pay.blood", "    left.drop_front(cost.generic)\n", "    left.truncate(left.len() - cost.generic)\n")], GENERIC),
+ "castable:hand-not-priced-first": ([("engine.blood", "            let _ = cards.spell(engine.deck, tables, card)?\n", "            let _ = card\n")], WHOLE),
+ "castable:the-turn-s-last-hand-priced-first": ([("engine.blood", READ, READ.replace("point.hand", "game.hand"))], REFUSALS + "an_unpriced_card_only_in_a_later_point_s_hand_refuses_nothing_once_the_first_pays"),
+ "castable:pool-of-the-last-point": ([("engine.blood", "engine.payable(point.pool, price(", "engine.payable(game.points.last().pool, price(")], STORAGE + "a_turn_is_read_at_its_own_points"),
+ "search:the-mana-out-gathered-in-left": ([("game.blood", "mut scratch.found, mut scratch.out)", "mut scratch.found, mut scratch.left)")], pays("what_a_search_leaves_is_kept_while_it_finds_its_land")),
+ "search:made-before-left": ([("game.blood", "    game.search(engine, tables, card, mut scratch)\n    game.point(engine, scratch.left, scratch.made)\n", "    game.search(engine, tables, card, mut scratch)\n    game.point(engine, scratch.made, scratch.left)\n")], STORAGE + "a_point_holds_what_is_left_and_then_what_was_made"),
+ "rock:made-before-left": ([("game.blood", "    scratch.made.append_copy(game.rock_makes(tables, card))\n    game.point(engine, scratch.left, scratch.made)\n", "    scratch.made.append_copy(game.rock_makes(tables, card))\n    game.point(engine, scratch.made, scratch.left)\n")], pays("a_rock_s_mana_stands_after_what_its_cost_leaves")),
+ "creature:next-point-not-from-left": ([("game.blood", "            game.creatures.push(card)\n            game.point(engine, scratch.left, [])\n", "            game.creatures.push(card)\n            game.point(engine, scratch.made, [])\n")], ORDER),
+ "payoff:next-point-not-from-left": ([("game.blood", "                game.payoffs.push(card)\n                game.point(engine, scratch.left, [])\n", "                game.payoffs.push(card)\n                game.point(engine, scratch.made, [])\n")], T + "test_numbered_cards.py::test_payoffs_are_cast_as_they_stand_in_the_hand"),
+ "commander:next-point-not-from-left": ([("game.blood", "            }\n            game.point(engine, scratch.left, [])\n", "            }\n            game.point(engine, scratch.made, [])\n")], STORAGE + "the_payoffs_and_the_commander_cast_in_a_game_do_not_stay"),
+ "cast:an-unpaid-card-leaves-the-hand": ([("game.blood", "    if paid {\n", "    if paid || true {\n")], STORAGE + "a_search_finds_a_land_of_its_own_library"),
+}
+UNTOLD = {
+ "none:one-colour-mana-not-tested": ([("pay.blood", "    assert bits_of(pool) & ONE_COLOUR == 0\n", "")], T),
+ "none:unstable-sort": ([("pay.blood", "    left.sort_by {", "    left.sort_unstable_by {")], T),
+}
+caught = 0
+runs = {**M, **UNTOLD}
+for name in sys.argv[2:] or list(runs):
+    edits, test = runs[name]
+    d = S/"mut"/re.sub(r"[^a-z0-9-]", "_", name); shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(SRC, d, ignore=shutil.ignore_patterns("build"))
+    for file, old, new in edits:
+        t = (d/file).read_text(); assert t.count(old) == 1, (name, old, t.count(old)); (d/file).write_text(t.replace(old, new))
+    b = subprocess.run(["zsh", str(S/"b.sh"), "build", "--lto", "thin", "-o", str(d/"mana-engine")], cwd=d, capture_output=True, text=True)
+    if b.returncode: print(name, "BUILD FAILED", b.stdout[-900:], b.stderr[-900:]); continue
+    env = {**os.environ, "MUT_EXP": str(EXP), "MUT_BIN": str(d/"mana-engine"), "PYTHONPATH": str(S), "COLUMNS": "300", "BLOOD_PARITY_GAMES": "320"}
+    r = subprocess.run(["uv", "run", "--with", "pytest", "python", "-m", "pytest", "-q", "-rf", "-k", "mutant", "-p", "mutplug", "-p", "no:cacheprovider", test], cwd=REPO, capture_output=True, text=True, env=env, timeout=600)
+    lines = r.stdout.splitlines()
+    caught += r.returncode == 1
+    print(f"{name}: {test.removeprefix(T) or 'every test'}: {lines[-1] if lines else r.stderr[-200:]}")
+    for line in lines:
+        if line.startswith("FAILED"):
+            case, _, why = line.partition(" - ")
+            how = "the records differ" if why.startswith("AssertionError: assert not {") else "THE PROGRAM STOPPED" if "BloodError" in why else "OTHER"
+            print(f"    {how}: {case.split('::')[1]} | {why[:150]}", flush=True)
+print(f"{caught} of {len(sys.argv[2:] or runs)} caught")
+--- output
+Tue Dec 29 13:28:22 UTC 2026
+13:28  up 12 days,  4:29, 14 users, load averages: 8.80 5.91 11.14
+pool-of-the-payment-before-kept:spell: test_paying.py::test_a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next: 1 failed, 1 passed, 2 deselected in 0.10s
+    the records differ: test_a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next[mutant-nothing-left-over] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+pool-of-the-payment-before-kept:card: test_paying.py::test_a_card_that_cannot_be_paid_leaves_the_pool_to_the_next: 2 failed, 2 deselected in 0.09s
+    the records differ: test_a_card_that_cannot_be_paid_leaves_the_pool_to_the_next[mutant-{W}{R}-1] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [5], 3: [6], 4: [6], ...}, {1: [5], 2: [14], 3: [6], 4: [6], ...}), 'w_by_turn': ({1: [1...2]
+    the records differ: test_a_card_that_cannot_be_paid_leaves_the_pool_to_the_next[mutant-{R}{R}-0] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [4], 3: [5], 4: [6], ...}, {1: [5], 2: [14], 3: [6], 4: [6], ...}), 'w_by_turn': ({1: [1...: 
+pool-of-the-payment-before-kept:commander: test_paying.py::test_a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells: 1 failed, 1 passed, 2 deselected in 0.09s
+    the records differ: test_a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells[mutant-{R}{R}-0] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+size-not-tested: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 7 failed, 7 deselected in 0.15s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-its-second-colour] | AssertionError: assert not {'mana_by_turn': ({1: [1], 2: [1], 3: [1], 4: [1], ...}, {1: [1], 2: [2], 3: [2], 4: [2], ...})}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-neither-colour] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [2], 3: [2], 4: [2], ...}, {1: [2], 2: [3], 3: [3], 4: [3], ...})}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [2], 3: [2], 4: [2], ...}, {1: [2], 2: [3], 3: [3], 4: [3], ...})}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed-a-known-limit] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [2], 3: [2], 4: [2], ...}, {1: [2], 2: [3], 3: [3], 4: [3], ...})}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-from-the-source-of-the-fewest-colours] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [2], 3: [2], 4: [2], ...}, {1: [2], 2: [3], 3: [3], 4: [3], ...})}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-after-the-coloured-symbols] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [2], 3: [2], 4: [2], ...}, {1: [2], 2: [3], 3: [3], 4: [3], ...})}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-counted-in-what-a-cost-takes] | AssertionError: assert not {'mana_by_turn': ({1: [1], 2: [1], 3: [1], 4: [1], ...}, {1: [1], 2: [2], 3: [2], 4: [2], ...}), 'castable_spell_by_turn': 
+hybrid-not-counted-in-the-size: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 1 failed, 6 passed, 7 deselected in 0.12s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-counted-in-what-a-cost-takes] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+scarcest-by-sources-alone: test_paying.py::test_coloured_symbols_are_paid_scarcest_first: 1 failed, 5 passed, 6 deselected in 0.11s
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-scarce-for-what-it-needs] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+scarcest-by-the-need-at-first: test_paying.py::test_coloured_symbols_are_paid_scarcest_first: 1 failed, 5 passed, 6 deselected in 0.12s
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-scarce-for-what-it-still-needs] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+scarcest-not-sought: test_paying.py::test_coloured_symbols_are_paid_scarcest_first: 2 failed, 4 passed, 6 deselected in 0.11s
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-the-scarcest-colour-first] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-scarce-for-what-it-still-needs] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+scarcest-the-last-of-equals: test_paying.py::test_of_two_colours_as_scarce_the_first_is_paid_first: 1 failed, 1 deselected in 0.09s
+    the records differ: test_of_two_colours_as_scarce_the_first_is_paid_first[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [5], 3: [5], 4: [5], ...}, {1: [3], 2: [4], 3: [5], 4: [5], ...}), 'g_by_turn': ({1: [0]...g_
+source-the-last-of-equals: test_paying.py::test_of_two_sources_as_good_the_first_pays: 1 failed, 1 deselected in 0.08s
+    the records differ: test_of_two_sources_as_good_the_first_pays[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+source-the-first-of-all:coloured: test_paying.py::test_coloured_symbols_are_paid_scarcest_first: 1 failed, 5 passed, 6 deselected in 0.12s
+    the records differ: test_coloured_symbols_are_paid_scarcest_first[mutant-from-the-source-of-the-fewest-colours] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+source-the-first-of-all:hybrid: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 1 failed, 6 passed, 7 deselected in 0.12s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-from-the-source-of-the-fewest-colours] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+last-mana-put-in-the-place-of-the-one-taken: test_paying.py::test_the_mana_that_pays_leaves_the_others_as_they_stood: 1 failed, 1 deselected in 0.20s
+    the records differ: test_the_mana_that_pays_leaves_the_others_as_they_stood[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [6], 3: [6], 4: [6], ...}, {1: [3], 2: [5], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [0]...r_
+hybrid-by-one-of-its-colours: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 3 failed, 4 passed, 7 deselected in 0.12s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-its-second-colour] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed-a-known-limit] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-after-the-coloured-symbols] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+hybrid-unpaid-let-through: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 2 failed, 5 passed, 7 deselected in 0.13s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-neither-colour] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed-a-known-limit] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+hybrid-in-the-other-order: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 2 failed, 5 passed, 7 deselected in 0.23s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-in-the-order-printed-a-known-limit] | AssertionError: assert not {'castable_spell_by_turn': ({1: 0, 2: 0, 3: 0, 4: 0, ...}, {1: 1, 2: 1, 3: 1, 4: 1, ...}), 'curve_out_games': (0, 1)}
+moved:hybrid-before-the-coloured: test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones: 1 failed, 6 passed, 7 deselected in 0.12s
+    the records differ: test_hybrid_symbols_are_paid_after_the_coloured_ones[mutant-after-the-coloured-symbols] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 1, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...}), 'curve_out_games': (1, 0)}
+left-not-sorted: test_paying.py::test_generic_takes_the_mana_that_does_least: 5 failed, 3 passed, 8 deselected in 0.15s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-colourless-first] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-one-colour-before-two] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-two-colours-before-three] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-of-one-colour-in-the-order-of-the-colours] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [1].....
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-as-many-as-the-cost-says] | AssertionError: assert not {'mana_by_turn': ({1: [4], 2: [6], 3: [6], 4: [6], ...}, {1: [4], 2: [5], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [0]...: 
+left-sorted-for-generic-alone: test_paying.py::test_what_is_left_stands_in_the_order_generic_takes_it: 1 failed, 1 deselected in 0.08s
+    the records differ: test_what_is_left_stands_in_the_order_generic_takes_it[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [5], 3: [6], 4: [6], ...}, {1: [3], 2: [6], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [2]...: 
+generic-colourless-last: test_paying.py::test_generic_takes_the_mana_that_does_least: 2 failed, 6 passed, 8 deselected in 0.15s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-colourless-first] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-as-many-as-the-cost-says] | AssertionError: assert not {'mana_by_turn': ({1: [4], 2: [6], 3: [6], 4: [6], ...}, {1: [4], 2: [5], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [0]...: 
+generic-width-not-read: test_paying.py::test_generic_takes_the_mana_that_does_least: 2 failed, 6 passed, 8 deselected in 0.13s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-one-colour-before-two] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-two-colours-before-three] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+generic-one-colour-as-it-stands: test_paying.py::test_generic_takes_the_mana_that_does_least: 2 failed, 6 passed, 8 deselected in 0.15s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-of-one-colour-in-the-order-of-the-colours] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [1].....
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-as-many-as-the-cost-says] | AssertionError: assert not {'mana_by_turn': ({1: [4], 2: [6], 3: [6], 4: [6], ...}, {1: [4], 2: [5], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [0]...: 
+generic-wider-by-its-colours: test_paying.py::test_generic_takes_the_mana_that_does_least: 1 failed, 7 passed, 8 deselected in 0.13s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-as-they-stand] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+generic-equals-the-other-way-round: test_paying.py::test_generic_takes_the_mana_that_does_least: 1 failed, 7 passed, 8 deselected in 0.15s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-as-they-stand] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+generic-not-taken: test_paying.py::test_generic_takes_the_mana_that_does_least: 7 failed, 1 passed, 8 deselected in 0.16s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-colourless-first] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [3], 2: [4], 3: [4], 4: [4], ...})}
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-one-colour-before-two] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [3], 2: [4], 3: [4], 4: [4], ...})}
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-two-colours-before-three] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [3], 2: [4], 3: [4], 4: [4], ...})}
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-of-one-colour-in-the-order-of-the-colours] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [3], 2: [4], 3: [4], 4: [4], ...})}
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-as-they-stand] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [3], 2: [4], 3: [4], 4: [4], ...})}
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-as-many-as-the-cost-says] | AssertionError: assert not {'mana_by_turn': ({1: [4], 2: [6], 3: [6], 4: [6], ...}, {1: [5], 2: [6], 3: [6], 4: [6], ...})}
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-after-the-symbols] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [4], 3: [5], 4: [5], ...}, {1: [3], 2: [5], 3: [5], 4: [5], ...}), 'g_by_turn': ({1: [1]...: 
+generic-takes-the-dearest: test_paying.py::test_generic_takes_the_mana_that_does_least: 7 failed, 1 passed, 8 deselected in 0.15s
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-colourless-first] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-one-colour-before-two] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-two-colours-before-three] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-of-one-colour-in-the-order-of-the-colours] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [1].....
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-among-equals-as-they-stand] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [2], 2: [3], 3: [4], 4: [4], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-as-many-as-the-cost-says] | AssertionError: assert not {'mana_by_turn': ({1: [4], 2: [6], 3: [6], 4: [6], ...}, {1: [4], 2: [5], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [0]...: 
+    the records differ: test_generic_takes_the_mana_that_does_least[mutant-after-the-symbols] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [5], 3: [5], 4: [5], ...}, {1: [3], 2: [4], 3: [5], 4: [5], ...}), 'g_by_turn': ({1: [1]...: 
+castable:hand-not-priced-first: test_paying.py::test_a_hand_is_priced_whole_before_its_first_spell_is_paid: 1 failed, 1 deselected in 0.07s
+    OTHER: test_a_hand_is_priced_whole_before_its_first_spell_is_paid[mutant] | assert (0, '{"chunks...0,"2":0}}]]}') == (2, '')
+castable:the-turn-s-last-hand-priced-first: test_refusals.py::test_an_unpriced_card_only_in_a_later_point_s_hand_refuses_nothing_once_the_first_pays: 1 failed, 1 deselected in 0.08s
+    THE PROGRAM STOPPED: test_an_unpriced_card_only_in_a_later_point_s_hand_refuses_nothing_once_the_first_pays[mutant] | run.BloodError: exit 2: mana_simulation_anvil_chorus: {2/W} in {2/W} is not priced here: this module reads numbers, {X}, W, two-colour hybrid sy...
+castable:pool-of-the-last-point: test_storage_between_games.py::test_a_turn_is_read_at_its_own_points: 1 failed, 1 deselected in 0.09s
+    the records differ: test_a_turn_is_read_at_its_own_points[mutant] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 0, 3: 0, 4: 0, ...}, {1: 0, 2: 0, 3: 0, 4: 0, ...})}
+search:the-mana-out-gathered-in-left: test_paying.py::test_what_a_search_leaves_is_kept_while_it_finds_its_land: 1 failed, 1 deselected in 0.09s
+    the records differ: test_what_a_search_leaves_is_kept_while_it_finds_its_land[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [4], 3: [4], 4: [4], ...}, {1: [3], 2: [4], 3: [4], 4: [4], ...})}
+search:made-before-left: test_storage_between_games.py::test_a_point_holds_what_is_left_and_then_what_was_made: 1 failed, 1 deselected in 0.08s
+    the records differ: test_a_point_holds_what_is_left_and_then_what_was_made[mutant] | AssertionError: assert not {'w_by_turn': ({1: [0], 2: [2], 3: [3], 4: [3], ...}, {1: [0], 2: [1], 3: [3], 4: [3], ...}), 'castable_spell_by_turn': ({1
+rock:made-before-left: test_paying.py::test_a_rock_s_mana_stands_after_what_its_cost_leaves: 1 failed, 1 deselected in 0.09s
+    the records differ: test_a_rock_s_mana_stands_after_what_its_cost_leaves[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [2], 2: [5], 3: [5], 4: [5], ...}, {1: [2], 2: [4], 3: [5], 4: [5], ...}), 'g_by_turn': ({1: [0]...r_
+creature:next-point-not-from-left: test_paying.py::test_what_is_left_stands_in_the_order_generic_takes_it: 1 failed, 1 deselected in 0.08s
+    the records differ: test_what_is_left_stands_in_the_order_generic_takes_it[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [3], 2: [6], 3: [6], 4: [6], ...}, {1: [3], 2: [5], 3: [6], 4: [6], ...}), 'g_by_turn': ({1: [2]...: 
+payoff:next-point-not-from-left: test_numbered_cards.py::test_payoffs_are_cast_as_they_stand_in_the_hand: 1 failed, 1 deselected in 0.08s
+    the records differ: test_payoffs_are_cast_as_they_stand_in_the_hand[mutant] | AssertionError: assert not {'castable_spell_by_turn': ({1: 1, 2: 1, 3: 1, 4: 0, ...}, {1: 1, 2: 1, 3: 0, 4: 0, ...}), 'engine_ready_by_turn': ({1: 0, 
+commander:next-point-not-from-left: test_storage_between_games.py::test_the_payoffs_and_the_commander_cast_in_a_game_do_not_stay: 1 failed, 1 deselected in 0.09s
+    the records differ: test_the_payoffs_and_the_commander_cast_in_a_game_do_not_stay[mutant] | AssertionError: assert not {'castable_spell_by_turn': ({1: 2, 2: 2, 3: 0, 4: 1, ...}, {1: 2, 2: 2, 3: 0, 4: 1, ...}), 'engine_ready_by_turn': ({1: 0, 
+cast:an-unpaid-card-leaves-the-hand: test_storage_between_games.py::test_a_search_finds_a_land_of_its_own_library: 1 failed, 1 deselected in 0.08s
+    the records differ: test_a_search_finds_a_land_of_its_own_library[mutant] | AssertionError: assert not {'mana_by_turn': ({1: [1, 1], 2: [2, 2], 3: [3, 3], 4: [3, 3], ...}, {1: [1, 1], 2: [2, 2], 3: [2, 2], 4: [2, 2], ...}...2]
+none:one-colour-mana-not-tested: every test: 132 passed, 296 deselected in 3.42s
+none:unstable-sort: every test: 132 passed, 296 deselected in 3.44s
+36 of 38 caught
+exit 0
+Tue Dec 29 13:29:34 UTC 2026
+13:29  up 12 days,  4:30, 14 users, load averages: 10.24 7.31 11.26

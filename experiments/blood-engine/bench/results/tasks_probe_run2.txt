@@ -1,0 +1,177 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/carrier.sh $WORK/probe_main.blood $WORK/probe_package.blood zsh $WORK/carrier.sh $WORK/probe2
+Settings: Blood 0.0.26; a program of its own, outside engine-1b/ and STAGES. Run 1 did not build (no package file). Personal paths stripped.
+--- output
+Tue Dec 29 18:17:43 UTC 2026
+load averages: 25.02 26.78 23.53
+--- carrier.sh
+# carrier.sh FOLDER: what the pool says of itself, and how many of 200 tasks stand at once when 200 are asked for: each adds one to a shared
+# count, tells what it then stood at, and sleeps 20 ms (a sleeping task lends its place in the pool, so the width does not hold it back).
+# Then what the shipped library says (blood show), and where all_n records an error.
+here=${0:A:h}; mkdir -p $1; cd $1; export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0; B=$HOME/.blood/bin/blood
+cp $here/probe_main.blood main.blood; cp $here/probe_package.blood package.blood; $B build --lto thin -o $PWD/probe 2>&1 | tail -5 | sed 's#-> .*#-> probe#'
+for t in unset 1 16 64 200 0 5000; do if [ $t = unset ]; then env -u BLOOD_THREADS ./probe 2>&1; else BLOOD_THREADS=$t ./probe 2>&1; fi | sed "s/^/BLOOD_THREADS $t: /"; done
+for name in PAR_MAX_RUNS par_bounded_workers; do echo "== blood show std.tasks.$name"; $B show std.tasks.$name; done
+for name in for_n_bounded all_n; do echo "== blood show std.tasks.$name, lines 1 to 36"; $B show std.tasks.$name | sed -n 1,36p; done
+echo "== blood show std.tasks.all_n, lines 104 to 112"; $B show std.tasks.all_n | sed -n 104,112p
+echo "== blood show std.tasks.Tasks, lines 24 to 48"; $B show std.tasks.Tasks | sed -n 24,48p
+--- probe_main.blood
+namespace probe
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    provide { std.tasks.PoolTasks } {
+        let now: std.sync.Atomic<u64> = std.sync.Atomic.new(0u64)
+        let highest = std.tasks.for_n_bounded(200, 200, { _ =>
+            let standing = now.fetch_add(1u64, .SeqCst) + 1u64
+            try std.tasks.sleep(std.time.millis(20))
+            let _ = now.fetch_sub(1u64, .SeqCst)
+            standing
+        })
+        let most: u64 = 0
+        for each in highest { most = std.num.max(most, each) }
+        std.sys.Stdio.eprintln("width ${std.tasks.Tasks.width()}, carrier_limit ${std.tasks.Tasks.carrier_limit()}, for_n_bounded(200, 200): $most at once")
+    }
+    0
+}
+--- probe_package.blood
+Package {
+    name: "probe"
+    version: "0.1.0"
+    entry: "probe.main"
+    toolchain: "0.0.26"
+    caps: [.Stdio, .Scheduler, .Clock]
+}
+--- run
+ok: built probe.main -> probe
+BLOOD_THREADS unset: width 18, carrier_limit 286, for_n_bounded(200, 200): 64 at once
+BLOOD_THREADS 1: width 1, carrier_limit 286, for_n_bounded(200, 200): 64 at once
+BLOOD_THREADS 16: width 16, carrier_limit 286, for_n_bounded(200, 200): 64 at once
+BLOOD_THREADS 64: width 64, carrier_limit 286, for_n_bounded(200, 200): 64 at once
+BLOOD_THREADS 200: width 200, carrier_limit 286, for_n_bounded(200, 200): 64 at once
+BLOOD_THREADS 0: width 18, carrier_limit 286, for_n_bounded(200, 200): 64 at once
+BLOOD_THREADS 5000: width 18, carrier_limit 286, for_n_bounded(200, 200): 64 at once
+== blood show std.tasks.PAR_MAX_RUNS
+1 | namespace std.tasks;
+2 | /// Upper bound on `par_map` / `par_for` worker chunks (`std.rt.POOL_SLOTS`), fitting per-chunk
+3 | /// claim and completion bitmasks in one 64-bit atomic word.
+4 | priv const PAR_MAX_RUNS: u64 = 64u64
+== blood show std.tasks.par_bounded_workers
+1 | namespace std.tasks;
+2 | /// Worker count for a bounded N-way dispatch: `min(n, max_concurrency, PAR_MAX_RUNS)`.
+3 | @inline
+4 | priv fn par_bounded_workers(n: u64, max_concurrency: u64) -> u64 {
+5 |     let capped = if max_concurrency > PAR_MAX_RUNS { PAR_MAX_RUNS } else { max_concurrency }
+6 |     if n < capped { n } else { capped }
+7 | }
+== blood show std.tasks.for_n_bounded, lines 1 to 36
+  1 | namespace std.tasks;
+  2 | /// Runs `f(i)` for every `i` in `0..n` with at most `max_concurrency` concurrent workers (clamped
+  3 | /// to [[PAR_MAX_RUNS]]), returning results in index order `0..n`. Returns `[]` when `n == 0`.
+  4 | /// Spawns `min(n, max_concurrency, PAR_MAX_RUNS)` workers rather than `n` tasks, claiming indices
+  5 | /// dynamically from a shared atomic counter.
+  6 | ///
+  7 | /// Total even when the enclosing scope is cancelled (matching [[par_map]] and [[par_map_dynamic]]),
+  8 | /// because returning `Vec<T>` cannot leave uninitialized holes; use [[for_n_unordered]] to stop
+  9 | /// claiming new indices on cancellation, or [[all_n]] to cancel on an explicit `Err`.
+ 10 | /// Registers a [[ParCleanupNode]] while `TLS_EXPORT_DEPTH != 0` so traps drop initialized slots
+ 11 | /// and free the output block after quiescence.
+ 12 | pub fn for_n_bounded<T: std.Portable>(n: u64, max_concurrency: u64, f: |u64| -> T from {}) -> Vec<T> needs { Tasks } requires max_concurrency > 0u64 {
+ 13 |     if n == 0u64 { return [] }
+ 14 |     let parent = Tasks.scope_context(.None)
+ 15 |     let workers = par_bounded_workers(n, max_concurrency)
+ 16 |     let tracked = std.rt.task_tls_read(std.sync.TLS_EXPORT_DEPTH) != 0u64
+ 17 |     if workers <= 1u64 && !tracked {
+ 18 |         let local = Tasks.scope_enter(parent, .None)
+ 19 |         defer par_scope_exit(local)
+ 20 |         let displaced = Tasks.scope_context(.Some(Tasks.token(local)))
+ 21 |         defer { let _ = Tasks.scope_context(.Some(displaced)) }
+ 22 |         let out: Vec<T> = Vec.with_capacity(n)
+ 23 |         for i in 0..n { out.push(f(i)) }
+ 24 |         return out
+ 25 |     }
+ 26 |     let size = par_slot_stride(std.mem.size_of<T>())
+ 27 |     let base = par_slot_buf_alloc(n, size, std.mem.align_of<T>())
+ 28 |     let n_words = (n - 1u64) / 64u64 + 1u64
+ 29 |     let base_cell = ScopeCell { cell: base }
+ 30 |     let base_cell_at = cell_addr(base_cell)
+ 31 |     let bits_cell = ScopeCell { cell: 0u64 }
+ 32 |     let bits_cell_at = cell_addr(bits_cell)
+ 33 |     let cleanup_node = par_cleanup_blank()
+ 34 |     let cleanup_at = par_cleanup_addr(cleanup_node)
+ 35 |     if tracked {
+ 36 |         let (ccode, cenv, cpay) = job_parts(|| -> () {
+== blood show std.tasks.all_n, lines 1 to 36
+  1 | namespace std.tasks;
+  2 | /// Runs `f(i)` for `i` in `0..n` with at most `max_concurrency` concurrent workers (clamped to
+  3 | /// [[PAR_MAX_RUNS]]), returning `Ok(Vec<T>)` in index order `0..n` when all succeed (`Ok([])` when
+  4 | /// `n == 0`), or the first `Err`.
+  5 | /// Takes a `Result`-returning closure because `f` runs under `BodyAmbient.Parallel` (no implicit
+  6 | /// error forwarding across worker boundaries).
+  7 | ///
+  8 | /// On the first `Err`, records it via atomic CAS, cancels the dispatch scope via `Tasks.cancel` so
+  9 | /// sibling scopes cancel and workers stop claiming new indices, and drops every already-initialized
+ 10 | /// `T` slot and competing `Err` once all workers retire. Uses `.Drain` on the dispatch frame only
+ 11 | /// so submitting forgotten worker handles does not cancel siblings before they finish; the first
+ 12 | /// `Err` cancels `dispatch` explicitly, and trap unwind still cancels the frame unconditionally.
+ 13 | ///
+ 14 | /// Workers stop claiming only once an actual `Err` is recorded (not on bare parent cancellation),
+ 15 | /// because `all_n` cannot synthesize an `E` and never returns `Ok` with missing or uninitialized
+ 16 | /// entries; `f` inherits parent cancellation through its local scope and may return `Err` to exit
+ 17 | /// early. Registers a [[ParCleanupNode]] while `TLS_EXPORT_DEPTH != 0` so traps drop initialized
+ 18 | /// `T` slots and any recorded `E`.
+ 19 | pub fn all_n<T: std.Portable, E: std.Portable>(n: u64, max_concurrency: u64, f: |u64| -> std.Result<T, E> from {}) -> std.Result<Vec<T>, E> needs { Tasks } requires max_concurrency > 0u64 {
+ 20 |     if n == 0u64 { return std.Result<Vec<T>, E>.Ok { value: [] } }
+ 21 |     let parent = Tasks.scope_context(.None)
+ 22 |     let workers = par_bounded_workers(n, max_concurrency)
+ 23 |     let tracked = std.rt.task_tls_read(std.sync.TLS_EXPORT_DEPTH) != 0u64
+ 24 |     if workers <= 1u64 && !tracked {
+ 25 |         let local = Tasks.scope_enter(parent, .None)
+ 26 |         defer par_scope_exit(local)
+ 27 |         let displaced = Tasks.scope_context(.Some(Tasks.token(local)))
+ 28 |         defer { let _ = Tasks.scope_context(.Some(displaced)) }
+ 29 |         let out: Vec<T> = Vec.with_capacity(n)
+ 30 |         for i in 0..n {
+ 31 |             match f(i) {
+ 32 |                 std.Result.Ok { value } => out.push(value)
+ 33 |                 std.Result.Err { error } => return std.Result<Vec<T>, E>.Err { error }
+ 34 |             }
+ 35 |         }
+ 36 |         return std.Result<Vec<T>, E>.Ok { value: out }
+== blood show std.tasks.all_n, lines 104 to 112
+104 |                     std.Result.Err { error } => {
+105 |                         let (_, won) = std.rt.atomic_cas_at<u64>(err_state_at, PAR_SLOT_EMPTY, PAR_SLOT_WRITING, std.sync.Ordering.AcqRel, std.sync.Ordering.Acquire)
+106 |                         if won {
+107 |                             std.rt.cell_store_at<std.Option<E>>(err_slot_at, move std.Option<E>.Some { value: error })
+108 |                             std.rt.atomic_store_at<u64>(err_state_at, PAR_SLOT_READY, std.sync.Ordering.Release)
+109 |                             Tasks.cancel(dispatch)
+110 |                         }
+111 |                         break
+112 |                     }
+== blood show std.tasks.Tasks, lines 24 to 48
+24 |     /// How many tasks may run Blood code at once. Use this to size CPU-bound work.
+25 |     /// Native [[PoolTasks]] defaults to the available CPU count; `BLOOD_THREADS` (a decimal in
+26 |     /// `1..=std.rt.POOL_MAX_SLOTS`, 4096) sets it directly, clamped by [[Tasks.carrier_limit]]
+27 |     /// (and thread creation failures). `0`, invalid, and `> std.rt.POOL_MAX_SLOTS` values are
+28 |     /// ignored and fall back to the CPU count. When `BLOOD_THREADS` is unset or ignored, Linux
+29 |     /// CPU quotas can also reduce it. A parked task lends its token to another worker while a
+30 |     /// carrier slot is available. [[Tasks.Deterministic]], VM fibers and Wasm return `1`. Native
+31 |     /// [[std.rt.OffPoolTasks]] returns [[std.rt.blocking_width]].
+32 |     fn width() -> u64
+33 |     /// Maximum number of jobs that can hold a carrier thread at once, including blocked jobs
+34 |     /// and the caller. Busy threads count toward this ceiling.
+35 |     ///
+36 |     /// Native [[PoolTasks]] uses the CPU count and host or container thread limits
+37 |     /// (`RLIMIT_NPROC` and Linux `pids.max`). With ample headroom, expect `254` slots on
+38 |     /// 1 to 16 CPUs and `510` on 32 CPUs, up to [[std.rt.POOL_MAX_SLOTS]] (4096).
+39 |     /// The first call initializes the pool without starting carriers. Dead slots and spawn
+40 |     /// failures can lower the ceiling. `BLOOD_THREADS` and CPU quotas only affect [[Tasks.width]].
+41 |     /// Wasm and pools unable to start a carrier return `1`. [[Tasks.Deterministic]] and VM
+42 |     /// fibers return `64`; native [[std.rt.OffPoolTasks]] returns [[std.rt.blocking_width]].
+43 |     ///
+44 |     /// For blocking work, choose a modest `scope(max_concurrency = N)` or fixed worker count.
+45 |     /// Each carrier reserves an 8 MiB stack. Leave slots for the caller and long-lived tasks.
+46 |     /// Channels, `Mutex`, and most `std.sys` waits lend their token. Most `std.os` and C calls
+47 |     /// keep it. For many concurrent sockets, prefer `std.sys.Poll`.
+48 |     fn carrier_limit() -> u64
+exit 0
+Tue Dec 29 18:17:46 UTC 2026
+load averages: 24.22 26.58 23.48

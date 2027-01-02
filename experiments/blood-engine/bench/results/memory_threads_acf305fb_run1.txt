@@ -1,0 +1,123 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/mem.py uv run python $WORK/mem.py . $WORK/memb
+Settings: threads acf305fb before its commit, records 5ba75ad1; --lto thin for the instrumented build. The script is below. Personal paths stripped.
+--- output
+Tue Dec 29 17:21:35 UTC 2026
+load averages: 6.31 9.76 15.05
+--- mem.py
+"""python mem.py REPO FOLDER: the memory of `threads` for 100,000 games a deck asked for as 1, 4 and 16 chunks, seeded as the benchmark's.
+1. Bytes allocated by step, off an instrumented build (the edits below, on a scratch copy of engine-1b/). std.perf's counters are each
+   thread's own, so a chunk's are read inside its own task, at its start and end, and handed back with its text; the sum over the chunks
+   and the main thread's steps are what is printed. The answer must be the plain binary's, byte for byte.
+2. The time that the board takes (the land and type line checks and the tables), off the same build: 200 processes of a one-game request.
+3. Peak resident size of the plain binaries, /usr/bin/time -l, 5 runs each, a fresh process a run, one after another and in turn."""
+import os, re, shutil, statistics, subprocess, sys
+from pathlib import Path
+REPO, WORK = Path(sys.argv[1]).resolve(), Path(sys.argv[2]); EXP = REPO / "experiments/blood-engine"
+sys.path[:0] = [str(EXP / "bench"), str(EXP / "adapter")]
+import compare, run
+wire, GAMES = run.wire, 100_000
+EDITS = [
+ ("    loop_ns: u64\n}", "    loop_ns: u64\n    games_bytes: u64\n    text_bytes: u64\n}"),
+ ("        let text = std.sys.Stdio.read_all_bytes(std.u64.MAX)?\n",
+  "        let b0 = std.perf.heap_bytes()\n        let text = std.sys.Stdio.read_all_bytes(std.u64.MAX)?\n        let b1 = std.perf.heap_bytes()\n"),
+ ("(text.view_of())?\n", "(text.view_of())?\n        std.sys.Stdio.eprintln(\"stdin ${b1 - b0} request ${std.perf.heap_bytes() - b1}\")\n"),
+ ("    let board = try engine.board(request.decklist, metadata)\n",
+  "    let t0 = std.perf.now_ns()\n    let b0 = std.perf.heap_bytes()\n    let board = try engine.board(request.decklist, metadata)\n"
+  "    let took = std.perf.now_ns() - t0\n    std.sys.Stdio.eprintln(\"board ${std.perf.heap_bytes() - b0} board_ns $took\")\n"),
+ ("loop_ns ${played.loop_ns}\")", "loop_ns ${played.loop_ns} games ${played.games_bytes} writing ${played.text_bytes} text ${played.text.len()}\")"),
+ ("    let chunk = playing.request.chunks[index]\n", "    let b0 = std.perf.heap_bytes()\n    let chunk = playing.request.chunks[index]\n"),
+ ("    let out = std.json.Writer.new()\n", "    let games_bytes = std.perf.heap_bytes() - b0\n    let out = std.json.Writer.new()\n"),
+ ("    Played { text: out.finish(), loop_ns }\n",
+  "    let text = out.finish()\n    Played { text, loop_ns, games_bytes, text_bytes: std.perf.heap_bytes() - b0 - games_bytes }\n"),
+]
+shutil.copytree(EXP / "engine-1b", WORK, ignore=shutil.ignore_patterns("build"))
+source = (WORK / "main.blood").read_text()
+for old, new in EDITS:
+    assert source.count(old) == 1, old
+    source = source.replace(old, new)
+(WORK / "main.blood").write_text(source)
+env = {**os.environ, "BLOOD_CACHE_DIR": os.path.expanduser("~/.blood/cache"), "BLOOD_TOOLCHAIN_AUTO": "0"}
+subprocess.run([os.path.expanduser("~/.blood/bin/blood"), "build", "--lto", "thin", "-o", str(WORK / "counted")], cwd=WORK, env=env, check=True, capture_output=True)
+def asked(deck, chunks, games=GAMES):
+    return wire.encode(wire.build_request(*run.load(deck), [wire.Chunk(games=games // chunks, deals=wire.Seeded(seed=compare.BLOOD_SEED + n)) for n in range(chunks)], "chunk")).encode()
+def of(what, said): return [int(each) for each in re.findall(rf"\b{what} (\d+)", said)]
+print("1. bytes allocated: deck, chunks, threads: stdin's text, the request decoded, the board; over the chunks: dealt and played (records included), the text written; the text's length")
+for deck in wire.DECK_IDS:
+    for chunks in (1, 4, 16):
+        for threads in (1, 16):
+            text = asked(deck, chunks)
+            done = subprocess.run([WORK / "counted"], input=text, capture_output=True, check=True, env=run.on_threads(threads)); said = done.stderr.decode()
+            assert done.stdout == subprocess.run([run.binary_of("threads")], input=text, capture_output=True, check=True).stdout
+            print(f"{deck}, {chunks:2}, {threads:2}: {of('stdin', said)[0]}, {of('request', said)[0]}, {of('board', said)[0]}; {sum(of('games', said))}, {sum(of('writing', said))}; {sum(of('text', said))}", flush=True)
+print("2. the board, microseconds, 200 processes: median (least to most); 1-minute load")
+for deck in wire.DECK_IDS:
+    text = asked(deck, 1, 1)
+    took = [of("board_ns", subprocess.run([WORK / "counted"], input=text, capture_output=True, check=True).stderr.decode())[0] / 1000 for _ in range(200)]
+    print(f"{deck}: {statistics.median(took):.0f} ({min(took):.0f} to {max(took):.0f}); {os.getloadavg()[0]:.0f}", flush=True)
+print("3. peak resident, MiB: deck, chunks, binary on threads: each run, median; 1-minute load before each")
+WHO = (("records", 1), ("threads", 1), ("threads", 16))
+for deck in wire.DECK_IDS:
+    for chunks in (1, 4, 16):
+        text, held = asked(deck, chunks), {who: [] for who in WHO}
+        for turn in range(5):
+            for who in (*WHO[turn % 3:], *WHO[:turn % 3]):
+                load = os.getloadavg()[0]
+                done = subprocess.run(["/usr/bin/time", "-l", run.binary_of(who[0])], input=text, capture_output=True, check=True, env=run.on_threads(who[1]))
+                held[who].append((int(re.search(r"(\d+)  maximum resident", done.stderr.decode())[1]) / 2**20, load))
+        for (label, threads), runs in held.items():
+            print(f"{deck}, {chunks:2}, {label} on {threads}: {' '.join(f'{peak:.1f}' for peak, _ in runs)}, median {statistics.median(peak for peak, _ in runs):.1f}; {' '.join(f'{load:.0f}' for _, load in runs)}", flush=True)
+--- run
+1. bytes allocated: deck, chunks, threads: stdin's text, the request decoded, the board; over the chunks: dealt and played (records included), the text written; the text's length
+anvil-chorus,  1,  1: 61544, 81824, 204704; 31277312, 17315200; 4248109
+anvil-chorus,  1, 16: 61544, 82304, 204704; 31277312, 17315200; 4248109
+anvil-chorus,  4,  1: 61544, 81824, 204704; 29164016, 17315584; 4250103
+anvil-chorus,  4, 16: 61544, 82304, 204704; 29164016, 17315584; 4250103
+anvil-chorus, 16,  1: 61544, 82608, 204704; 13388792, 17317120; 4258789
+anvil-chorus, 16, 16: 61544, 83088, 204704; 13388792, 17317120; 4258789
+zada-hedron-grinder,  1,  1: 61544, 81080, 205472; 31282400, 17315200; 4204349
+zada-hedron-grinder,  1, 16: 61544, 81560, 205472; 31282400, 17315200; 4204349
+zada-hedron-grinder,  4,  1: 61544, 81080, 205472; 29184544, 17315584; 4206745
+zada-hedron-grinder,  4, 16: 61544, 81560, 205472; 29184544, 17315584; 4206745
+zada-hedron-grinder, 16,  1: 61544, 81864, 205472; 13471584, 17317120; 4215868
+zada-hedron-grinder, 16, 16: 61544, 82344, 205472; 13471584, 17317120; 4215868
+broodfire-hatchery,  1,  1: 61544, 86472, 214728; 31281496, 34092424; 12228978
+broodfire-hatchery,  1, 16: 61544, 86952, 214728; 31281496, 34092424; 12228978
+broodfire-hatchery,  4,  1: 61544, 86472, 214728; 29180592, 34092832; 12233395
+broodfire-hatchery,  4, 16: 61544, 86952, 214728; 29180592, 34092832; 12233395
+broodfire-hatchery, 16,  1: 61544, 87256, 214728; 13455304, 34094464; 12250112
+broodfire-hatchery, 16, 16: 61544, 87736, 214728; 13455304, 34094464; 12250112
+2. the board, microseconds, 200 processes: median (least to most); 1-minute load
+anvil-chorus: 70 (60 to 171); 7
+zada-hedron-grinder: 66 (57 to 170); 7
+broodfire-hatchery: 82 (68 to 198); 7
+3. peak resident, MiB: deck, chunks, binary on threads: each run, median; 1-minute load before each
+anvil-chorus,  1, records on 1: 32.6 31.9 31.8 32.9 33.6, median 32.6; 7 7 7 7 7
+anvil-chorus,  1, threads on 1: 32.1 32.1 32.1 32.1 32.0, median 32.1; 7 7 7 7 7
+anvil-chorus,  1, threads on 16: 32.0 32.1 32.0 32.8 33.8, median 32.1; 7 7 7 7 7
+anvil-chorus,  4, records on 1: 21.6 19.6 18.9 19.7 19.6, median 19.6; 7 7 7 7 7
+anvil-chorus,  4, threads on 1: 13.9 13.8 13.9 11.9 13.1, median 13.8; 7 7 7 7 7
+anvil-chorus,  4, threads on 16: 29.5 27.8 27.4 26.7 28.6, median 27.8; 7 7 7 7 7
+anvil-chorus, 16, records on 1: 15.6 15.5 15.5 16.1 15.5, median 15.5; 7 7 7 7 7
+anvil-chorus, 16, threads on 1: 10.7 10.4 11.5 11.5 9.7, median 10.7; 7 7 7 7 7
+anvil-chorus, 16, threads on 16: 21.6 21.0 21.0 20.9 23.1, median 21.0; 7 7 7 7 7
+zada-hedron-grinder,  1, records on 1: 31.8 31.8 31.9 32.6 31.8, median 31.8; 7 7 7 7 7
+zada-hedron-grinder,  1, threads on 1: 32.0 33.8 33.8 32.0 32.0, median 32.0; 7 7 7 7 7
+zada-hedron-grinder,  1, threads on 16: 32.0 33.8 32.0 33.8 32.8, median 32.8; 7 7 7 7 7
+zada-hedron-grinder,  4, records on 1: 17.6 19.8 18.6 19.6 17.6, median 18.6; 7 7 7 7 7
+zada-hedron-grinder,  4, threads on 1: 15.1 12.0 13.9 13.2 13.9, median 13.9; 7 7 7 7 7
+zada-hedron-grinder,  4, threads on 16: 26.4 27.8 28.8 29.2 28.6, median 28.6; 7 7 7 7 7
+zada-hedron-grinder, 16, records on 1: 16.2 15.5 16.2 15.5 16.8, median 16.2; 7 7 7 7 7
+zada-hedron-grinder, 16, threads on 1: 9.3 10.0 8.5 10.8 10.5, median 10.0; 7 7 7 7 7
+zada-hedron-grinder, 16, threads on 16: 22.2 20.3 20.8 21.3 22.0, median 21.3; 7 7 7 7 7
+broodfire-hatchery,  1, records on 1: 47.4 48.2 47.5 49.3 49.2, median 48.2; 7 7 7 7 7
+broodfire-hatchery,  1, threads on 1: 47.6 47.6 47.6 47.6 47.7, median 47.6; 7 7 7 7 7
+broodfire-hatchery,  1, threads on 16: 48.6 48.4 47.7 49.4 47.7, median 48.4; 7 7 7 7 7
+broodfire-hatchery,  4, records on 1: 33.5 35.3 33.4 35.4 35.3, median 35.3; 7 7 8 8 8
+broodfire-hatchery,  4, threads on 1: 23.5 23.5 22.8 21.6 22.9, median 22.9; 7 7 8 8 8
+broodfire-hatchery,  4, threads on 16: 44.8 45.0 43.1 44.2 41.3, median 44.2; 7 7 8 8 8
+broodfire-hatchery, 16, records on 1: 32.1 31.3 32.0 31.4 31.4, median 31.4; 8 8 8 8 8
+broodfire-hatchery, 16, threads on 1: 17.2 18.0 17.3 17.5 17.9, median 17.5; 8 8 8 8 8
+broodfire-hatchery, 16, threads on 16: 31.8 31.8 33.7 34.6 32.8, median 32.8; 8 8 8 8 8
+exit 0
+Tue Dec 29 17:22:21 UTC 2026
+load averages: 7.57 9.60 14.72

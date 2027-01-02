@@ -1,0 +1,41 @@
+Command, zsh, from the repository root: uv run python -B experiments/blood-engine/bench/results/goldfish_step2_scripts/quiet.py experiments/blood-engine/bench/results/goldfish_compare_step3_broodfire_run3.json experiments/blood-engine/bench/results/goldfish_compare_step3_broodfire_run4.json
+Settings: a round is quiet where every sample of its four sides was taken at a 1-minute load under 18
+Thu Dec 31 05:36:57 UTC 2026
+ 5:36  up 13 days, 20:37, 12 users, load averages: 13.88 8.31 11.85
+goldfish_compare_step3_broodfire_run3.json, broodfire-1, begun 2026-12-31T03:29:34+00:00
+  one_core
+    quiet: 10 rounds (1, 2, 3, 4, 5, 6, 7, 8, 9, 10), load 4.0 to 11.2
+      shuffled over pinned: 28.14x (25.32x to 31.87x)
+      shuffled over patched: 21.89x (18.63x to 23.19x)
+      recorded over pinned: 13.90x (13.18x to 14.98x)
+      recorded over patched: 10.62x (10.27x to 11.11x)
+    not: no round
+  processes
+    quiet: 6 rounds (1, 2, 3, 4, 5, 6), load 10.8 to 15.2
+      shuffled over pinned: 2.64x (2.56x to 2.79x)
+      shuffled over patched: 2.00x (1.94x to 2.08x)
+      recorded over pinned: 1.28x (1.20x to 1.33x)
+      recorded over patched: 0.96x (0.91x to 1.02x)
+    not: 4 rounds (7, 8, 9, 10), load 15.6 to 26.2
+      shuffled over pinned: 2.60x (2.53x to 2.87x)
+      shuffled over patched: 1.99x (1.96x to 2.02x)
+      recorded over pinned: 1.22x (1.21x to 1.42x)
+      recorded over patched: 0.95x (0.93x to 0.97x)
+goldfish_compare_step3_broodfire_run4.json, broodfire-2, begun 2026-12-31T05:23:41+00:00
+  one_core
+    quiet: 10 rounds (1, 2, 3, 4, 5, 6, 7, 8, 9, 10), load 3.6 to 5.9
+      shuffled over pinned: 28.73x (26.43x to 29.46x)
+      shuffled over patched: 21.51x (19.99x to 21.69x)
+      recorded over pinned: 13.83x (13.20x to 14.13x)
+      recorded over patched: 10.33x (10.04x to 10.47x)
+    not: no round
+  processes
+    quiet: 10 rounds (1, 2, 3, 4, 5, 6, 7, 8, 9, 10), load 4.2 to 13.9
+      shuffled over pinned: 2.60x (2.57x to 2.73x)
+      shuffled over patched: 1.99x (1.97x to 2.03x)
+      recorded over pinned: 1.26x (1.23x to 1.30x)
+      recorded over patched: 0.96x (0.94x to 0.98x)
+    not: no round
+Exit code: 0
+Thu Dec 31 05:36:57 UTC 2026
+ 5:36  up 13 days, 20:37, 12 users, load averages: 13.88 8.31 11.85

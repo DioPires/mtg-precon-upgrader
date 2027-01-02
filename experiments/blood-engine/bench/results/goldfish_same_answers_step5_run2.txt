@@ -1,0 +1,19 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=100000 uv run --with pytest python -m pytest -v -p no:cacheprovider experiments/blood-engine/tests/test_goldfish_same_answers.py
+Settings: 100,000 games a deck, the binary's own shuffles, trace off; the three listed labels, by bytes. Machine paths are cut to '...' or a variable
+Thu Dec 31 15:12:50 UTC 2026
+15:12  up 14 days,  6:13, 12 users, load averages: 10.34 16.94 21.71
+============================= test session starts ==============================
+platform darwin -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0 -- .../.cache/uv/builds-v0/.tmp.X/bin/python
+rootdir: ...
+configfile: pytest.ini
+collecting ... collected 3 items
+
+experiments/blood-engine/tests/test_goldfish_same_answers.py::test_a_binary_answers_as_the_one_before_it[anvil-2-zada-3-anvil-chorus] PASSED [ 33%]
+experiments/blood-engine/tests/test_goldfish_same_answers.py::test_a_binary_answers_as_the_one_before_it[zada-3-broodfire-2-anvil-chorus] PASSED [ 66%]
+experiments/blood-engine/tests/test_goldfish_same_answers.py::test_a_binary_answers_as_the_one_before_it[zada-3-broodfire-2-zada-hedron-grinder] PASSED [100%]
+
+============================== 3 passed in 49.92s ==============================
+Exit code: 0
+Thu Dec 31 15:13:41 UTC 2026
+15:13  up 14 days,  6:14, 12 users, load averages: 8.11 15.33 20.84
+Afterwards: names of the host and of temporary files masked.

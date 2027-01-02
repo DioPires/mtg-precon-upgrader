@@ -1,0 +1,86 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/mutplug.py $WORK/mutate_same.py uv run python $WORK/mutate_same.py .
+Settings: BLOOD_PARITY_GAMES=320; the source of threads, acf305fb. Personal paths stripped.
+--- output
+Tue Dec 29 18:17:46 UTC 2026
+load averages: 24.22 26.58 23.48
+--- mutplug.py
+import os, sys, hashlib
+from pathlib import Path
+sys.path.insert(0, os.environ["MUT_EXP"] + "/adapter")
+import run
+b = Path(os.environ["MUT_BIN"])
+one, src = run.STAGES["stage1"], run.STAGES["threads"]
+run.STAGES.clear()
+run.STAGES["stage1"] = one
+run.STAGES[os.environ["MUT_LABEL"]] = src._replace(commit="scratch", binary=b, sha1=hashlib.sha1(b.read_bytes()).hexdigest())
+--- mutate_same.py
+"""python mutate_same.py REPO: each edit in a scratch copy of engine-1b/, built, listed as the label "mutant" beside stage1 (mutplug.py), against
+tests/test_same_records.py at 320 games a deck, all three decks. For each deck: the test's line where it stopped, and what it said first."""
+import os, re, shutil, subprocess, sys
+from pathlib import Path
+S = Path(__file__).parent; REPO = Path(sys.argv[1]).resolve(); EXP = REPO / "experiments/blood-engine"; TEST = EXP / "tests/test_same_records.py"
+GIVEN = "        let given = std.tasks.for_n_bounded(chunks, threads, { index => try play(playing, index) })\n"
+ENDS = "        }\n        0\n    } catch {\n"
+M = {"as it is": [], "several threads: exit 3": [("main.blood", ENDS, ENDS.replace("0\n", "if threads > 1 { 3 } else { 0 }\n"))],
+ "several threads: a line more on stderr": [("main.blood", GIVEN, GIVEN + "        std.sys.Stdio.eprintln(\"played\")\n")],
+ "several threads: chunk 1 played off chunk 0's deals": [("main.blood", GIVEN, GIVEN.replace("play(playing, index)", "play(playing, if index == 1 { 0u64 } else { index })"))],
+ "several threads: a blank more in the answer": [("main.blood", "    pieces.push(\"]}\")\n", "    pieces.push(if threads > 1 { \"] }\" } else { \"]}\" })\n")],
+ "one thread: exit 3": [("main.blood", ENDS, ENDS.replace("0\n", "if threads == 1 { 3 } else { 0 }\n"))],
+ "other shuffles on any number": [("deals.blood", "std.rand.seeded(seed)", "std.rand.seeded(seed + 1)")]}
+caught = 0
+for name, edits in M.items():
+    d = S / "same" / re.sub(r"[^a-z0-9]", "_", name); shutil.rmtree(d, ignore_errors=True); shutil.copytree(EXP / "engine-1b", d, ignore=shutil.ignore_patterns("build"))
+    for file, old, new in edits:
+        text = (d / file).read_text(); assert text.count(old) == 1, (name, old); (d / file).write_text(text.replace(old, new))
+    subprocess.run(["zsh", str(S / "b.sh"), "build", "--lto", "thin", "-o", str(d / "mana-engine")], cwd=d, check=True, capture_output=True)
+    done = subprocess.run(["uv", "run", "--with", "pytest", "python", "-m", "pytest", "-q", "-k", "mutant", "-p", "mutplug", "-p", "no:cacheprovider", str(TEST)], cwd=REPO, capture_output=True, text=True,
+                          env={**os.environ, "MUT_EXP": str(EXP), "MUT_BIN": str(d / "mana-engine"), "PYTHONPATH": str(S), "MUT_LABEL": "mutant", "BLOOD_PARITY_GAMES": "320", "COLUMNS": "200"})
+    failed = re.findall(r"^E  +(.*)", done.stdout, re.M); at = re.findall(r"test_same_records\.py:(\d+): (\w+)", done.stdout)
+    caught += bool(edits) and len(at) == 3 and all(kind == "AssertionError" for _, kind in at)
+    print(f"{name}: {done.stdout.splitlines()[-1]}")
+    for line, kind in at: print(f"    {kind} at {line}: {TEST.read_text().splitlines()[int(line) - 1].strip()}")
+    print("\n".join("        " + each[:180] for each in failed[:2]), flush=True)
+print(f"{caught} of {len(M) - 1} caught, each on all three decks by an assertion of the test")
+--- run
+as it is: 3 passed, 3 deselected in 1.36s
+
+several threads: exit 3: 3 failed, 3 deselected in 0.28s
+    AssertionError at 46: assert (done.returncode, timed(done)) == (
+    AssertionError at 46: assert (done.returncode, timed(done)) == (
+    AssertionError at 46: assert (done.returncode, timed(done)) == (
+        AssertionError: one request, request 0, 16 threads
+        assert (3, 'chunk 0 ...k 15 timed\n') == (0, 'chunk 0 ...k 15 timed\n')
+several threads: a line more on stderr: 3 failed, 3 deselected in 0.28s
+    AssertionError at 46: assert (done.returncode, timed(done)) == (
+    AssertionError at 46: assert (done.returncode, timed(done)) == (
+    AssertionError at 46: assert (done.returncode, timed(done)) == (
+        AssertionError: one request, request 0, 16 threads
+        assert (0, 'played\n...k 15 timed\n') == (0, 'chunk 0 ...k 15 timed\n')
+several threads: chunk 1 played off chunk 0's deals: 3 failed, 3 deselected in 0.29s
+    AssertionError at 50: assert not differences(theirs, ours), f"{where}, chunk {chunk}"
+    AssertionError at 50: assert not differences(theirs, ours), f"{where}, chunk {chunk}"
+    AssertionError at 50: assert not differences(theirs, ours), f"{where}, chunk {chunk}"
+        AssertionError: one request, request 0, 16 threads, chunk 1
+        assert not {'mana_by_turn': ({1: [1, 1, 1, 1, 1, 2, ...], 2: [2, 2, 2, 2, 2, 4, ...], 3: [3, 3, 4, 3, 3, 5, ...], 4: [4, 4, 5, 4,..., Counter({2: 9, 3: 5, 4: 4, 5: 2})), 'mulligan_
+several threads: a blank more in the answer: 3 failed, 3 deselected in 0.29s
+    AssertionError at 51: assert done.stdout == answers[1].stdout, where
+    AssertionError at 51: assert done.stdout == answers[1].stdout, where
+    AssertionError at 51: assert done.stdout == answers[1].stdout, where
+        AssertionError: one request, request 0, 16 threads
+        assert '{"chunks":[[...0,"2":1}}]] }' == '{"chunks":[[...:0,"2":1}}]]}'
+one thread: exit 3: 3 failed, 3 deselected in 0.27s
+    AssertionError at 46: assert (done.returncode, timed(done)) == (
+    AssertionError at 46: assert (done.returncode, timed(done)) == (
+    AssertionError at 46: assert (done.returncode, timed(done)) == (
+        AssertionError: one request, request 0, 1 threads
+        assert (3, 'chunk 0 ...k 15 timed\n') == (0, 'chunk 0 ...k 15 timed\n')
+other shuffles on any number: 3 failed, 3 deselected in 0.27s
+    AssertionError at 50: assert not differences(theirs, ours), f"{where}, chunk {chunk}"
+    AssertionError at 50: assert not differences(theirs, ours), f"{where}, chunk {chunk}"
+    AssertionError at 50: assert not differences(theirs, ours), f"{where}, chunk {chunk}"
+        AssertionError: one request, request 0, 1 threads, chunk 0
+        assert not {'mana_by_turn': ({1: [1, 1, 1, 1, 1, 1, ...], 2: [2, 2, 2, 2, 2, 2, ...], 3: [3, 3, 4, 3, 3, 3, ...], 4: [4, 4, 5, 3,... 10, 2: 5, 4: 2, 6: 1, 5: 1, 1: 1})), 'mulligan_
+6 of 6 caught, each on all three decks by an assertion of the test
+exit 0
+Tue Dec 29 18:18:06 UTC 2026
+load averages: 20.63 25.62 23.21

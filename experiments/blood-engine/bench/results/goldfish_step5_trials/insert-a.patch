@@ -1,0 +1,54 @@
+--- a/pool.blood
++++ b/pool.blood
+@@ -460,13 +460,12 @@
+         let mana = pool.mana[place]
+         let rank = pool.rank(mana)
+         if rank >= ATTACKER && mana.source is .Some(source) && !search.chosen.contains(source) { continue }
+-        search.usable.push(Ranked { key: rank << 3 | mana.colours.len(), place })
++        search.put_in_order(Ranked { key: rank << 3 | mana.colours.len(), place })
+         for pip in 0..PIPS {
+             if mana.colours.pays(pip) { makers[pip] += 1 }
+         }
+     }
+     if search.usable.len() < cost.total { return false }
+-    search.usable.sort_by { a, b => a.key.cmp(b.key) }      // stable: then by place
+     search.line_up_pips(cost, makers)
+     if !pool.pay_each_pip(mut search) { return false }
+     search.used.clear()
+@@ -514,14 +513,34 @@
+     true
+ }
+
++/// Puts a mana where it stands in `search.usable`: behind those of its key, which came
++/// before it. From the back, since a pool is short and its mana nearly in order.
++@inline(always)
++priv fn Search.put_in_order(mut search: Search, new: Ranked) {
++    let at = search.usable.len()
++    search.usable.push(new)
++    while at > 0 && search.usable[at - 1].key > new.key {
++        search.usable[at] = search.usable[at - 1]
++        at -= 1
++    }
++    search.usable[at] = new
++}
++
+ /// The pips of `cost`, those that the fewest of the usable mana make first; among equals
+ /// in the order of a cost's. No more than the pool's mana, which is as much as the cost.
+ priv fn Search.line_up_pips(mut search: Search, cost: Cost, makers: [u64; 7]) {
+     search.pips.clear()
+     for pip in 0..PIPS {
+-        for _ in 0..cost.pips[pip] { search.pips.push(pip) }
++        for _ in 0..cost.pips[pip] {
++            let at = search.pips.len()
++            search.pips.push(pip)
++            while at > 0 && makers[search.pips[at - 1]] > makers[pip] {
++                search.pips[at] = search.pips[at - 1]
++                at -= 1
++            }
++            search.pips[at] = pip
++        }
+     }
+-    search.pips.sort_by { a, b => makers[a].cmp(makers[b]) }
+ }
+
+ /// Finds a mana for `pip`, moving pips already paid to other mana where it must: a call

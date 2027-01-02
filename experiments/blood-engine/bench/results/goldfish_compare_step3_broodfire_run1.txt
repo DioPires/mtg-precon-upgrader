@@ -1,0 +1,8 @@
+Command, zsh, from the repository root: uv run python experiments/blood-engine/bench/goldfish_compare.py --deck broodfire-hatchery --label broodfire-1 --pairs 10 --patched $TMP/s3/patched --further experiments/blood-engine/bench/results/goldfish_parity_step3_patched_run1.json --json experiments/blood-engine/bench/results/goldfish_compare_step3_broodfire_run1.json
+Settings: CHECKOUT: scripts/ and data/ of 2a119942 with goldfish-speedups.patch, and this folder's adapter/ and bench/; 10,000 games, 10 pairs after a warm-up, 16 chunks; started at a one-minute load under 25. Machine paths are cut to '...' or a variable
+Thu Dec 31 01:33:15 UTC 2026
+ 1:33  up 13 days, 16:34, 12 users, load averages: 23.40 34.77 40.99
+experiments/blood-engine/bench/results/goldfish_parity_step3_patched_run1.json is of {'deck': 'broodfire-hatchery', 'seeds': [14599011, 14599186], 'games': 110000}, not of {'deck': 'broodfire-hatchery', 'seeds': [14599027, 14599186], 'games': 100000}
+Exit code: 1
+Thu Dec 31 01:33:16 UTC 2026
+ 1:33  up 13 days, 16:34, 12 users, load averages: 23.29 34.56 40.88

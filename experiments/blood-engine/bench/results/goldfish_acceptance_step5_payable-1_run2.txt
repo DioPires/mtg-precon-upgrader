@@ -1,0 +1,13 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=10000 uv run --with pytest python -m pytest -q --durations=3 -p no:cacheprovider experiments/blood-engine/tests/test_goldfish_same_answers.py -k 'payable-1 and not the_one_listed'
+Settings: 10,000 games; payable-1; the file whose test failed twice in run 1 and was corrected; untimed
+Fri Jan  1 05:08:28 UTC 2027
+ 5:08  up 14 days, 20:09, 12 users, load averages: 20.96 23.90 29.30
+............                                                             [100%]
+============================= slowest 3 durations ==============================
+28.29s call     experiments/blood-engine/tests/test_goldfish_same_answers.py::test_a_binary_answers_as_the_one_before_it[tries-1-payable-1-broodfire-hatchery]
+22.29s call     experiments/blood-engine/tests/test_goldfish_same_answers.py::test_each_trace_each_deal_and_an_answer_that_is_named[tries-1-payable-1-zada-hedron-grinder]
+17.85s call     experiments/blood-engine/tests/test_goldfish_same_answers.py::test_each_trace_each_deal_and_an_answer_that_is_named[tries-1-payable-1-broodfire-hatchery]
+12 passed, 63 deselected in 118.67s (0:01:58)
+Exit code: 0
+Fri Jan  1 05:10:28 UTC 2027
+ 5:10  up 14 days, 20:11, 12 users, load averages: 53.95 33.41 32.23

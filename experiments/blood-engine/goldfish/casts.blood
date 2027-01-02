@@ -1,0 +1,204 @@
+/// What a spell costs as the board stands, and which of the payable ones is cast.
+namespace goldfish
+
+/// What the reducers out take off a spell (`spell_cost_reduction`). A sum of 64 bits:
+/// a reducer takes less than 2^31 for each copy, and fewer than 2^31 copies are out.
+priv fn reduction(tables: Tables, board: Board, spell: goldfish.ids.CardId, mut trace: Trace) -> u64 {
+    let every_type = board.has_any(tables.every_type)
+    let taken: u64 = 0
+    for reducer in tables.reducers {
+        let copies = board.copies(reducer.card)
+        let matched = if every_type { reducer.matches_every_type } else { reducer.matches }
+        if copies > 0 && matched.contains(spell) {
+            taken += reducer.generic.to_u64() * copies
+        }
+    }
+    if tables.cards.at(spell).costs_less_by_power { taken += board.greatest_power(tables, mut trace) }
+    taken
+}
+
+/// The printed cost less that (`cast_cost`).
+pub fn cast_cost(tables: Tables, board: Board, mut trace: Trace, spell: goldfish.ids.CardId) -> Cost {
+    trace.searches.reductions += 1
+    tables.cards.at(spell).cost.less(reduction(tables, board, spell, mut trace))
+}
+
+/// One way to pay a spell: creatures to tap for it, and what the pool pays then.
+pub struct TapWay {
+    pub cost: Cost
+    pub tapped: Vec<goldfish.ids.PermanentId>
+}
+
+/// A creature that convoke may tap, and the colours of the mana it may stand for.
+@derive(Copy)
+priv struct Tapper {
+    id: goldfish.ids.PermanentId
+    colours: Colours
+}
+
+/// The pips that some of the tappers pay, by symbol, and which of them pay what.
+priv struct Cover {
+    /// Each at most the tappers' count, below 2^31.
+    pips: [u32; 7]
+    /// Places among the tappers.
+    used: Vec<(u64, u64)>
+}
+
+/// The colours in the order of their letters, BGRUW, in which Python goes through them.
+priv const BY_LETTER: [u64; 5] = [2, 4, 3, 1, 0]
+
+/// The ways to pay `cost` for `spell`, in the order they are tried, into `ways`
+/// (`tap_payments`): one that taps nothing, but for a spell with convoke.
+pub fn tap_ways(
+    tables: Tables,
+    board: Board,
+    pool: Pool,
+    spell: goldfish.ids.CardId,
+    cost: Cost,
+    mut trace: Trace,
+    mut ways: Vec<TapWay>,
+) {
+    trace.searches.tap_ways += 1
+    ways.clear()
+    let tappers = if tables.cards.at(spell).convoke { tappers_out(tables, board, pool, mut trace) } else { [] }
+    if tappers.is_empty() || cost.total == 0 {
+        ways.push(TapWay { cost, tapped: [] })
+        return
+    }
+    let covers = covers_of(tappers, cost)
+    let best: Vec<Cover> = []
+    for cover in covers {
+        if !covers.any({ other => other.pips != cover.pips && is_within(cover, other) }) {
+            best.push(cover.clone())
+        }
+    }
+    best.sort_by { a, b => cover_order(a, b) }
+    for cover in best {
+        ways.push(way_of(tappers, cover, cost))
+    }
+}
+
+/// The creatures that convoke may tap (`tap_eligible`): untapped, not to attack this
+/// turn, with no mana of their own in the pool and no other use for their {T}.
+priv fn tappers_out(tables: Tables, board: Board, pool: Pool, mut trace: Trace) -> Vec<Tapper> {
+    let tappers: Vec<Tapper> = []
+    for permanent in board.permanents {
+        let card = tables.cards.at(permanent.card)
+        if permanent.tapped || permanent.is_ready(pool.turn) || card.tap_used { continue }
+        if pool.mana.any({ mana => mana.source == .Some(permanent.id) }) { continue }
+        if !board.is_creature(tables, card, mut trace) { continue }
+        tappers.push(Tapper { id: permanent.id, colours: card.colours })
+    }
+    tappers
+}
+
+/// Every set of coloured pips that the tappers can pay, each creature at most one, with
+/// the first way found for each.
+priv fn covers_of(tappers: Vec<Tapper>, cost: Cost) -> Vec<Cover> {
+    let covers: Vec<Cover> = [Cover { pips: [0; 7], used: [] }]
+    for index in 0..tappers.len() {
+        let before = covers.len()
+        for place in 0..before {
+            for symbol in BY_LETTER {
+                let pips = covers[place].pips
+                if !tappers[index].colours.has(symbol) || pips[symbol] >= cost.pips[symbol] { continue }
+                pips[symbol] += 1
+                if covers.any({ cover => cover.pips == pips }) { continue }
+                let used = covers[place].used.clone()
+                used.push((index, symbol))
+                covers.push(Cover { pips, used })
+            }
+        }
+    }
+    covers
+}
+
+priv fn is_within(cover: Cover, other: Cover) -> bool {
+    for symbol in BY_LETTER {
+        if cover.pips[symbol] > other.pips[symbol] { return false }
+    }
+    true
+}
+
+/// The most pips first; among as many, by Python's order of the pairs (letter, pips) of
+/// each colour that a cover pays: at the first letter in which two differ, the one that
+/// pays it comes first, and of two that do the one that pays fewer.
+priv fn cover_order(a: Cover, b: Cover) -> Ordering {
+    let by_size = b.used.len().cmp(a.used.len())
+    if by_size != .Equal { return by_size }
+    for symbol in BY_LETTER {
+        let (first, second) = (a.pips[symbol], b.pips[symbol])
+        if first == second { continue }
+        if first == 0 { return .Greater }
+        if second == 0 { return .Less }
+        return first.cmp(second)
+    }
+    .Equal
+}
+
+/// The cover's creatures, and then others in board order for the generic mana.
+priv fn way_of(tappers: Vec<Tapper>, cover: Cover, cost: Cost) -> TapWay {
+    let left = cost
+    let tapped: Vec<goldfish.ids.PermanentId> = []
+    for index in 0..tappers.len() {
+        if cover.used.any({ each => each.0 == index }) {
+            left.total -= 1
+        } else if left.generic > 0 {
+            left.generic -= 1
+            left.total -= 1
+        } else {
+            continue
+        }
+        tapped.push(tappers[index].id)
+    }
+    for symbol in BY_LETTER {
+        left.pips[symbol] -= cover.pips[symbol]
+    }
+    TapWay { cost: left, tapped }
+}
+
+/// Where a spell stands in the order in which the payable ones are cast: the least
+/// first, compared from the first field; the last tells any two cards apart. A figure is
+/// a number of the tables or two of them added, below 2^32, or that below 0.
+@derive(Copy, Eq, Ord)
+pub struct CastOrder {
+    first: i64
+    second: i64
+    third: i64
+    pub spell: goldfish.ids.CardId
+}
+
+/// `proactive_cast_priority`. `dearer`: the spells that cost more than the commander
+/// does, while she can be cast.
+pub fn cast_order(
+    tables: Tables,
+    spell: goldfish.ids.CardId,
+    commander_out: bool,
+    dearer: goldfish.ids.CardSet,
+) -> CastOrder {
+    let card = tables.cards.at(spell)
+    let (first, second, third) = plain_cast_order(tables, spell, commander_out)
+    if card.early && first >= 5 {
+        return CastOrder { first: 0, second: card.mana_value.to_i64(), third: 0, spell }
+    }
+    let waits = !commander_out && dearer.contains(spell) && !card.early && first == 0
+    CastOrder { first: if waits { 1 } else { first }, second, third, spell }
+}
+
+/// `_proactive_cast_key`.
+priv fn plain_cast_order(tables: Tables, spell: goldfish.ids.CardId, commander_out: bool) -> (i64, i64, i64) {
+    let card = tables.cards.at(spell)
+    let mana_value = card.mana_value.to_i64()
+    let impact = card.impact.to_i64()
+    if card.is_interaction { return (99, 99, 99) }
+    if card.is_mana_source() {
+        let found: u64 = if card.search is .Some(search) { search.to_battlefield.to_u64() } else { 0 }
+        return (0, mana_value, 0 - (card.makes.len() + found).to_i64())
+    }
+    if spell == tables.commander && !commander_out { return (1, 0, 0 - impact) }
+    if card.line_member { return (2, mana_value, 0 - impact) }
+    if card.is_threat { return (3, 0 - impact, 0 - mana_value) }
+    if card.is_draw { return (4, mana_value, 0 - card.draws.to_i64()) }
+    if card.is_permanent { return (5, 0 - impact, 0 - mana_value) }
+    (6, mana_value, 0)
+}

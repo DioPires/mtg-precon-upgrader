@@ -1,0 +1,34 @@
+Command, zsh, from the repository root: uv run python $D/pymut.py 0 1 2 3 4
+Settings: one-line edits of bench/ (and, below, none of adapter/), each put back after its run; pymut.py, a throwaway driver, not kept
+Wed Dec 30 01:14:44 UTC 2026
+ 1:14  up 12 days, 16:15, 12 users, load averages: 28.51 40.37 47.33
+
+bench/goldfish_compare.py: 'tell_the_peak_at_the_end, [folder]) as pool' -> 'None, []) as pool', -k 'timed_in_turn or smaller'
+E   AssertionError: assert (1, 'Tracebac...on by zero\n') == (0, '')
+E   AssertionError: assert (1, 'Tracebac...on by zero\n') == (0, '')
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_every_side_is_timed_in_turn
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_each_process_of_a_smaller_pool_is_counted
+2 failed, 21 deselected in 12.33s
+
+bench/goldfish_compare.py: 'report["samples"].append(sample)\n                write(report)' -> 'report["samples"].append(sample)', -k 'cut_short'
+E   AssertionError: assert [('one_core',...atched'), ...] == [('one_core',...atched'), ...]
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_a_timing_that_is_cut_short_leaves_its_samples
+1 failed, 22 deselected in 3.77s
+
+bench/goldfish_compare.py: 'if [further["same_as"], further["exporter_sha1"]] != [' -> 'if [further["same_as"], further["exporter_sha1"]] == [None] + [', -k 'timed_in_turn'
+E   assert (0 == 1)
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_every_side_is_timed_in_turn
+1 failed, 22 deselected in 42.56s
+
+bench/goldfish_compare.py: 'driver if alone else driver + details["peak_mib"]' -> 'driver + details["peak_mib"]', -k 'timed_in_turn'
+E   assert [80.8125, 80.75] == [40.40625, 40.375]
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_every_side_is_timed_in_turn
+1 failed, 22 deselected in 11.84s
+
+bench/goldfish_compare.py: '"processes": len(seen)' -> '"processes": 1', -k 'timed_in_turn'
+E   assert [1, 1] == [16, 16]
+FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_every_side_is_timed_in_turn
+1 failed, 22 deselected in 12.24s
+Exit code: 0
+Wed Dec 30 01:16:08 UTC 2026
+ 1:16  up 12 days, 16:16, 12 users, load averages: 29.57 37.56 45.57

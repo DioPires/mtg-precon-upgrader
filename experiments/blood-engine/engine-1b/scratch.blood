@@ -1,0 +1,111 @@
+/// Storage that a run owns and its games share. Where stage 1 makes a new list,
+/// this source empties one of these and fills it again; emptied, it keeps its
+/// buffer, so once a run's first games have grown the buffers they are made no
+/// more. What is here:
+///
+/// - `emptied` and its like, by which `Game.new` takes over the zones of the game
+///   before;
+/// - `Points`, the points of a turn;
+/// - `Scratch`, the lists that one step of a game gathers and is done with.
+///
+/// Each run makes its own (`run_simulation`), so nothing passes from one chunk
+/// of a request to the next.
+namespace mana
+
+/// The same list with nothing in it, its buffer kept.
+pub fn emptied<T>(move list: Vec<T>) -> Vec<T> {
+    list.clear()
+    list
+}
+
+pub fn emptied_set<T>(move set: Set<T>) -> Set<T> {
+    set.clear()
+    set
+}
+
+pub fn emptied_map<K, V>(move map: Map<K, V>) -> Map<K, V> {
+    map.clear()
+    map
+}
+
+/// The points of one turn. Those of earlier turns stay behind them for their
+/// buffers and cannot be read.
+pub struct Points {
+    priv all: Vec<Point>
+    /// How many of `all`, from the first, are this turn's.
+    priv used: u64
+}
+
+pub fn Points.new() -> Points {
+    Points { all: [], used: 0 }
+}
+
+pub fn Points.clear(mut points: Points) {
+    points.used = 0
+}
+
+pub fn emptied_points(move points: Points) -> Points {
+    points.clear()
+    points
+}
+
+/// This turn's, in order.
+pub fn Points.now(points: Points) -> [Point] from { points } {
+    let all: [Point] = points.all.view_of()
+    all[..points.used]
+}
+
+/// The turn's last, which must have one.
+pub fn Points.last(points: Points) -> view Point from { points } {
+    assert points.used > 0
+    points.all[points.used - 1]
+}
+
+/// One more, whose pool is `left` and then `made`: every field is written.
+pub fn Points.add(mut points: Points, left: Vec<u64>, made: Vec<u64>, hand: Vec<mana.ids.CardId>, offs: Vec<Cost>, move commander: Cost) {
+    if points.used == points.all.len() {
+        points.all.push(Point { pool: [], hand: [], offs: [], kind_out: 0, commander: Cost { generic: 0, pips: [0; 5], hybrid: [] } })
+    }
+    let place = points.used
+    points.all[place].pool.clear()
+    points.all[place].pool.append_copy(left)
+    points.all[place].pool.append_copy(made)
+    points.all[place].hand.clear()
+    points.all[place].hand.append_copy(hand)
+    points.all[place].offs.clear()
+    points.all[place].offs.append_cloned(offs)
+    points.all[place].kind_out = 0
+    points.all[place].commander = commander
+    points.used += 1
+}
+
+/// A list for each step that gathers one, emptied before it is filled. The land
+/// drop alone adds to `made` as it finds it, and `pool` empties that unread.
+pub struct Scratch {
+    /// The lands in the hand (`best_land`).
+    pub in_hand: Vec<mana.ids.CardId>
+    /// The mana creatures in the hand, by cost (`mana_creatures`).
+    pub creatures: Vec<(u64, mana.ids.CardId)>
+    /// The hand as the payoffs are cast from it (`play_turn`).
+    pub held: Vec<mana.ids.CardId>
+    /// The lands a search can take (`find`), and the mana of the lands and rocks
+    /// out (`mana_out`).
+    pub found: Vec<mana.ids.CardId>
+    pub out: Vec<u64>
+    /// The mana of the battlefield (`pool`), of the lands of a search (`search`) or
+    /// of a rock just cast (`cast_rock`).
+    pub made: Vec<u64>
+    /// The pool that a payment takes its mana from (`pay`): what is left, until
+    /// the turn's next point holds it. A payment that is only tried (`payable`)
+    /// works in it too.
+    pub left: Vec<u64>
+    /// What a paid mulligan bottoms, and those it chooses from (`bottom_cards`).
+    pub bottom: Vec<mana.ids.CardId>
+    pub ranked: Vec<(i64, mana.ids.CardId)>
+    pub others: Vec<mana.ids.CardId>
+    pub keyed: Vec<(f64, mana.ids.CardId)>
+}
+
+pub fn Scratch.new() -> Scratch {
+    Scratch { in_hand: [], creatures: [], held: [], found: [], out: [], made: [], left: [], bottom: [], ranked: [], others: [], keyed: [] }
+}

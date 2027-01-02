@@ -1,0 +1,95 @@
+Command, zsh, from the repository root: uv run python run.py (a throwaway driver, not kept): nine edits of goldfish/, numbered as in mutations_goldfish_step1_run3.txt, against experiments/blood-engine/tests/test_goldfish_replayed.py alone, each to its end (no -x). Three of them (43, 54, 68) fail none of it.
+Tue Dec 29 22:08:25 UTC 2026, load averages: 28.90 26.40 24.64; the source is that of the binary 1d0b5e7179ee433624cd17b52585e06c1547b230.
+
+42 fails: board.blood: 'mana_from: turn + card.mana_delay' -> 'mana_from: turn'
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_mana_creature_attacks_when_the_lands_pay-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_mana_creature_tapped_for_a_spell_does_not_attack-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaRoundTwoGoldfishTests.test_a_vigilant_mana_creature_is_not_tapped_while_lands_pay-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaRoundThreeGoldfishTests.test_a_vigilant_mana_creature_pays_and_attacks-anvil]
+    E   AssertionError: assert {'shuffles': ...ol': 56, ...}} == {'shuffles': ...ol': 56, ...}}
+    E     
+43 SURVIVES: board.blood: 'tapped: card.enters_tapped,' -> 'tapped: false,'
+    ................                                                         [100%]
+    16 passed in 3.97s
+54 SURVIVES: game.blood: 'game.pool.without(game.spent_attackers)' -> ''
+    ................                                                         [100%]
+    16 passed in 3.95s
+61 fails: game.blood: '.Ramp => ramp += 1,' -> '.Ramp => {},'
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_mana_creature_attacks_when_the_lands_pay-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_mana_creature_tapped_for_a_spell_does_not_attack-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaRoundTwoGoldfishTests.test_a_vigilant_mana_creature_is_not_tapped_while_lands_pay-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaRoundThreeGoldfishTests.test_a_vigilant_mana_creature_pays_and_attacks-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[LandEntryReadingsGoldfishTests.test_genesis_device_puts_one_basic_tapped_as_it_enters-anvil]
+    E   AssertionError: assert {'shuffles': ...ol': 56, ...}} == {'shuffles': ...ol': 56, ...}}
+    E     
+68 SURVIVES: pool.blood: 'if pool.read_as_it_stands(board) { return }' -> ''
+    ................                                                         [100%]
+    16 passed in 14.13s
+80 fails: pool.blood: 'let again = pool.match_pips(mut search, mut trace, cost)\n            assert again' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_land_face_is_played_and_enters_tapped-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_mana_creature_attacks_when_the_lands_pay-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_mana_creature_tapped_for_a_spell_does_not_attack-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_cultivate_puts_one_land_onto_the_battlefield_and_one_in_hand-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaRoundOneGoldfishTests.test_an_untapped_land_from_a_ramp_spell_joins_the_turns_mana-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaRoundTwoGoldfishTests.test_a_vigilant_mana_creature_is_not_tapped_while_lands_pay-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaRoundThreeGoldfishTests.test_a_vigilant_mana_creature_pays_and_attacks-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[LandEntryReadingsGoldfishTests.test_genesis_device_puts_one_basic_tapped_as_it_enters-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaShareFigureTests.test_enrich_result_hands_the_mana_counts_to_threat_density-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_each_role_flags_by_the_table_as_primary_and_as_secondary-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_the_card_text_is_not_a_fallback-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_the_face_on_the_battlefield_and_each_copy_decide_the_count-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_the_goldfish_threat_flag_reads_neither_a_group_name_nor_a_role-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_the_groupings_never_move_the_health_counts-anvil]
+    E   AssertionError: assert {'shuffles': ...ol': 56, ...}} == {'shuffles': ...ol': 56, ...}}
+    E     
+{'fails': 3, 'SURVIVES': 3}
+
+One more, Tue Dec 29 22:10:30 UTC 2026:
+29 fails: game.blood: 'game.board.untap_all()\n    game.draw()\n    game.play_land(tables, turn)' -> 'game.board.untap_all()\n    game.play_land(tables, turn)\n    game.draw()'
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[TurnOneDrawTests.test_the_goldfish_plays_the_land_its_turn_1_draw_took-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_land_face_is_played_and_enters_tapped-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_the_goldfish_threat_flag_reads_neither_a_group_name_nor_a_role-anvil]
+    E   AssertionError: assert {'shuffles': ...ol': 50, ...}} == {'shuffles': ...ol': 50, ...}}
+    E     
+{'fails': 1}
+
+Two more (30 and 125), Tue Dec 29 22:25:01 UTC 2026:
+30 fails: game.blood: 'game.pool.begin(turn)\n    game.refresh(tables)' -> 'game.pool.begin(turn)'
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[TurnOneDrawTests.test_the_goldfish_plays_the_land_its_turn_1_draw_took-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_land_face_is_played_and_enters_tapped-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_mana_creature_attacks_when_the_lands_pay-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_mana_creature_tapped_for_a_spell_does_not_attack-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_cultivate_puts_one_land_onto_the_battlefield_and_one_in_hand-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaRoundOneGoldfishTests.test_an_untapped_land_from_a_ramp_spell_joins_the_turns_mana-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaRoundTwoGoldfishTests.test_a_vigilant_mana_creature_is_not_tapped_while_lands_pay-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaRoundThreeGoldfishTests.test_a_vigilant_mana_creature_pays_and_attacks-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[LandEntryReadingsGoldfishTests.test_genesis_device_puts_one_basic_tapped_as_it_enters-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[TurnOneDrawTests.test_the_goldfish_methodology_states_the_turn_1_draw-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaShareFigureTests.test_enrich_result_hands_the_mana_counts_to_threat_density-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_each_role_flags_by_the_table_as_primary_and_as_secondary-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_the_card_text_is_not_a_fallback-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_the_face_on_the_battlefield_and_each_copy_decide_the_count-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_the_goldfish_threat_flag_reads_neither_a_group_name_nor_a_role-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_the_groupings_never_move_the_health_counts-anvil]
+    E   AssertionError: assert {'shuffles': ...ol': 40, ...}} == {'shuffles': ...ol': 50, ...}}
+    E     
+125 fails: ids.blood: 'entries.next += 1' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[TurnOneDrawTests.test_the_goldfish_plays_the_land_its_turn_1_draw_took-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_land_face_is_played_and_enters_tapped-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_mana_creature_attacks_when_the_lands_pay-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_a_mana_creature_tapped_for_a_spell_does_not_attack-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaModelGoldfishTests.test_cultivate_puts_one_land_onto_the_battlefield_and_one_in_hand-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaRoundOneGoldfishTests.test_an_untapped_land_from_a_ramp_spell_joins_the_turns_mana-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaRoundTwoGoldfishTests.test_a_vigilant_mana_creature_is_not_tapped_while_lands_pay-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaRoundThreeGoldfishTests.test_a_vigilant_mana_creature_pays_and_attacks-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[LandEntryReadingsGoldfishTests.test_genesis_device_puts_one_basic_tapped_as_it_enters-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[TurnOneDrawTests.test_the_goldfish_methodology_states_the_turn_1_draw-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[ManaShareFigureTests.test_enrich_result_hands_the_mana_counts_to_threat_density-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_each_role_flags_by_the_table_as_primary_and_as_secondary-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_the_card_text_is_not_a_fallback-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_the_face_on_the_battlefield_and_each_copy_decide_the_count-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_the_goldfish_threat_flag_reads_neither_a_group_name_nor_a_role-anvil]
+    FAILED experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[HealthFlagsFromRolesTests.test_the_groupings_never_move_the_health_counts-anvil]
+    E   AssertionError: assert {'shuffles': ...ol': 50, ...}} == {'shuffles': ...ol': 50, ...}}
+    E     
+{'fails': 2}

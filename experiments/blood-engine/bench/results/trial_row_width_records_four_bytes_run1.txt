@@ -1,0 +1,117 @@
+Command, from the repository root: uv run python FOLDER/trial.py . FOLDER/four/out/mana-engine --before records --now four-bytes --pairs 20 --json experiments/blood-engine/bench/results/trial_row_width_records_four_bytes_run1.json
+A trial, not a stage: `records` (5ba75ad1) before, the same source with a row's figures in four bytes now, the refusal of more than 65,535 mana left as it is. Built in a scratch folder from a copy of engine-1b/ with the diff below by: BLOOD_CACHE_DIR=~/.blood/cache BLOOD_TOOLCHAIN_AUTO=0 ~/.blood/bin/blood build --lto thin -o ../out/mana-engine; sha1 0e1965a8ebea32f343e5c2786be2463b91474b51.
+--- trial.py
+"""python trial.py REPO BINARY ARGUMENTS...: bench/compare_stages.py with ARGUMENTS, a trial binary listed for this run alone as
+"four-bytes" beside those of STAGES (adapter/run.py), which stays as it is."""
+import hashlib, sys
+from pathlib import Path
+EXP = Path(sys.argv[1]).resolve() / "experiments/blood-engine"
+sys.path[:0] = [str(EXP / "bench"), str(EXP / "adapter")]
+import run
+import compare_stages
+binary = Path(sys.argv[2]).resolve()
+run.STAGES["four-bytes"] = run.Stage("trial, no commit: engine-1b/ of 5ba75ad1 with u32 for u16", EXP / "engine-1b", ("--lto", "thin"),
+                                     binary, hashlib.sha1(binary.read_bytes()).hexdigest())
+sys.argv = ["compare_stages.py", *sys.argv[3:]]
+compare_stages.main()
+--- four_bytes.diff
+diff -ru -x b engine-1b/engine.blood source/engine.blood
+--- engine-1b/engine.blood	2026-12-29 15:18:34
++++ source/engine.blood	2026-12-29 16:00:03
+@@ -476,7 +476,7 @@
+             for point in game.points.now() {
+                 highest = std.num.max(highest, point.pool.len())
+             }
+-            row.mana[turn] = highest.to_u16()
++            row.mana[turn] = highest.to_u32()
+             for place in 0..record.colours.len() {
+                 let bit = record.colours[place].bit
+                 let most: u64 = 0
+@@ -489,7 +489,7 @@
+                     }
+                     most = std.num.max(most, of_colour)
+                 }
+-                row.of_colours[place][turn] = most.to_u16()
++                row.of_colours[place][turn] = most.to_u32()
+                 record.without[place][turn] += one_if(most == 0)
+             }
+             // The points that pay for the commander, read while none has.
+@@ -502,7 +502,7 @@
+                 }
+             }
+             if paying > 0 {
+-                row.commander_turn = t.to_u16()
++                row.commander_turn = t.to_u32()
+             }
+             record.commander_by_turn[turn] += one_if(row.commander_turn != 0)
+             let castable = castable(engine, tables, game, mut cards, mut scratch.left)?
+diff -ru -x b engine-1b/record.blood source/record.blood
+--- engine-1b/record.blood	2026-12-29 15:23:27
++++ source/record.blood	2026-12-29 16:00:03
+@@ -17,11 +17,11 @@
+ /// What a game puts into the record's lists.
+ pub struct Row {
+     /// By turn, the highest total.
+-    pub mana: [u16; 10]
++    pub mana: [u32; 10]
+     /// By colour and turn, the highest count of it; 0 past the deck's colours.
+-    pub of_colours: [[u16; 10]; 5]
++    pub of_colours: [[u32; 10]; 5]
+     /// The first turn that pays for the commander, 0 where none does.
+-    pub commander_turn: u16
++    pub commander_turn: u32
+ }
+ 
+ pub fn Row.new() -> Row {
+@@ -175,7 +175,7 @@
+ /// Turn by turn, the `figure` of every row, gathered in `list`: the writer takes a
+ /// list whole faster than number by number.
+ @inline(always)
+-priv fn write_lists(mut out: std.json.Writer, key: str, rows: Vec<Row>, mut list: Vec<u64>, figure: (Row, u64) -> u16) {
++priv fn write_lists(mut out: std.json.Writer, key: str, rows: Vec<Row>, mut list: Vec<u64>, figure: (Row, u64) -> u32) {
+     out.key(key)
+     out.begin_object()
+     for turn in 0..NUM_TURNS {
+--- output
+Tue Dec 29 16:00:31 UTC 2026
+16:00  up 12 days,  7:01, 14 users, load averages: 20.65 25.34 25.86
+started: 2026-12-29T16:00:31+00:00
+python: 3.13.13 (main, May 10 2026, 19:20:37) [Clang 22.1.3 ]
+blood: blood 0.0.26 (#26b18274, store vintage #33f2e756)
+platform: macOS-27.3-arm64-arm-64bit-Mach-O
+cpu: Apple M5 Pro
+cpu_count: 18
+before: records
+now: four-bytes
+binaries: {'records': {'commit': 'PENDING', 'flags': ('--lto', 'thin'), 'sha1': '5ba75ad1986f2f221e198b71cdb1a279a6668eba'}, 'four-bytes': {'commit': 'trial, no commit: engine-1b/ of 5ba75ad1 with u32 for u16', 'flags': ('--lto', 'thin'), 'sha1': '0e1965a8ebea32f343e5c2786be2463b91474b51'}}
+games: 100000
+pairs: 20
+
+anvil-chorus: load 21 to 25; the answers are the same bytes
+  cycles: before median 9.967e+08, now 1.053e+09; change 1.0431 (1.0175 to 1.0737); control 1.0195 (0.9903 to 1.0331): within the noise
+  cpu_s: before median 0.2787, now 0.2818; change 1.0083 (0.9942 to 1.0530); control 0.9820 (0.9545 to 1.0369): within the noise
+  wall_s: before median 0.2956, now 0.3071; change 1.0564 (1.0046 to 1.0845); control 0.9958 (0.9743 to 1.0752)
+  peak_bytes: before median 1.717e+07, now 1.98e+07; change 1.1529 (1.1193 to 1.1655); control 1.0270 (1.0038 to 1.0567)
+  instructions: before median 4.029e+09, now 4.077e+09; change 1.0117 (1.0112 to 1.0122); control 1.0001 (0.9998 to 1.0004)
+  verdict: within the noise; CPU time agrees
+
+zada-hedron-grinder: load 25 to 28; the answers are the same bytes
+  cycles: before median 8.621e+08, now 8.631e+08; change 1.0165 (0.9937 to 1.0304); control 0.9970 (0.9726 to 1.0114): within the noise
+  cpu_s: before median 0.2168, now 0.2217; change 1.0089 (0.9902 to 1.0303); control 1.0167 (0.9941 to 1.0338): within the noise
+  wall_s: before median 0.2405, now 0.2411; change 1.0045 (0.9391 to 1.0334); control 1.0226 (0.9869 to 1.0345)
+  peak_bytes: before median 1.71e+07, now 1.932e+07; change 1.1108 (1.0738 to 1.1698); control 1.0001 (0.9872 to 1.0102)
+  instructions: before median 3.5e+09, now 3.545e+09; change 1.0130 (1.0128 to 1.0137); control 1.0000 (0.9998 to 1.0003)
+  verdict: within the noise; CPU time agrees
+
+broodfire-hatchery: load 25 to 29; the answers are the same bytes
+  cycles: before median 1.272e+09, now 1.311e+09; change 1.0421 (1.0191 to 1.0545); control 0.9993 (0.9850 to 1.0127): loss
+  cpu_s: before median 0.3292, now 0.3604; change 1.0414 (0.9953 to 1.0730); control 0.9730 (0.9447 to 1.0843): within the noise
+  wall_s: before median 0.366, now 0.3946; change 1.0062 (0.9585 to 1.0386); control 1.0236 (0.9708 to 1.0945)
+  peak_bytes: before median 3.354e+07, now 3.567e+07; change 1.0591 (1.0435 to 1.0632); control 1.0029 (0.9985 to 1.0227)
+  instructions: before median 4.606e+09, now 4.716e+09; change 1.0240 (1.0234 to 1.0243); control 1.0002 (0.9998 to 1.0008)
+  verdict: loss; cycles and CPU time disagree: by CPU time it is within the noise
+
+Written: experiments/blood-engine/bench/results/trial_row_width_records_four_bytes_run1.json
+exit 0
+Tue Dec 29 16:02:25 UTC 2026
+16:02  up 12 days,  7:03, 14 users, load averages: 27.55 26.65 26.32

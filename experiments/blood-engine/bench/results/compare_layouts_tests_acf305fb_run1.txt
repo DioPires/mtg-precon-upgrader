@@ -1,0 +1,61 @@
+Command, from the repository root: uv run --with pytest python -m pytest --no-header -v experiments/blood-engine/tests/test_compare_layouts.py
+Settings: BLOOD_PARITY_GAMES not set; threads sha1 acf305fbaf1ecb2bbe4be869d3309106bda5c057. Tests renamed, nothing else changed. Personal paths stripped.
+--- output
+Tue Dec 29 21:36:23 UTC 2026
+load averages: 3.22 7.40 14.13
+============================= test session starts ==============================
+collecting ... collected 48 items
+
+experiments/blood-engine/tests/test_compare_layouts.py::test_the_command_line_reports_every_deck_with_its_control_and_curve PASSED [  2%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_each_process_is_told_its_threads PASSED [  4%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_peaks_and_cpu_time_are_added_up_over_the_processes PASSED [  6%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_a_binary_of_other_records_is_not_compared PASSED [  8%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_a_curve_of_other_answers_is_not_told PASSED [ 10%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_labels_that_do_not_fit_are_refused[a-binary-of-one-thread] PASSED [ 12%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_labels_that_do_not_fit_are_refused[one-binary-twice] PASSED [ 14%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_memory_is_told_between_a_conditional_estimate_and_an_upper_bound_that_the_kept_readings_give_again PASSED [ 16%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_a_deck_named_twice_is_refused_before_anything_runs[] PASSED [ 18%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_a_deck_named_twice_is_refused_before_anything_runs[with-the-sampler] PASSED [ 20%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_a_file_of_readings_that_another_makes_during_the_run_is_left_as_it_is PASSED [ 22%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_the_sampler_reads_what_ps_reads_of_the_binary_s_processes_alone PASSED [ 25%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_a_process_that_has_ended_holds_nothing PASSED [ 27%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_the_highest_footprint_is_that_of_the_whole_run PASSED [ 29%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_a_highest_footprint_that_the_system_does_not_tell_is_not_told_as_none PASSED [ 31%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_was_held_at_once_is_an_estimate_under_the_condition_on_falls[no-sweep] PASSED [ 33%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_was_held_at_once_is_an_estimate_under_the_condition_on_falls[one-sweep-says-nothing-of-a-moment] PASSED [ 35%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_was_held_at_once_is_an_estimate_under_the_condition_on_falls[what-the-sweep-before-read-less-the-fall-of-each] PASSED [ 37%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_was_held_at_once_is_an_estimate_under_the_condition_on_falls[one-reaped-before-the-second-sweep] PASSED [ 39%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_was_held_at_once_is_an_estimate_under_the_condition_on_falls[one-ended-before-the-second-sweep] PASSED [ 41%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_was_held_at_once_is_an_estimate_under_the_condition_on_falls[the-highest-moment] PASSED [ 43%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_was_held_at_once_is_an_estimate_under_the_condition_on_falls[one-that-is-being-started] PASSED [ 45%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_was_held_at_once_is_an_estimate_under_the_condition_on_falls[one-that-is-being-started-beside-one-that-is-not] PASSED [ 47%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_was_held_at_once_is_an_estimate_under_the_condition_on_falls[sizes-that-fall] PASSED [ 50%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_was_held_at_once_is_an_estimate_under_the_condition_on_falls[a-fall-as-far-as-allowed] PASSED [ 52%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_was_held_at_once_is_an_estimate_under_the_condition_on_falls[a-fall-in-two-steps] PASSED [ 54%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_the_estimates_from_below_of_a_sample_under_the_condition[nothing-seen] PASSED [ 56%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_the_estimates_from_below_of_a_sample_under_the_condition[less-than-the-largest-peak] PASSED [ 58%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_the_estimates_from_below_of_a_sample_under_the_condition[more-than-the-largest-peak] PASSED [ 60%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_can_have_been_held_at_once_is_the_peaks_of_those_there_together[one] PASSED [ 62%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_can_have_been_held_at_once_is_the_peaks_of_those_there_together[one-after-another] PASSED [ 64%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_can_have_been_held_at_once_is_the_peaks_of_those_there_together[some-together] PASSED [ 66%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_what_can_have_been_held_at_once_is_the_peaks_of_those_there_together[one-starts-as-the-other-ends] PASSED [ 68%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[resident-footprint-less] PASSED [ 70%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[resident-footprint-under-the-upper-bound-alone] PASSED [ 72%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[resident-footprint-under-a-control-that-is-off-and-more-than-the-estimate] PASSED [ 75%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[resident-footprint-more] PASSED [ 77%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[resident-footprint-over-the-estimate-alone] PASSED [ 79%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[resident-footprint-over-a-control-that-is-off-and-less-than-the-upper-bound] PASSED [ 81%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[resident-footprint-too-few-pairs] PASSED [ 83%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[footprint-resident-less] PASSED [ 85%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[footprint-resident-under-the-upper-bound-alone] PASSED [ 87%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[footprint-resident-under-a-control-that-is-off-and-more-than-the-estimate] PASSED [ 89%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[footprint-resident-more] PASSED [ 91%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[footprint-resident-over-the-estimate-alone] PASSED [ 93%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[footprint-resident-over-a-control-that-is-off-and-less-than-the-upper-bound] PASSED [ 95%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_one_process_holds_less_only_under_the_conditional_estimate_and_more_only_over_the_upper_bound[footprint-resident-too-few-pairs] PASSED [ 97%]
+experiments/blood-engine/tests/test_compare_layouts.py::test_a_curve_beside_the_sampler_is_refused PASSED [100%]
+
+============================= 48 passed in 12.24s ==============================
+exit 0
+Tue Dec 29 21:36:35 UTC 2026
+load averages: 3.65 7.30 13.98

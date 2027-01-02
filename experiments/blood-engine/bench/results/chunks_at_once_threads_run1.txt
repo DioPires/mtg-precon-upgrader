@@ -1,0 +1,62 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/overlap.py uv run --with pytest python $WORK/overlap.py . $WORK/overlap1 50
+Settings: an instrumented build of a copy of engine-1b/ (the source of threads, acf305fb), not in STAGES. Personal paths stripped.
+--- output
+Tue Dec 29 18:12:36 UTC 2026
+load averages: 30.04 24.40 21.39
+--- overlap.py
+"""python overlap.py REPO FOLDER RUNS: how many chunks play at once? Off a build of a copy of engine-1b/ (not in STAGES) whose one change is
+that a chunk's timer line also gives the moment its clock started, std.perf.now_ns(), one clock for all threads. A chunk plays from
+then for loop_ns; the most at once is the largest number whose spans hold one moment. Two requests of 16 and of 100 seeded chunks:
+the test's (3,000 games of broodfire-hatchery a chunk) and one of 100 chunks of 1,000, for more than 64 threads' work."""
+import os, re, shutil, subprocess, sys
+from collections import Counter
+from pathlib import Path
+REPO, WORK, runs = Path(sys.argv[1]).resolve(), Path(sys.argv[2]), int(sys.argv[3]); EXP = REPO / "experiments/blood-engine"
+sys.path[:0] = [str(EXP / name) for name in ("adapter", "bench", "tests")]
+import run, wire
+EDITS = [("    loop_ns: u64\n}", "    loop_ns: u64\n    start: u64\n}"), ("loop_ns ${played.loop_ns}\")", "loop_ns ${played.loop_ns} from ${played.start}\")"),
+         ("Played { text: out.finish(), loop_ns }", "Played { text: out.finish(), loop_ns, start }")]
+shutil.copytree(EXP / "engine-1b", WORK, ignore=shutil.ignore_patterns("build")); source = (WORK / "main.blood").read_text()
+for old, new in EDITS:
+    assert source.count(old) == 1, old
+    source = source.replace(old, new); print("edit:", repr(old), "->", repr(new))
+(WORK / "main.blood").write_text(source)
+subprocess.run(["zsh", str(Path(__file__).parent / "b.sh"), "build", "--lto", "thin", "-o", str(WORK / "mana-engine")], cwd=WORK, check=True, capture_output=True)
+print("built with --lto thin: sha1", run.sha1((WORK / "mana-engine").read_bytes()))
+for chunks, games in ((16, 3000), (100, 1000)):
+    text = wire.encode(wire.build_request(*run.load("broodfire-hatchery"), [wire.Chunk(games=games, deals=wire.Seeded(seed=seed)) for seed in range(chunks)], "chunk"))
+    answer = subprocess.run([run.binary_of("threads")], input=text, capture_output=True, text=True, env=run.on_threads(1)).stdout
+    for threads in (None, 1, 2, 3, 4, 8, 16, 64):
+        env = run.on_threads(threads or 1)
+        if threads is None: del env["BLOOD_THREADS"]
+        most = Counter()
+        for _ in range(runs):
+            done = subprocess.run([WORK / "mana-engine"], input=text, capture_output=True, text=True, env=env)
+            assert done.returncode == 0 and done.stdout == answer
+            spans = [(int(start), int(start) + int(ns)) for ns, start in re.findall(r"loop_ns (\d+) from (\d+)\n", done.stderr)]; assert len(spans) == chunks
+            most[max(sum(start <= moment < end for start, end in spans) for moment, _ in spans)] += 1
+        print(f"{chunks} chunks, BLOOD_THREADS {'not set' if threads is None else threads}: most at once, and in how many of {runs} runs: " + ", ".join(f"{n}: {c}" for n, c in sorted(most.items())), flush=True)
+--- run
+edit: '    loop_ns: u64\n}' -> '    loop_ns: u64\n    start: u64\n}'
+edit: 'loop_ns ${played.loop_ns}")' -> 'loop_ns ${played.loop_ns} from ${played.start}")'
+edit: 'Played { text: out.finish(), loop_ns }' -> 'Played { text: out.finish(), loop_ns, start }'
+built with --lto thin: sha1 e7ebcc7727e91596bda7c2cfa785fedbe8969ed5
+16 chunks, BLOOD_THREADS not set: most at once, and in how many of 50 runs: 1: 50
+16 chunks, BLOOD_THREADS 1: most at once, and in how many of 50 runs: 1: 50
+16 chunks, BLOOD_THREADS 2: most at once, and in how many of 50 runs: 2: 50
+16 chunks, BLOOD_THREADS 3: most at once, and in how many of 50 runs: 3: 50
+16 chunks, BLOOD_THREADS 4: most at once, and in how many of 50 runs: 4: 50
+16 chunks, BLOOD_THREADS 8: most at once, and in how many of 50 runs: 8: 50
+16 chunks, BLOOD_THREADS 16: most at once, and in how many of 50 runs: 15: 1, 16: 49
+16 chunks, BLOOD_THREADS 64: most at once, and in how many of 50 runs: 12: 1, 16: 49
+100 chunks, BLOOD_THREADS not set: most at once, and in how many of 50 runs: 1: 50
+100 chunks, BLOOD_THREADS 1: most at once, and in how many of 50 runs: 1: 50
+100 chunks, BLOOD_THREADS 2: most at once, and in how many of 50 runs: 2: 50
+100 chunks, BLOOD_THREADS 3: most at once, and in how many of 50 runs: 3: 50
+100 chunks, BLOOD_THREADS 4: most at once, and in how many of 50 runs: 4: 50
+100 chunks, BLOOD_THREADS 8: most at once, and in how many of 50 runs: 8: 50
+100 chunks, BLOOD_THREADS 16: most at once, and in how many of 50 runs: 16: 50
+100 chunks, BLOOD_THREADS 64: most at once, and in how many of 50 runs: 18: 8, 19: 13, 20: 3, 21: 1, 22: 3, 23: 4, 24: 7, 25: 2, 26: 1, 30: 1, 32: 1, 33: 1, 34: 1, 37: 1, 41: 1, 49: 1, 60: 1
+exit 0
+Tue Dec 29 18:14:23 UTC 2026
+load averages: 32.03 25.81 22.22

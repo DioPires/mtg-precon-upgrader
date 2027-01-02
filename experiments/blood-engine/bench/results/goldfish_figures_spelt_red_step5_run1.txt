@@ -1,0 +1,48 @@
+Command, zsh, from the repository root: T=$(mktemp -d); sed 's/^TAKES_AN_OBJECT = .*/TAKES_AN_OBJECT = ()/' experiments/blood-engine/tests/test_goldfish_figures_blood.py > $T/test_figures_blood.py; cp experiments/blood-engine/tests/conftest.py $T/; PYTHONPATH=experiments/blood-engine/adapter:experiments/blood-engine/bench:experiments/blood-engine/tests uv run --with pytest python -B -m pytest -q -p no:cacheprovider --tb=line --no-header --rootdir $T $T/test_figures_blood.py -k spelt; rm -r $T
+Settings: a copy of the test file in which no label is let off; the listed figures-1. Machine paths are cut to '...' or a variable
+Thu Dec 31 20:02:37 UTC 2026
+20:02  up 14 days, 11:03, 12 users, load averages: 9.91 8.62 11.09
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+E   AssertionError: chunk 0 loop_ns 142833
+      chunk 1 loop_ns 60000
+
+    assert (0, '{"versio...rk":null}]]}') == (2, '')
+
+      At index 0 diff: 0 != 2
+      Use -v to get more diff
+$TMP/tmp.X/test_figures_blood.py:219: AssertionError: chunk 0 loop_ns 142833
+E   AssertionError: chunk 0 loop_ns 53292
+      chunk 1 loop_ns 32208
+
+    assert (0, '{"versio...rk":null}]]}') == (2, '')
+
+      At index 0 diff: 0 != 2
+      Use -v to get more diff
+$TMP/tmp.X/test_figures_blood.py:219: AssertionError: chunk 0 loop_ns 53292
+E   AssertionError: chunk 0 loop_ns 93792
+      chunk 1 loop_ns 68667
+
+    assert (0, '{"versio...rk":null}]]}') == (2, '')
+
+      At index 0 diff: 0 != 2
+      Use -v to get more diff
+$TMP/tmp.X/test_figures_blood.py:219: AssertionError: chunk 0 loop_ns 93792
+E   AssertionError: chunk 0 loop_ns 78000
+      chunk 1 loop_ns 54000
+
+    assert (0, '{"versio...rk":null}]]}') == (2, '')
+
+      At index 0 diff: 0 != 2
+      Use -v to get more diff
+$TMP/tmp.X/test_figures_blood.py:219: AssertionError: chunk 0 loop_ns 78000
+=========================== short test summary info ============================
+FAILED ../../../../../../../../..$TMP/tmp.X/test_figures_blood.py::test_a_name_that_is_spelt_as_an_object[figures-1-trace-value0]
+FAILED ../../../../../../../../..$TMP/tmp.X/test_figures_blood.py::test_a_name_that_is_spelt_as_an_object[figures-1-trace-value1]
+FAILED ../../../../../../../../..$TMP/tmp.X/test_figures_blood.py::test_a_name_that_is_spelt_as_an_object[figures-1-role-value2]
+FAILED ../../../../../../../../..$TMP/tmp.X/test_figures_blood.py::test_a_name_that_is_spelt_as_an_object[figures-1-role-value3]
+4 failed, 382 deselected in 0.55s
+Exit code: 0
+Thu Dec 31 20:02:37 UTC 2026
+20:02  up 14 days, 11:03, 12 users, load averages: 9.91 8.62 11.09
+Afterwards: names of the host and of temporary files masked.

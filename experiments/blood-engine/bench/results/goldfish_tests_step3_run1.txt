@@ -1,0 +1,53 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=320 uv run --with pytest python -m pytest -q --durations=15 experiments/blood-engine/tests/test_goldfish_schema.py experiments/blood-engine/tests/test_goldfish_wire.py experiments/blood-engine/tests/test_goldfish_tables.py experiments/blood-engine/tests/test_goldfish_reference.py experiments/blood-engine/tests/test_goldfish_bench.py experiments/blood-engine/tests/test_goldfish_replayed.py experiments/blood-engine/tests/test_goldfish_blood.py
+Settings: the whole goldfish suite at 320 games; machine paths cut
+Thu Dec 31 03:04:53 UTC 2026
+ 3:04  up 13 days, 18:05, 12 users, load averages: 10.59 26.24 27.26
+........................................................................ [  3%]
+........................................................................ [  7%]
+........................................................................ [ 10%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 21%]
+........................................................................ [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 31%]
+........................................................................ [ 35%]
+........................................................................ [ 38%]
+........................................................................ [ 42%]
+........................................................................ [ 45%]
+........................................................................ [ 49%]
+........................................................................ [ 52%]
+........................................................................ [ 56%]
+........................................................................ [ 60%]
+........................................................................ [ 63%]
+........................................................................ [ 67%]
+........................................................................ [ 70%]
+........................................................................ [ 74%]
+........................................................................ [ 77%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 88%]
+........................................................................ [ 91%]
+........................................................................ [ 95%]
+........................................................................ [ 98%]
+........................                                                 [100%]
+============================= slowest 15 durations =============================
+49.51s call     experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up]
+13.14s call     experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the request]
+10.42s call     experiments/blood-engine/tests/test_goldfish_bench.py::test_the_reach_of_a_decks_games[broodfire-hatchery]
+10.11s call     experiments/blood-engine/tests/test_goldfish_bench.py::test_the_reach_of_a_decks_games[anvil-chorus]
+10.10s call     experiments/blood-engine/tests/test_goldfish_bench.py::test_the_reach_of_a_decks_games[zada-hedron-grinder]
+9.79s call     experiments/blood-engine/tests/test_goldfish_bench.py::test_the_reach_of_the_games_of_tests
+9.62s call     experiments/blood-engine/tests/test_goldfish_bench.py::test_a_counting_copy_that_plays_other_games_is_refused
+9.27s call     experiments/blood-engine/tests/test_goldfish_reference.py::test_the_counters_are_the_calls_the_interpreter_sees[broodfire-hatchery]
+9.02s call     experiments/blood-engine/tests/test_goldfish_reference.py::test_the_counters_are_the_calls_the_interpreter_sees[zada-hedron-grinder]
+8.94s call     experiments/blood-engine/tests/test_goldfish_reference.py::test_the_counters_are_the_calls_the_interpreter_sees[anvil-chorus]
+8.84s call     experiments/blood-engine/tests/test_goldfish_bench.py::test_the_reach_of_failing_tests_is_none
+7.62s call     experiments/blood-engine/tests/test_goldfish_bench.py::test_every_side_is_timed_in_turn
+6.95s call     experiments/blood-engine/tests/test_goldfish_reference.py::test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[zada-hedron-grinder]
+6.49s call     experiments/blood-engine/tests/test_goldfish_reference.py::test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[broodfire-hatchery]
+5.28s call     experiments/blood-engine/tests/test_goldfish_tables.py::test_the_tables_alone_give_the_same_games[zada-hedron-grinder]
+2040 passed in 388.09s (0:06:28)
+Exit code: 0
+Thu Dec 31 03:11:22 UTC 2026
+ 3:11  up 13 days, 18:12, 12 users, load averages: 6.50 11.70 19.54

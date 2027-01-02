@@ -1,0 +1,25 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_label.py library-1 'no edit' 'a card that hatches is held on' 'a card put under it is not counted' 'a card put under it is not counted, and no count stops it' 'another library counts on from the one before' 'another library counts on from the one before, and no count stops it'
+Settings: 320 games, 2 random decks a draw; untimed; the edit of a card that hatches, and the two that stop the binary as they are and with the count going round, with the case of a card put under that hatches
+Fri Jan  1 19:18:52 UTC 2027
+19:18  up 15 days, 10:19, 14 users, load averages: 25.00 30.59 32.13
+no edit: SURVIVES
+      640 passed, 6710 deselected in 186.03s (0:03:06)
+a card that hatches is held on: fails at an assertion
+      1 failed, 505 passed, 6710 deselected in 108.45s (0:01:48)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_line_s_card_that_hatches_and_is_no_permanent_is_gone_from_the_library[library-1-the last]: AssertionError: assert ['can 1:m::: ...: 0 yes', ...] == ['can 1:m::: ...: 0 yes', ...] At index 15 diff: 'can 2:m::: 0W no' != 'can 3:m::: 30 no' Left contains 26 more items, first extra item: 'can 5:c::: 0W no' Use
+a card put under it is not counted: RAISES, no assertion fails
+      46 failed, 594 passed, 6710 deselected in 276.31s (0:04:36)
+      RAISED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[library-1-broodfire-hatchery]: CalledProcessError: Command '[PosixPath('$TMP/tmp.X/5/goldfish')]' returned non-zero exit status 101.
+another library counts on from the one before: fails at an assertion
+      41 failed, 41 passed, 6710 deselected in 44.45s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_small_answer_as_it_is_written[library-1]: AssertionError: blood trap: integer_overflow in goldfish:goldfish.Library.leaves at library.blood:80 backtrace: #0 0x10452f330 #1 0x1045027a0 #2 0x104527080 #3 0x10450e88c #4 main (0x10456fd38) #5 0x189954f8c assert
+a card put under it is not counted, and no count stops it: fails at an assertion
+      1 failed, 507 passed, 6710 deselected in 138.75s (0:02:18)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_line_s_card_that_hatches_and_is_no_permanent_is_gone_from_the_library[library-1-the last, put under by a mulligan]: AssertionError: assert ['can 1:m::: ...: 30 no', ...] == ['can 1:m::: ...: 30 no', ...] At index 15 diff: 'can 2:m::: 0W no' != 'can 3:m::: 30 no' Left contains 26 more items, first extra item: 'can 5:c::: 0W no' Use
+another library counts on from the one before, and no count stops it: fails at an assertion
+      1 failed, 28 passed, 6710 deselected in 44.22s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_deck_drawn_at_random[library-1-zada-hedron-grinder-with_lines-0]: AssertionError: chunk 0 assert "dict{'lands'...ssembled':[]}" == "dict{'lands'...ssembled':[]}" Skipping 3186 identical leading characters in diff, use -v to show Skipping 37 identical trailing characters in diff, us
+Exit code: 0
+Fri Jan  1 19:32:50 UTC 2027
+19:32  up 15 days, 10:33, 14 users, load averages: 33.95 49.96 45.21
+Afterwards: names of temporary files masked, spaces at the ends of lines cut.

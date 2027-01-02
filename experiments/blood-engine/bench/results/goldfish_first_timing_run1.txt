@@ -1,0 +1,68 @@
+Command, zsh, from the repository root: uv run python $TMPDIR/s0/timing.py
+In this file paths of this machine are cut to their end
+Settings: none
+Tue Dec 29 21:01:28 UTC 2026
+21:01  up 12 days, 12:02, 14 users, load averages: 23.30 40.01 53.78
+warm-up {"load": 20.3, "python_cpu_s": 24.553463, "python_wall_s": 25.975692708976567, "load_blood": 15.8, "recorded_games_ms": 120.169044, "recorded_wall_ms": 198.81983404047787, "recorded_cpu_ms": 167.9880000000008, "seeded_games_ms": 112.605168, "seeded_wall_ms": 126.26112496946007, "seeded_cpu_ms": 119.14199999999691}
+pair {"load": 15.8, "python_cpu_s": 30.94136, "python_wall_s": 76.6349320410518, "load_blood": 28.2, "recorded_games_ms": 874.880333, "recorded_wall_ms": 1208.3472079830244, "recorded_cpu_ms": 191.92299999999474, "seeded_games_ms": 802.989918, "seeded_wall_ms": 878.2584589207545, "seeded_cpu_ms": 147.76100000000025}
+pair {"load": 28.2, "python_cpu_s": 33.994769, "python_wall_s": 57.03889741702005, "load_blood": 30.8, "recorded_games_ms": 140.967583, "recorded_wall_ms": 259.0576250804588, "recorded_cpu_ms": 181.87100000000746, "seeded_games_ms": 138.2975, "seeded_wall_ms": 162.19375003129244, "seeded_cpu_ms": 138.0410000000054}
+pair {"load": 30.8, "python_cpu_s": 29.150695, "python_wall_s": 31.89090933301486, "load_blood": 26.9, "recorded_games_ms": 131.315544, "recorded_wall_ms": 216.49537503253669, "recorded_cpu_ms": 177.01699999999622, "seeded_games_ms": 130.205001, "seeded_wall_ms": 145.90733300428838, "seeded_cpu_ms": 133.846000000009}
+pair {"load": 26.9, "python_cpu_s": 28.267205999999998, "python_wall_s": 30.850654917070642, "load_blood": 23.5, "recorded_games_ms": 118.257544, "recorded_wall_ms": 188.24133393354714, "recorded_cpu_ms": 165.1649999999778, "seeded_games_ms": 112.263915, "seeded_wall_ms": 125.1326670171693, "seeded_cpu_ms": 118.78400000000289}
+pair {"load": 23.5, "python_cpu_s": 27.812843, "python_wall_s": 31.307375749922357, "load_blood": 23.0, "recorded_games_ms": 128.375837, "recorded_wall_ms": 208.6412920616567, "recorded_cpu_ms": 177.76700000000778, "seeded_games_ms": 127.599041, "seeded_wall_ms": 144.06495890580118, "seeded_cpu_ms": 133.48799999998516}
+load: median 26.90 (15.80 to 30.80)
+python_cpu_s: median 29.15 (27.81 to 33.99)
+python_wall_s: median 31.89 (30.85 to 76.63)
+load_blood: median 26.90 (23.00 to 30.80)
+recorded_games_ms: median 131.32 (118.26 to 874.88)
+recorded_wall_ms: median 216.50 (188.24 to 1208.35)
+recorded_cpu_ms: median 177.77 (165.16 to 191.92)
+seeded_games_ms: median 130.21 (112.26 to 802.99)
+seeded_wall_ms: median 145.91 (125.13 to 878.26)
+seeded_cpu_ms: median 133.85 (118.78 to 147.76)
+Python's CPU over the binary's games, recorded, by pair: median 222 (35 to 241)
+Python's CPU over the binary's whole process's, recorded: median 165 (156 to 187)
+Python's CPU over the binary's games, seeded, by pair: median 224 (39 to 252)
+Python's CPU over the binary's whole process's, seeded: median 218 (208 to 246)
+Exit code: 0
+Tue Dec 29 21:06:16 UTC 2026
+21:06  up 12 days, 12:07, 14 users, load averages: 22.98 30.60 45.41
+
+timing.py, a throwaway driver, kept here alone:
+
+"""Five pairs in turn, after one of each: Python's 10,000 games on one core, and the binary on the same games."""
+import json, os, resource, statistics, subprocess, sys, time
+B = "experiments/blood-engine/"
+sys.path[:0] = [B + "adapter", B + "bench"]
+import goldfish_reference as r, goldfish_run as g, wire
+from goldfish_tables import tables_of
+from goldfish_wire import request_of
+deck = r.load("anvil-chorus")
+tables = tables_of(deck.decklist, deck.context, deck.threshold)
+seeded = r.export_chunks()
+texts = {"recorded": wire.encode(request_of(tables, [r.play(deck, chunk)[1] for chunk in seeded])),
+         "seeded": wire.encode(request_of(tables, seeded))}
+binary = g.binary_of("anvil")
+def blood(text):
+    before, wall = resource.getrusage(resource.RUSAGE_CHILDREN), time.perf_counter()
+    done = subprocess.run([binary], input=text, capture_output=True, encoding="utf-8", check=True)
+    wall, after = time.perf_counter() - wall, resource.getrusage(resource.RUSAGE_CHILDREN)
+    return {"games_ms": sum(int(line.split()[-1]) for line in done.stderr.splitlines()) / 1e6, "wall_ms": wall * 1e3,
+            "cpu_ms": (after.ru_utime + after.ru_stime - before.ru_utime - before.ru_stime) * 1e3}
+rows = []
+for number in range(6):
+    load = os.getloadavg()[0]
+    python = json.loads(subprocess.run([sys.executable, B + "bench/goldfish_baseline.py", "--side", "one_core", "--decks",
+                                        "anvil-chorus", "--games", "10000"], capture_output=True, text=True, check=True).stdout)
+    row = {"load": round(load, 1), "python_cpu_s": python["cpu_s"], "python_wall_s": python["wall_s"], "load_blood": round(os.getloadavg()[0], 1)}
+    for kind, text in texts.items():
+        row |= {f"{kind}_{key}": value for key, value in blood(text).items()}
+    print("warm-up" if number == 0 else "pair", json.dumps(row), flush=True)
+    rows += [row] * (number > 0)
+for key in rows[0]:
+    values = [row[key] for row in rows]
+    print(f"{key}: median {statistics.median(values):.2f} ({min(values):.2f} to {max(values):.2f})")
+for kind in texts:
+    ratios = [row["python_cpu_s"] * 1e3 / row[f"{kind}_games_ms"] for row in rows]
+    print(f"Python's CPU over the binary's games, {kind}, by pair: median {statistics.median(ratios):.0f} ({min(ratios):.0f} to {max(ratios):.0f})")
+    ratios = [row["python_cpu_s"] * 1e3 / row[f"{kind}_cpu_ms"] for row in rows]
+    print(f"Python's CPU over the binary's whole process's, {kind}: median {statistics.median(ratios):.0f} ({min(ratios):.0f} to {max(ratios):.0f})")

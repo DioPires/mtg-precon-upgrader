@@ -1,0 +1,15 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step3_scripts/python_edits.py 1 82
+Settings: one of run 3, with the tests of the reach among those that are run since; machine paths masked
+Thu Dec 31 07:57:51 UTC 2026
+ 7:57  up 13 days, 22:58, 12 users, load averages: 10.78 9.47 12.04
+31 edits of step 2, of 37 and 64 of this one
+0 SURVIVES:
+    no edit
+    388 passed, 1580 deselected in 161.89s (0:02:41)
+82 fails at an assertion:
+    adapter/goldfish_trace.py: 'if (id(whole), place) not in FOUND:' -> 'if not any(kept == place for _, kept in FOUND):'; 'return FOUND[id(whole), place][1]' -> 'return next(found for (_, kept), (_, found) in FOUND.items() if kept == place)'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_bench.py::test_the_reach_of_a_decks_games[anvil-chorus]: AssertionError: assert (1, 'anvil-ch...e exporter\n') == (0, '') At index 0 diff: 1 != 0 Use -v to get more diff
+1 edits beside the control: {'SURVIVES': 0, 'fails at an assertion': 1}
+Exit code: 0
+Thu Dec 31 08:02:06 UTC 2026
+ 8:02  up 13 days, 23:02, 12 users, load averages: 4.28 6.67 10.11

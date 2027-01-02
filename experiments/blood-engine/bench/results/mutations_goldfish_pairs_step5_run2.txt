@@ -1,0 +1,42 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_pairs.py
+Settings: machine paths masked
+Thu Dec 31 14:55:32 UTC 2026
+14:55  up 14 days,  5:56, 12 users, load averages: 28.29 18.70 22.73
+no edit: exit code 0; 14 passed, 84 deselected in 10.53s
+a sample's exit code and times are not looked at: exit code 1; 2 failed, 12 passed, 84 deselected in 8.92s
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[no times] - Failed: DID NOT RAISE ValueError
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[a refusal] - Failed: DID NOT RAISE BloodError
+a deck that one does not play is not refused: exit code 1; 1 failed, 13 passed, 84 deselected in 9.77s
+    test_goldfish_pairs.py::test_a_deck_that_one_of_them_does_not_play_is_refused - run.BloodError: exit 2: field `RG`: expected a known field, found Token.Str at byte 32232
+every deck of the first is timed: exit code 1; 2 failed, 12 passed, 84 deselected in 16.53s
+    test_goldfish_pairs.py::test_a_slower_binary_is_a_loss_by_the_rule_of_the_mana_engine - ValueError: too many values to unpack (expected 1)
+    test_goldfish_pairs.py::test_other_bytes_of_the_same_games_are_compared_and_told - ValueError: too many values to unpack (expected 1)
+every answer has the same fingerprint: exit code 1; 4 failed, 10 passed, 84 deselected in 11.05s
+    test_goldfish_pairs.py::test_the_command_line_reports_every_deck_that_both_play_with_its_control - AssertionError: assert 1 == 3
+    test_goldfish_pairs.py::test_binaries_of_other_games_are_not_compared - assert ({'started': ...', ...}, None) == ({}, "anvil-c...roodfire-2's")
+    test_goldfish_pairs.py::test_the_records_are_told_by_the_digest_of_their_games - AssertionError: assert '000000000000...0000000000000' == 'b4fc6c3bfc9a...51330af0b0fb4'
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[an answer against the contract] - Failed: DID NOT RAISE ValueError
+an answer is not held against the contract: exit code 1; 1 failed, 13 passed, 84 deselected in 10.24s
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[an answer against the contract] - Failed: DID NOT RAISE ValueError
+the digest is taken of the digest: exit code 1; 1 failed, 13 passed, 84 deselected in 10.35s
+    test_goldfish_pairs.py::test_the_records_are_told_by_the_digest_of_their_games - AssertionError: assert '0b8edb104411...3a36d831a4504' == 'b4fc6c3bfc9a...51330af0b0fb4'
+a report that is there is written over: exit code 1; 2 failed, 12 passed, 84 deselected in 10.96s
+    test_bench.py::test_a_results_file_is_never_overwritten[goldfish_pairs] - assert (0, 'started:...+00:00"\n}\n') == (2, '', 'an earlier run')
+    test_bench.py::test_a_second_run_on_the_same_file_is_refused_while_the_first_is_on[goldfish_pairs] - AssertionError: assert (0, 'started:.../run1.json\n') == (2, '')
+a report is written in place: exit code 1; 10 failed, 4 passed, 84 deselected in 7.17s
+    test_goldfish_pairs.py::test_the_command_line_reports_every_deck_that_both_play_with_its_control - AssertionError: Traceback (most recent call last):
+    test_goldfish_pairs.py::test_binaries_of_other_games_are_not_compared - json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[no times] - AssertionError: assert ('\n\n' == '\n\n'
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[a refusal] - AssertionError: assert ('\n\n' == '\n\n'
+    test_goldfish_pairs.py::test_each_sample_is_held_against_the_contract[an answer against the contract] - AssertionError: assert ('\n\n' == '\n\n'
+    test_goldfish_pairs.py::test_a_binary_that_changed_during_the_run_leaves_no_figures - json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+    test_bench.py::test_a_results_file_is_never_overwritten[goldfish_pairs] - AssertionError: assert (1, '', 'an earlier run') == (2, '', 'an earlier run')
+    test_bench.py::test_a_second_run_on_the_same_file_is_refused_while_the_first_is_on[goldfish_pairs] - AssertionError: assert (1, '') == (2, '')
+    test_bench.py::test_a_run_that_stops_before_its_first_results_leaves_no_file[goldfish_pairs] - AssertionError: assert [PosixPath('/...0/run1.json')] == []
+    test_bench.py::test_a_first_write_that_fails_partway_leaves_no_file[goldfish_pairs-16] - AssertionError: assert [PosixPath('/...0/run1.json')] == []
+an answer's sha1 is of its text: exit code 0; 14 passed, 84 deselected in 11.32s
+the binaries are not looked at after a deck: exit code 1; 1 failed, 13 passed, 84 deselected in 10.62s
+    test_goldfish_pairs.py::test_a_binary_that_changed_during_the_run_leaves_no_figures - AssertionError: assert ({'started': '...-Mach-O', ...} == {}
+Exit code: 0
+Thu Dec 31 14:57:34 UTC 2026
+14:57  up 14 days,  5:58, 12 users, load averages: 32.27 23.68 24.20

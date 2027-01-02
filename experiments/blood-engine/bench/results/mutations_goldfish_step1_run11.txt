@@ -1,0 +1,8 @@
+Command, zsh, from the repository root: uv run python run2.py x9.txt 9 (a throwaway driver, not kept)
+Edit 9 of mutations_goldfish_step1_run7.txt alone, to its end. Machine paths are cut to '...'.
+Wed Dec 30 01:56:28 UTC 2026, 50 s, load averages: some 27
+9 fails: tables.blood: 'at_most(tables.turns.to_u64() + delay, "as the last turn, with what is added to it")?' -> ''
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_refusal[anvil-2-a last turn past 2^31 - 1 with 99 added]
+    E   assert '2147483648 as the last turn' in "total: a game's damage of 2147483693 passes 2147483647\n"
+    E    +  where "total: a game's damage of 2147483693 passes 2147483647\n" = CompletedProcess(args=[PosixPath('.../goldfish/bin')], returncode=2, stdout='', s
+{'fails': 1}

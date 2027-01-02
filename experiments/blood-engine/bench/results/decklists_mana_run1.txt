@@ -1,0 +1,20 @@
+Command, from the repository root: uv run python FOLDER/mana_of_decks.py .
+Settings: the decklists of the working tree.
+--- mana_of_decks.py
+"""python mana_of_decks.py REPO: the mana that each deck's cards make together, every copy counted, as the binary counts it."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]) / "experiments/blood-engine/adapter"))
+import run
+for deck in run.wire.DECK_IDS:
+    engine, decklist, _ = run.load(deck)
+    print(deck, sum(len(engine.makes.get(name) or ()) for name in decklist))
+--- output
+Tue Dec 29 16:17:06 UTC 2026
+16:17  up 12 days,  7:17, 14 users, load averages: 50.64 48.79 40.11
+anvil-chorus 42
+zada-hedron-grinder 36
+broodfire-hatchery 42
+exit 0
+Tue Dec 29 16:17:06 UTC 2026
+16:17  up 12 days,  7:17, 14 users, load averages: 50.64 48.79 40.11

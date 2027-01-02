@@ -1,0 +1,19 @@
+Tue Dec 29 17:47:44 UTC 2026
+17:47  up 12 days,  8:48, 14 users, load averages: 16.97 13.99 16.17
+Command, zsh, from the repository root: uv run --with pytest python mutate.py COPY (a throwaway driver, not kept; COPY: a copy of the working tree)
+Settings: BLOOD_PARITY_GAMES=160; each edit below is made alone in COPY, `python -m pytest -q -x experiments/blood-engine/tests/test_goldfish_FILE.py` is run there and the edit is put back. After the run, paths of this machine were cut from this file to their end (#PATH/)
+
+killed  - schema: a float for a number, again
+    adapter/goldfish_schema.py: 'type(value) is int and' -> 'type(value) in (int, float) and'
+    test_goldfish_schema.py: test_every_declared_path_refuses_every_wrong_value[the set-up]
+    assertion: AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | ________ test_every_declared_path_refuses_every_wrong_value[the set-up] ________
+        | experiments/blood-engine/tests/test_goldfish_schema.py:327: in test_every_declared_path_refuses_every_wrong_value
+        |     assert [each for each in found if each[2] != "refused"] == []
+        | E   AssertionError: assert [(Spot(path='...hrough'), ...] == []
+        | E     
+        | E     Left contains 76 more items, first extra item: (Spot(path='.context.profiles.*.cmc', keys=('context', 'profiles', 'Kíli the Resourceful', 'cmc'), kind=Whole(least=0, most=2147483647)), 'a float', 'let through')
+        | E     Use -v to get more diff
+        | 1 failed in 6.22s
+Tue Dec 29 17:47:50 UTC 2026
+17:47  up 12 days,  8:48, 14 users, load averages: 18.89 14.44 16.32

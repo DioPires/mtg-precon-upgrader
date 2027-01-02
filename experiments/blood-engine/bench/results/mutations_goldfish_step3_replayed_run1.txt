@@ -1,0 +1,36 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step3_scripts/replayed.py 6
+Settings: six workers; the exporter's own tests at 320 games; machine paths masked
+Thu Dec 31 02:57:27 UTC 2026
+ 2:57  up 13 days, 17:58, 12 users, load averages: 14.16 20.95 22.69
+44 of 221 edits fail one or more; the first of a literal, by test
+test_a_mana_creature_aggravated_assault_needs_stays_home_for_it: fails on 21 of 221, on a literal of its own on 5
+    combat.blood: 'modifiers.sells_combat(game.board.cards()) {' -> 'game.pool.turn == 0 {': AssertionError: 2.0 != 3
+test_a_typed_fetch_puts_a_land_of_its_types_onto_the_battlefield: fails on 7 of 221, on a literal of its own on 4
+    combat.blood: '    game.combat = 0\n' -> '': AssertionError: Lists differ: [0.0, 0.0, 2.0, 6.0, 12.0, 20.0] != [0, 0, 2, 4, 6, 8]
+test_aggravated_assault_is_paid_from_the_remaining_pool: fails on 19 of 221, on a literal of its own on 1
+    combat.blood: '            game.find_holds(tables, .None, .None)\n' -> '': AssertionError: 2.0 != 4
+test_aggravated_assault_repeats_while_the_pool_allows: fails on 19 of 221, on a literal of its own on 2
+    combat.blood: 'if combat + 1 >= modifiers' -> 'if combat + 1 > modifiers': AssertionError: 10.0 != 8
+test_annie_doubles_the_aurelia_and_tifa_triggers: fails on 20 of 221, on a literal of its own on 5
+    combat.blood: 'if combat == 0 { more = ' -> 'if combat == 0 || more == 0 { more = ': AssertionError: 8.0 != 4
+test_aurelia_adds_one_extra_combat_per_turn: fails on 19 of 221, on a literal of its own on 5
+    combat.blood: '    game.combat = 0\n' -> '': AssertionError: 12.0 != 6
+test_four_combat_phases_is_the_cap: fails on 18 of 221, on a literal of its own on 3
+    combat.blood: 'if combat + 1 >= modifiers' -> 'if combat + 1 > modifiers': AssertionError: 15.0 != 12
+test_raphael_doubles_every_phase: fails on 19 of 221, on a literal of its own on 4
+    combat.blood: 'if combat == 0 { more = ' -> 'if combat == 0 || more == 0 { more = ': AssertionError: 24.0 != 12
+test_the_great_henge_waits_only_above_the_commanders_cost: fails on 19 of 221, on a literal of its own on 1
+    hatch.blood: 'if tables.hatch_engine is .Some(engine) && game.engine_state(tables, e' -> 'if tables.hatch_engine is .Some(engine) {': AssertionError: {'Pro[14 chars]: [[0.0, 0.0, 0.0, 100.0, 100.0, 100.0], [1, 2[169 chars] 7]]} != {'Pro[14 chars]: [[0, 0, 0, 100, 100, 100], [1, 2, 3,
+test_tifa_needs_a_printed_power_seven_attacker: fails on 19 of 221, on a literal of its own on 5
+    combat.blood: 'if combat == 0 { more = ' -> 'if combat == 0 || more == 0 { more = ': AssertionError: 12.0 != 6
+test_tifa_only_triggers_from_the_first_combat_phase: fails on 20 of 221, on a literal of its own on 5
+    combat.blood: 'if combat == 0 { more = ' -> 'if combat == 0 || more == 0 { more = ': AssertionError: 12.0 != 9
+test_unconfigured_deck_runs_one_unmodified_combat: fails on 19 of 221, on a literal of its own on 4
+    combat.blood: 'if combat == 0 { more = ' -> 'if combat == 0 || more == 0 { more = ': AssertionError: 12.0 != 6
+test_xenagos_doubles_one_attacker_per_phase: fails on 14 of 221, on a literal of its own on 1
+    combat.blood: 'largest = std.num.max(largest, deals)' -> 'largest += deals': AssertionError: 7.0 != 5
+test_zopandrel_compounds_across_the_turns_combat_phases: fails on 21 of 221, on a literal of its own on 6
+    combat.blood: 'if combat == 0 { more = ' -> 'if combat == 0 || more == 0 { more = ': AssertionError: 90.0 != 18
+Exit code: 0
+Thu Dec 31 03:01:30 UTC 2026
+ 3:01  up 13 days, 18:02, 12 users, load averages: 61.57 43.55 32.33

@@ -1,0 +1,150 @@
+Command, zsh, from the repository root: zsh experiments/blood-engine/bench/results/goldfish_step2_scripts/allocs.sh zada-hedron-grinder
+Settings: the source of the binary zada-3. Machine paths are cut to '...' or a variable
+Wed Dec 30 14:48:37 UTC 2026
+14:48  up 13 days,  5:49, 11 users, load averages: 15.89 15.85 14.07
+ok: built goldfish.main -> $TMP/tmp.Ynx4Z772eg/bin/counted
+== allocations by game, 16 chunks of 625 games; the instrumented binary, --lto thin
+its answer is the listed binary's, byte for byte
+first game 38 later games 4684 bytes 1179360 games with one or more 241 of 624
+first game 47 later games 3597 bytes 1072648 games with one or more 189 of 624
+first game 36 later games 3049 bytes 1014944 games with one or more 210 of 624
+first game 43 later games 3565 bytes 1046080 games with one or more 241 of 624
+first game 31 later games 3940 bytes 1092592 games with one or more 233 of 624
+first game 34 later games 3250 bytes 1040328 games with one or more 204 of 624
+first game 38 later games 3451 bytes 1040456 games with one or more 238 of 624
+first game 38 later games 3431 bytes 1031616 games with one or more 238 of 624
+first game 45 later games 3969 bytes 1098344 games with one or more 232 of 624
+first game 34 later games 3117 bytes 1018056 games with one or more 206 of 624
+first game 39 later games 3281 bytes 1046488 games with one or more 194 of 624
+first game 38 later games 3263 bytes 1036040 games with one or more 222 of 624
+first game 367 later games 3252 bytes 1025832 games with one or more 211 of 624
+first game 38 later games 3415 bytes 1042704 games with one or more 228 of 624
+first game 35 later games 2883 bytes 1003272 games with one or more 203 of 624
+first game 37 later games 3099 bytes 1015728 games with one or more 219 of 624
+== sites: blood profile --alloc, without --lto thin, the request read from a file
+ALLOC: allocs 56.5K  bytes 24.3MiB (452.0 B/alloc)  buf-copies 54.5K  runtime-sites=60  static-relocs=60
+RUNTIME ALLOC SITES (60):
+  9.0MiB  192x  elem=36B  goldfish:goldfish.Records.turn (record.blood:51)  <- goldfish.Records.turn
+  4.0MiB  1x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  3.9MiB  13x  elem=1B  std.push_byte_slow (std/bytes.blood:878)  <- std.bytes.Bytes.push_byte
+  2.8MiB  144x  elem=88B  goldfish:goldfish.Records.end_game (record.blood:57)  <- goldfish.Records.end_game
+  1.0MiB  7122x  elem=8B  clone<Buf_Copying> ($TMP/tmp.Ynx4Z772eg/file/pool.blood:256)  <- goldfish_goldfish.Pool.keeps
+  638.8KiB  7122x  elem=16B  clone<Buf_Mana> ($TMP/tmp.Ynx4Z772eg/file/pool.blood:256)  <- goldfish_goldfish.Pool.keeps
+  638.2KiB  7743x  elem=32B  clone<Buf_Cost>  <- goldfish.Game.pay
+  565.2KiB  4464x  elem=8B  clone<Buf_Copying> ($TMP/tmp.Ynx4Z772eg/file/game.blood:519)  <- goldfish_goldfish.Game.loses_hold
+  440.3KiB  14089x  elem=1B  clone<Buf_CardId> ($TMP/tmp.Ynx4Z772eg/file/game.blood:253)  <- goldfish_goldfish.Game.cast_one
+  325.1KiB  4110x  elem=16B  clone<Buf_Mana> ($TMP/tmp.Ynx4Z772eg/file/game.blood:519)  <- goldfish_goldfish.Game.loses_hold
+  252.8KiB  96x  elem=4B  std.buf.reserve (std/vec.blood:42)  <- std.buf.reserve_325f7d662608960f7826eaa27ce5f40cdf9b5dcf4c11d05b  [via goldfish.Records.end_game]
+  242.0KiB  7743x  elem=8B  clone<Buf_u64>  <- goldfish.Game.pay
+  132.0KiB  2x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  81.6KiB  2156x  elem=4B  clone<Vec_PermanentId> ($TMP/tmp.Ynx4Z772eg/file/game.blood:498)  <- goldfish_goldfish.Game.keep_home
+  66.4KiB  6x  elem=264B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_036cfcc821fb9cd3084013c4c32dddfc467f45ce621bdda  [via goldfish_goldfish.wire.Json_for_Tables_6d276bf58ccf409bd9f958fbe]
+  58.5KiB  1x  elem=1B  std.bytes.Bytes.with_capacity (std/bytes.blood:46)  <- std.read_to_end
+  40.5KiB  69x  elem=28B  goldfish:goldfish.Board.enter (board.blood:213)  <- goldfish_goldfish.Board.enter
+  40.3KiB  6x  elem=160B  goldfish:goldfish.Tables.of (tables.blood:225)  <- goldfish_goldfish.Tables.of
+  33.4KiB  56x  elem=36B  goldfish:goldfish.Game.gather_candidates (game.blood:292)  <- goldfish_goldfish.Game.gather_candidates
+  32.0KiB  122x  elem=32B  goldfish:goldfish.Holds.add (holds.blood:23)  <- goldfish.Holds.add
+  26.4KiB  57x  elem=32B  goldfish:goldfish.Game.gather_candidates (game.blood:309)  <- goldfish_goldfish.Game.gather_candidates
+  18.3KiB  33x  elem=36B  goldfish:goldfish.assembly_costs (lines.blood:273)  <- goldfish_goldfish.assembly_costs
+  13.5KiB  74x  elem=8B  std.Vec.push (std/vec.blood:247)  <- goldfish.ids.PermanentTable.set
+  7.4KiB  48x  elem=16B  goldfish:goldfish.Pool.match_pips (pool.blood:434)  <- goldfish_goldfish.Pool.match_pips
+  7.4KiB  48x  elem=16B  goldfish:goldfish.Pool.refresh (pool.blood:107)  <- goldfish_goldfish.Pool.refresh
+  7.3KiB  74x  elem=4B  std.Vec.push (std/vec.blood:247)  <- goldfish.ids.PermanentTable.set
+  6.3KiB  32x  elem=32B  goldfish:goldfish.Lacking.try_from (lines.blood:156)  <- goldfish_goldfish.Lacking.try_from
+  5.9KiB  30x  elem=36B  goldfish:goldfish.combo_line_of (tables.blood:409)  <- goldfish.combo_line_of
+  5.9KiB  30x  elem=40B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_0be59d0878e9f2d0fdb84f3ea596ffbaa5a9fdcd761dde2  [via goldfish_goldfish.wire.Json_for_Piece_4e2eaf44e395085b533ceefd7b]
+  4.9KiB  16x  elem=4B  goldfish:goldfish.Dealer.new (deals.blood:30)  <- goldfish_goldfish.Dealer.new
+  4.5KiB  19x  elem=40B  goldfish:goldfish.Pool.list_payments (payments.blood:79)  <- goldfish_goldfish.Pool.list_payments
+  4.3KiB  48x  elem=8B  goldfish:goldfish.Pool.pay_each_pip (pool.blood:479)  <- goldfish.Pool.pay_each_pip
+  4.1KiB  16x  elem=56B  goldfish:goldfish.tap_ways (casts.blood:61)  <- goldfish_goldfish.tap_ways
+  3.6KiB  48x  elem=4B  std.buf.reserve (std/vec.blood:42)  <- std.buf.reserve_325f7d662608960f7826eaa27ce5f40cdf9b5dcf4c11d05b
+  3.4KiB  35x  elem=8B  goldfish:goldfish.Payments.pick (payments.blood:158)  <- goldfish_goldfish.Payments.pick
+  3.0KiB  48x  elem=8B  goldfish:goldfish.Holds.add (holds.blood:24)  <- goldfish.Holds.add
+  2.6KiB  44x  elem=4B  goldfish:goldfish.Game.attack (game.blood:477)  <- goldfish_goldfish.Game.attack
+  2.5KiB  20x  elem=24B  goldfish:goldfish.Pool.sort_kinds (payments.blood:122)  <- goldfish_goldfish.Pool.sort_kinds
+  2.1KiB  16x  elem=1B  std.buf.reserve (std/vec.blood:42)  <- std.Vec.append_copy  [via goldfish_goldfish.Dealer.shuffled]
+  2.1KiB  39x  elem=1B  goldfish:goldfish.Game.draw (game.blood:176)  <- goldfish.Game.draw
+  2.1KiB  10x  elem=8B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_6750e59aea7f5a90be518ce2b2ea7cddb49b2df4f8a2c02  [via goldfish_goldfish.wire.Json_for_Reducer_00becb801c8f01ead56776c7]
+  2.1KiB  8x  elem=64B  goldfish:goldfish.combo_line_of (tables.blood:415)  <- goldfish.combo_line_of
+  2.1KiB  8x  elem=64B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_d8ca3e0ce6cb80941e327e16e604415cb73b215e4b5e1f4  [via goldfish_goldfish.wire.Json_for_ComboLine_6020fd4e6116033dfb4e70]
+  2.0KiB  6x  elem=8B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_6750e59aea7f5a90be518ce2b2ea7cddb49b2df4f8a2c02  [via goldfish_goldfish.wire.Json_for_Tables_6d276bf58ccf409bd9f958fbe]
+  2.0KiB  15x  elem=32B  goldfish:goldfish.Pool.sort_kinds (payments.blood:104)  <- goldfish_goldfish.Pool.sort_kinds
+  1.8KiB  8x  elem=36B  std.Vec.push (std/vec.blood:247)  <- goldfish.assembly_line_of
+  1.6KiB  8x  elem=36B  goldfish:goldfish.ComboLine.add_haste (lines.blood:212)  <- goldfish_goldfish.ComboLine.add_haste
+  1.4KiB  7x  elem=48B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_4b9b4aa17229c422dce90dc3fa613662dd288f0c890ee82
+  1.3KiB  13x  elem=24B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_7751af0cb25180dda61688a344eb4bfa893a0215872cacb  [via goldfish_goldfish.wire.Json_for_Card_62a0dd90d054646eb111e22c049]
+  1.2KiB  5x  elem=36B  goldfish:goldfish.ComboLine.add_supplies (lines.blood:243)  <- goldfish_goldfish.ComboLine.add_supplies
+  1.1KiB  17x  elem=8B  goldfish:goldfish.Pool.sort_kinds (payments.blood:131)  <- goldfish_goldfish.Pool.sort_kinds
+  1.1KiB  2x  elem=96B  goldfish:goldfish.Tables.of (tables.blood:263)  <- goldfish_goldfish.Tables.of
+  1.1KiB  2x  elem=96B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_9bb929ced961f07ff38aa9885b5f66eea280a7536b0966f  [via goldfish_goldfish.wire.Json_for_Tables_6d276bf58ccf409bd9f958fbe]
+  1.1KiB  16x  elem=16B  goldfish:goldfish.ComboLine.add_supplies (lines.blood:233)  <- goldfish_goldfish.ComboLine.add_supplies
+  1.1KiB  16x  elem=16B  goldfish:goldfish.Search.choose (pool.blood:406)  <- goldfish_goldfish.Search.choose
+  1.1KiB  9x  elem=8B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_6750e59aea7f5a90be518ce2b2ea7cddb49b2df4f8a2c02  [via goldfish_goldfish.wire.Json_for_CopyEngine_d7f56968bbdb8641415b1]
+  1.0KiB  4x  elem=32B  goldfish:goldfish.Game.gather_candidates (game.blood:313)  <- goldfish_goldfish.Game.gather_candidates
+  1.0KiB  32x  elem=1B  goldfish:goldfish.Pool.match_pips (pool.blood:447)  <- goldfish_goldfish.Pool.match_pips
+  1.0KiB  16x  elem=8B  goldfish:goldfish.Lacking.close (lines.blood:121)  <- goldfish_goldfish.Lacking.close
+  1.0KiB  16x  elem=8B  goldfish:goldfish.Pool.match_pips (pool.blood:448)  <- goldfish_goldfish.Pool.match_pips
+STATIC ALLOC RELOCS (60):
+  goldfish.Tables.of (alloc=25 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Game.find_holds (alloc=9 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Game.mulligan (alloc=7 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Search.line_up_pips (alloc=6 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Pool.match_pips (alloc=5 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Search.choose (alloc=5 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  std.rt.buf_grow_val (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_aligned (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_fast_a16 (alloc=5 copy=0, blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  goldfish.Pool.allocate (alloc=4 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Pool.sort_kinds (alloc=4 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.ComboLine.add_supplies (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Game.gather_candidates (alloc=3 copy=0, blood$std.rt.buf_grow_val_aligned$a17b9a2661b35ba2a7512bb800ae6f5b)
+  goldfish.Game.play (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Pool.pays_pips (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Pool.refresh (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.covers_of (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.tap_ways (alloc=3 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.wire.Json_for_Card (alloc=0 copy=3, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.rt.buf_regrow_empty_fast (alloc=3 copy=0, blood$std.rt.buf_regrow_empty_miss$486c0d074b02631d0161784296a207d8)
+  goldfish.Board.enter (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.ComboLine.add_haste (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Game.keep_home (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Game.resolve (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  goldfish.Holds.add (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Payments.pick (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Pool.pay_each_pip (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Pool.spend (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.Records.end_game (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  goldfish.Trace.mana (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.assembly_costs (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.way_of (alloc=2 copy=0, blood$std.rt.buf_grow_val$ae3f04db7e34f36cb67e724ebf31c03f)
+  goldfish.wire.Json_for_Tables (alloc=0 copy=2, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Json_for_Vec (alloc=1 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  std.Vec.insert_copy (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.read_to_end (alloc=2 copy=0, blood$std.rt.buf_regrow_u8_val$4ef43770e626996a578fa49f8855c20c)
+  std.rt.buf_grow_span_k0 (alloc=2 copy=0, l_switch.table.blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_grow_val_miss (alloc=2 copy=0, l_switch.table.blood$std.rt.buf_grow_val_miss$d09ea0b424d08a2d932e333519b3d290)
+  std.rt.buf_regrow_u8_val (alloc=2 copy=0, blood$std.rt.buf_regrow_empty_miss$486c0d074b02631d0161784296a207d8)
+  std.rt.buf_regrow_u8_val_aligned (alloc=2 copy=0, blood$std.rt.buf_regrow_empty_miss$486c0d074b02631d0161784296a207d8)
+  std.unescape_str_body_with (alloc=1 copy=1, blood$std.rt.str_copy_bytes$3df0532b986f1216a8fed06aa9e29db4)
+  buf_cow<Buf_Alike> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_CardId> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_CastOrder> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_Choice> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_Copying> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_Cost> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_Creature> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_Mana> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_Permanent> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_PermanentId> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_Preference> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_Taken> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_TapWay> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_Way> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_bool> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_u32> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_u64> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  buf_cow<Buf_u8> (alloc=0 copy=1, blood$std.rt.buf_copy_val_aligned$7eece1b599e48ec6b73fc9fc5b2ebe2c)
+  goldfish.Dealer.new (alloc=1 copy=0, blood$std.rt.buf_alloc_zeroed_buf$abc312a671222604d2557c743369c5d1)
+Exit code: 0
+Wed Dec 30 14:48:48 UTC 2026
+14:48  up 13 days,  5:49, 11 users, load averages: 18.55 16.43 14.30

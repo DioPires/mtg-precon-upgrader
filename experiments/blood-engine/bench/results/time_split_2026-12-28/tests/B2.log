@@ -1,0 +1,83 @@
+22:01  up 11 days, 13:02, 15 users, load averages: 60.52 86.77 86.44
+Mon Dec 28 22:01:18 WET 2026
+.............. [  0%]
+................................................. [  3%]
+............................................................................................ [  7%]
+......................................................................................................................................................................... [ 15%]
+.................................... [ 17%]
+........................................... [ 19%]
+............................................................................................................................................................ [ 27%]
+.......................................... [ 29%]
+.................................................................................................................................................. [ 36%]
+........................................................................ [ 39%]
+............................................................................................................................................... [ 46%]
+..................................................................................... [ 51%]
+........................................ [ 53%]
+............. [ 53%]
+...................................................................................................................................................................................................................................................... [ 65%]
+...................... [ 66%]
+.................................................................................................................................................. [ 73%]
+............................................................................................................. [ 79%]
+.............................. [ 80%]
+..................................... [ 82%]
+.......................................................... [ 85%]
+............................. [ 86%]
+............................................................................................................. [ 92%]
+................................................ [ 94%]
+........................... [ 95%]
+.......................................................................................                                         [100%]
+============================= slowest 40 durations =============================
+156.07s call     tests/test_mana_engine_lib.py::CommandLineTests::test_the_json_mode_writes_the_decks_simulation
+33.97s call     tests/test_mana_engine_lib.py::CommandLineTests::test_the_console_mode_prints_the_deck_and_its_figures
+26.26s call     tests/test_export_simulation_results_helpers.py::ControlDeckGoldfishEqualityTests::test_control_deck_goldfish_section_is_unchanged
+12.24s call     tests/test_mana_engine_lib.py::CommandLineTests::test_the_arguments_are_read_before_any_file
+9.28s call     tests/test_simulation_json_exports.py::EngineCommandLineTests::test_a_valid_export_of_the_deck_is_written
+8.35s call     tests/test_combo_assembly.py::MonteCarloAssemblyTests::test_tutors_strictly_increase_assembly
+5.53s call     tests/test_combo_assembly.py::MonteCarloAssemblyTests::test_fast_two_card_combo_with_tutors_scores_high
+5.35s call     tests/test_compare_mana_simulations.py::CompareTests::test_a_deck_on_one_side_only_differs_and_is_not_exported
+4.70s call     tests/test_compare_mana_simulations.py::CompareTests::test_an_interrupted_run_ends_its_exporter_and_leaves_nothing
+4.36s call     tests/test_mana_engine_lib.py::CommandLineTests::test_the_console_figures_are_read_off_as_many_games_as_asked
+3.96s call     tests/test_compare_mana_simulations.py::CompareTests::test_a_run_under_nohup_outlives_its_terminal
+3.79s call     tests/test_compare_mana_simulations.py::CompareTests::test_a_value_and_a_container_at_one_path_are_one_difference
+3.71s call     tests/test_compare_mana_simulations.py::CompareTests::test_the_revision_runs_its_own_code_and_data
+3.65s call     tests/test_compare_mana_simulations.py::CompareTests::test_the_revision_is_the_tools_own_repositorys_whatever_the_environment_says
+3.55s call     tests/test_mana_engine_lib.py::IndependenceTests::test_importing_and_running_a_deck_module_reads_neither_the_table_nor_any_file
+3.44s call     tests/test_export_simulation_results_helpers.py::ManaLegalityReplayTests::test_no_seeded_game_spends_mana_the_table_does_not_give
+3.08s call     tests/test_compare_mana_simulations.py::CompareTests::test_no_difference_when_only_the_date_moved
+2.87s call     tests/test_compare_mana_simulations.py::CompareTests::test_a_planted_difference_is_listed_with_both_values
+2.70s call     tests/test_compare_mana_simulations.py::CompareTests::test_json_prints_the_same_as_one_document
+2.40s call     tests/test_compare_mana_simulations.py::CompareTests::test_a_deck_that_fails_on_both_sides_beside_one_that_differs
+2.31s call     tests/test_compare_mana_simulations.py::CompareTests::test_a_failed_export_is_reported_with_its_side_and_error_apart_from_a_difference
+2.08s call     tests/test_mana_engine_lib.py::TypeLineTests::test_the_command_line_names_a_card_with_no_type_line_before_it_classifies
+1.98s call     tests/test_compare_mana_simulations.py::CompareTests::test_an_export_that_writes_no_json_is_a_failed_export
+1.95s call     tests/test_mana_sim_seeding.py::ManaSimSeedingTests::test_cpu_count_does_not_change_the_export
+1.90s call     tests/test_compare_mana_simulations.py::CompareTests::test_a_file_written_by_a_failed_export_is_not_compared
+1.85s call     tests/test_compare_mana_simulations.py::CompareTests::test_a_key_on_one_side_only_is_listed_as_absent_on_the_other
+1.74s call     tests/test_mana_sim_seeding.py::ManaSimSeedingTests::test_two_runs_give_equal_exports
+1.44s call     tests/test_compare_mana_simulations.py::CompareTests::test_an_edit_the_bytecode_cache_misses_is_still_run
+1.14s call     tests/test_export_simulation_results_helpers.py::ManaPaymentPropertyTests::test_pay_agrees_with_the_brute_force
+1.00s call     tests/test_export_simulation_results_helpers.py::SubstituteFleetTests::test_a_card_with_no_entry_in_the_card_data_stops_every_deck_s_export_and_is_named
+
+(10 durations < 1s hidden.)
+2048 passed, 7344 subtests passed in 341.98s (0:05:41)
+      343.26 real      1586.43 user        78.58 sys
+           307838976  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+            12876945  page reclaims
+                2557  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                  49  messages sent
+                  49  messages received
+                   7  signals received
+               45075  voluntary context switches
+             2445130  involuntary context switches
+           139073479  instructions retired
+            71704185  cycles elapsed
+            12435888  peak memory footprint
+EXIT 0
+Mon Dec 28 22:07:02 WET 2026
+22:07  up 11 days, 13:07, 15 users, load averages: 51.45 58.39 72.04

@@ -1,0 +1,36 @@
+--- a/experiments/blood-engine/goldfish/figures.blood
++++ b/experiments/blood-engine/goldfish/figures.blood
+@@ -37,3 +37,3 @@
+ ) {
+-    let values: Vec<u32> = []
++    let found: Vec<u32> = []        // a turn's values, by game and then sorted
+     let counts: Vec<u64> = []
+@@ -42,14 +42,6 @@
+     for turn in 0..turns {
+-        values.clear()
++        found.clear()
++        for game in 0..records.games.len() { found.push(field(records.turns[game * turns + turn])) }
++        found.sort()
+         counts.clear()
+-        for game in 0..records.games.len() {
+-            let value = field(records.turns[game * turns + turn])
+-            let at = values.view_of().partition_point(|known| known < value)
+-            if at == values.len() || values[at] != value {
+-                // `at` is no more than either length.
+-                values.insert_copy(at, value) catch { NotFound => assert false }
+-                counts.insert_copy(at, 0) catch { NotFound => assert false }
+-            }
+-            counts[at] += 1
+-        }
+         out.begin_object()
+@@ -57,3 +49,9 @@
+         out.begin_array()
+-        for value in values { out.u64(value.to_u64()) }
++        for at in 0..found.len() {
++            if at == 0 || found[at] != found[at - 1] {
++                out.u64(found[at].to_u64())
++                counts.push(0)
++            }
++            counts[counts.len() - 1] += 1
++        }
+         out.end_array()

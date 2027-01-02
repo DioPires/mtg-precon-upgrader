@@ -1,0 +1,91 @@
+/// Cards as numbers: the one place where a name becomes an id and back. Names
+/// stand where the request is read and where a refusal is worded; a game holds
+/// and reads ids.
+namespace mana.ids
+
+/// A card of a run's decklist, all its copies alike. An integer is no card: the
+/// compiler refuses one, and refuses `CardId { raw: .. }` outside this namespace.
+/// (`std.arena.Ordinal.of`, by which the library makes ids, stops the program at
+/// a number that the byte does not hold.)
+///
+/// `Names.of` numbers the cards in the order of their names: the smaller id has
+/// the smaller name, so where Python breaks a tie by name, comparing ids does.
+///
+/// One byte: a decklist holds 99 cards, so 256 different names are more than any
+/// has, and a library is 99 bytes to copy and shuffle.
+@derive(Copy, Eq, Ord, Hash, std.arena.Ordinal)
+pub struct CardId {
+    priv raw: u8
+}
+
+/// How many cards a byte tells apart.
+priv const MOST: u64 = 256
+
+/// The names of a run's cards, by id.
+pub struct Names {
+    priv names: std.arena.Arena<CardId, str>
+    priv ids: Map<str, CardId>
+}
+
+/// Each name of the decklist once, in the order of the names. A decklist of more
+/// names than there are ids is refused.
+pub fn Names.of(decklist: Vec<str>) -> Names fails { mana.Refusal } {
+    let distinct: Set<str> = Set.new()
+    for name in decklist {
+        distinct.insert(name.clone())
+    }
+    if distinct.len() > MOST {
+        fail mana.Refusal { message: "the decklist holds ${distinct.len()} different names: this engine tells $MOST cards apart" }
+    }
+    let sorted = distinct.items()
+    sorted.sort()
+    let names: std.arena.Arena<CardId, str> = std.arena.Arena.from_vec(move sorted)
+    let ids: Map<str, CardId> = Map.new()
+    for card in names.ids() {
+        ids.insert(names.at_view(card).to_owned(), card)
+    }
+    Names { names, ids }
+}
+
+/// The card of a name, or `.None` for one that the decklist does not hold.
+pub fn Names.card(names: Names, name: str) -> Option<CardId> {
+    names.ids.get_cloned(name)
+}
+
+/// The decklist itself, every copy; each name in it has a card.
+pub fn Names.numbered(names: Names, decklist: Vec<str>) -> Vec<CardId> {
+    [mana.at(names.ids, name).to_owned() for name in decklist]
+}
+
+pub fn Names.name(names: Names, card: CardId) -> view str from { names } {
+    names.names.at_view(card)
+}
+
+/// A table by id: a row for each card of the run. Only `Names.table` makes one,
+/// so no table lacks a card or has its rows in another order.
+pub struct Table<T> {
+    priv rows: std.arena.Arena<CardId, T>
+}
+
+/// What `read` says of each card's name.
+pub fn Names.table<T>(names: Names, read: str -> T) -> Table<T> {
+    let rows: Vec<T> = []
+    for name in names.names.values_view() {
+        rows.push(read(name))
+    }
+    Table { rows: std.arena.Arena.from_vec(move rows) }
+}
+
+pub fn Table.at<T>(table: Table<T>, card: CardId) -> view T from { table } {
+    table.rows.at_view(card)
+}
+
+pub fn Table.set<T>(mut table: Table<T>, card: CardId, move row: T) {
+    table.rows.set_at(card, move row)
+}
+
+/// The row of a card that must have one; a card without one stops the program.
+pub fn Table.row<T>(table: Table<Option<T>>, card: CardId) -> view T from { table } {
+    if table.rows.at_view(card) is .Some(row) { return row }
+    assert false
+}

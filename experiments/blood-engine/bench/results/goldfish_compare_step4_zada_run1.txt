@@ -1,0 +1,90 @@
+Command, zsh, from the repository root: uv run python experiments/blood-engine/bench/goldfish_compare.py --deck zada-hedron-grinder --label broodfire-2 --pairs 10 --patched CHECKOUT --further experiments/blood-engine/bench/results/goldfish_parity_patched_run3.json --json experiments/blood-engine/bench/results/goldfish_compare_step4_zada_run1.json
+Settings: CHECKOUT: scripts/ and data/ of 6d2bdc73 with goldfish-speedups.patch, and this folder's adapter/ and bench/; 10,000 games, 10 pairs after a warm-up, 16 chunks; to be started at a one-minute load under 25, waited for 2 min. Machine paths are cut to '...' or a variable
+Thu Dec 31 09:58:20 UTC 2026
+ 9:58  up 14 days, 59 mins, 13 users, load averages: 23.41 23.53 21.63
+started: 2026-12-31T09:58:20+00:00
+blood: blood 0.0.26 (#26b18274, store vintage #33f2e756)
+cpu: Apple M5 Pro
+cpu_count: 18
+deck: zada-hedron-grinder
+games: 10000
+pairs: 10
+binary: {'label': 'broodfire-2', 'flags': ('--lto', 'thin'), 'sha1': 'b31b5f4b392f55d77a6bf54281f6edd92df6b25d'}
+admitted: {'pinned': {'exporter_sha1': '88d695fc65eb0e8cd9a74d89ae3b2d05697df92e', 'games': 'ee33e5aac96aa6e9c1ee34704380fcd29f5349199ff86815f2b8e357e3c34482'}, 'patched': {'exporter_sha1': 'b2525297fc9710ea2a848e0b643ec717249dc598', 'games': 'ee33e5aac96aa6e9c1ee34704380fcd29f5349199ff86815f2b8e357e3c34482', 'further': {'deck': 'zada-hedron-grinder', 'games': 100000, 'seeds': [14599027, 14599186], 'records': '160cf34c8ebbcdc934228029a53130df2f40e8dd04614d01b618384b42189348'}}, 'shuffled': {'exporter_sha1': '88d695fc65eb0e8cd9a74d89ae3b2d05697df92e', 'games': 'e63d66f3b1dde29ce8e49fce5d0f3ee3f327d1f7d4cd491d4cfbdca02e2018e2'}, 'recorded': {'exporter_sha1': '88d695fc65eb0e8cd9a74d89ae3b2d05697df92e', 'games': 'ee33e5aac96aa6e9c1ee34704380fcd29f5349199ff86815f2b8e357e3c34482'}}
+
+one_core:
+  pinned (one-minute load before a sample 9.8 to 30.6)
+    end_to_end_wall_s: median 55.233 (36.581 to 92.146)
+    end_to_end_cpu_s: median 45.792 (36.380 to 53.897)
+    engine_cpu_s: median 45.788 (36.377 to 53.895)
+    engine_wall_s: median 55.230 (36.578 to 92.142)
+    peak_mib: median 50.922 (49.078 to 54.562)
+    processes: median 1.000 (1.000 to 1.000)
+    driver_peak_mib: median 65.008 (63.797 to 70.547)
+    end_to_end_peak_mib: median 65.008 (63.797 to 70.547)
+  patched (one-minute load before a sample 9.1 to 33.8)
+    end_to_end_wall_s: median 33.493 (25.252 to 71.741); pinned over it 1.68 (0.80 to 2.19)
+    end_to_end_cpu_s: median 29.510 (24.992 to 37.011); pinned over it 1.52 (1.22 to 1.86)
+    engine_cpu_s: median 29.507 (24.989 to 37.008); pinned over it 1.52 (1.22 to 1.86)
+    engine_wall_s: median 33.489 (25.249 to 71.737); pinned over it 1.68 (0.80 to 2.19)
+    peak_mib: median 51.867 (50.094 to 58.188); pinned over it 0.99 (0.85 to 1.06)
+    processes: median 1.000 (1.000 to 1.000); pinned over it 1.00 (1.00 to 1.00)
+    driver_peak_mib: median 66.297 (64.609 to 70.875); pinned over it 0.99 (0.90 to 1.09)
+    end_to_end_peak_mib: median 66.297 (64.609 to 70.875); pinned over it 0.99 (0.90 to 1.09)
+  shuffled (one-minute load before a sample 9.4 to 32.4)
+    end_to_end_wall_s: median 1.219 (1.015 to 3.430); pinned over it 41.63 (18.82 to 78.13)
+    end_to_end_cpu_s: median 1.136 (1.014 to 1.198); pinned over it 41.15 (32.78 to 46.58)
+    engine_cpu_s: median 0.351 (0.326 to 0.372); pinned over it 133.82 (107.76 to 152.17)
+    peak_mib: median 11.195 (10.812 to 12.000); pinned over it 4.54 (4.11 to 5.05)
+    processes: median 1.000 (1.000 to 1.000); pinned over it 1.00 (1.00 to 1.00)
+    engine_wall_s: median 0.381 (0.329 to 1.283); pinned over it 147.11 (50.27 to 243.99)
+    loop_wall_s: median 0.351 (0.318 to 1.241)
+    driver_peak_mib: median 98.047 (97.125 to 99.422); pinned over it 0.67 (0.64 to 0.73)
+    end_to_end_peak_mib: median 109.398 (108.031 to 111.281); pinned over it 0.60 (0.57 to 0.65)
+  recorded (one-minute load before a sample 9.4 to 32.4)
+    end_to_end_wall_s: median 2.876 (2.609 to 5.993); pinned over it 16.91 (10.77 to 34.69)
+    end_to_end_cpu_s: median 2.718 (2.576 to 2.841); pinned over it 17.07 (13.92 to 20.09)
+    engine_cpu_s: median 0.408 (0.374 to 0.429); pinned over it 115.79 (90.57 to 131.59)
+    peak_mib: median 42.539 (41.016 to 42.750); pinned over it 1.21 (1.15 to 1.30)
+    processes: median 1.000 (1.000 to 1.000); pinned over it 1.00 (1.00 to 1.00)
+    engine_wall_s: median 0.442 (0.378 to 0.593); pinned over it 122.39 (86.51 to 223.14)
+    loop_wall_s: median 0.368 (0.327 to 0.421)
+    driver_peak_mib: median 134.602 (123.078 to 136.641); pinned over it 0.50 (0.47 to 0.54)
+    end_to_end_peak_mib: median 176.844 (165.766 to 179.391); pinned over it 0.38 (0.36 to 0.40)
+
+processes:
+  pinned (one-minute load before a sample 15.6 to 21.5)
+    end_to_end_wall_s: median 4.225 (3.422 to 5.041)
+    end_to_end_cpu_s: median 48.620 (46.193 to 49.550)
+    engine_cpu_s: median 48.616 (46.187 to 49.546)
+    peak_mib: median 692.352 (620.969 to 692.844)
+    processes: median 16.000 (16.000 to 16.000)
+    driver_peak_mib: median 64.812 (46.406 to 65.844)
+    end_to_end_peak_mib: median 757.469 (667.438 to 758.234)
+  patched (one-minute load before a sample 15.6 to 22.3)
+    end_to_end_wall_s: median 2.804 (2.363 to 3.607); pinned over it 1.48 (1.22 to 1.75)
+    end_to_end_cpu_s: median 34.204 (32.957 to 35.239); pinned over it 1.41 (1.38 to 1.46)
+    engine_cpu_s: median 34.199 (32.953 to 35.235); pinned over it 1.41 (1.38 to 1.46)
+    peak_mib: median 693.109 (678.781 to 693.625); pinned over it 1.00 (0.91 to 1.00)
+    processes: median 16.000 (16.000 to 16.000); pinned over it 1.00 (1.00 to 1.00)
+    driver_peak_mib: median 64.852 (52.797 to 66.609); pinned over it 1.00 (0.70 to 1.01)
+    end_to_end_peak_mib: median 758.266 (731.578 to 760.203); pinned over it 1.00 (0.90 to 1.00)
+  shuffled (one-minute load before a sample 15.6 to 22.3)
+    end_to_end_wall_s: median 1.251 (1.169 to 1.452); pinned over it 3.25 (2.77 to 4.22)
+    end_to_end_cpu_s: median 1.621 (1.517 to 1.862); pinned over it 29.28 (26.15 to 32.54)
+    engine_cpu_s: median 0.362 (0.343 to 0.408); pinned over it 131.14 (119.29 to 142.51)
+    peak_mib: median 60.234 (58.625 to 61.250); pinned over it 11.47 (10.31 to 11.82)
+    processes: median 16.000 (16.000 to 16.000); pinned over it 1.00 (1.00 to 1.00)
+    driver_peak_mib: median 93.984 (90.812 to 96.938); pinned over it 0.69 (0.48 to 0.71)
+    end_to_end_peak_mib: median 153.883 (151.250 to 157.375); pinned over it 4.92 (4.39 to 5.00)
+  recorded (one-minute load before a sample 16.6 to 22.3)
+    end_to_end_wall_s: median 2.677 (2.500 to 2.952); pinned over it 1.58 (1.23 to 1.99)
+    end_to_end_cpu_s: median 3.113 (2.905 to 3.406); pinned over it 15.62 (14.07 to 17.06)
+    engine_cpu_s: median 0.408 (0.383 to 0.444); pinned over it 119.81 (109.59 to 129.30)
+    peak_mib: median 85.070 (84.828 to 88.469); pinned over it 7.95 (7.32 to 8.16)
+    processes: median 16.000 (16.000 to 16.000); pinned over it 1.00 (1.00 to 1.00)
+    driver_peak_mib: median 128.133 (123.766 to 131.391); pinned over it 0.50 (0.36 to 0.53)
+    end_to_end_peak_mib: median 213.258 (208.688 to 219.859); pinned over it 3.50 (3.13 to 3.63)
+Exit code: 0
+Thu Dec 31 10:20:39 UTC 2026
+10:20  up 14 days,  1:21, 13 users, load averages: 21.94 23.61 22.71

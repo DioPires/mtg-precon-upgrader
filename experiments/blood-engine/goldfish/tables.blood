@@ -1,0 +1,824 @@
+/// What a game reads that is not its deal: the request's tables by id. Made once a
+/// request, by `Tables.of`, and changed by nothing after.
+///
+/// What a table may be is the adapter's to say (adapter/goldfish_tables.py, `canonical`).
+/// `Tables.of` refuses what this program's own storage and sums rest on: a number that is no
+/// card's, cards out of name order, a land with no entry rule, a letter or a land type that
+/// there is not, a number or a sum past `MOST`, and more symbols of a cost or token doublers
+/// than are said below. Within these bounds no sum of a game passes the width it is held in;
+/// each is said where it is made. Four are the adapter's alone to bound: what a line costs with
+/// a spell (`dearest`), the creatures that a commander counts (`most_copies`), the Eggs of
+/// a game (`most_eggs`) and the damage of a turn (`strongest`), of which a sum too large
+/// would stop this program, as every arithmetic past its width does.
+namespace goldfish
+
+/// The most that a number of the tables or of a record may be: 2^31 - 1.
+pub const MOST: u64 = 2_147_483_647
+
+/// The most symbols of one kind in a cost: the trace writes them one by one.
+priv const MOST_PIPS: u32 = 100
+
+/// The most token doublers: 2^30 Eggs for one, and with one more past `MOST`.
+priv const MOST_DOUBLERS: u64 = 30
+
+/// The turns until a permanent that does not attack would (Python's 99).
+pub const NO_ATTACK: u32 = 99
+
+/// Some of the five basic land types.
+@derive(Copy)
+pub struct LandTypes {
+    priv bits: u8
+}
+
+pub fn LandTypes.none() -> LandTypes {
+    LandTypes { bits: 0 }
+}
+
+priv fn LandTypes.of(names: Vec<str>) -> LandTypes fails { Refusal } {
+    let bits: u8 = 0
+    for name in names {
+        bits |= match name {
+            "Plains" => 1,
+            "Island" => 2,
+            "Swamp" => 4,
+            "Mountain" => 8,
+            "Forest" => 16,
+            _ => fail Refusal { message: "tables: \"$name\" is no land type" },
+        }
+    }
+    LandTypes { bits }
+}
+
+pub fn LandTypes.is_empty(types: LandTypes) -> bool {
+    types.bits == 0
+}
+
+pub fn LandTypes.meets(types: LandTypes, others: LandTypes) -> bool {
+    types.bits & others.bits != 0
+}
+
+/// How a land enters.
+@derive(Copy)
+pub enum Entry {
+    Untapped
+    Tapped
+    /// Tapped unless a permanent of ours is legendary and a creature.
+    NeedsLegendaryCreature
+    /// Tapped unless a land of ours has one of them.
+    NeedsLandType { types: LandTypes }
+    /// Tapped once more than so many lands of ours are out before it.
+    OtherLandsAtMost { lands: u32 }
+}
+
+/// The lands that a spell finds as it resolves.
+@derive(Copy)
+pub struct LandSearch {
+    pub to_battlefield: u32
+    pub to_hand: u32
+    pub basic_only: bool
+    /// None: any land.
+    pub types: LandTypes
+    pub enters_tapped: bool
+}
+
+/// One card: a field is that of goldfish_tables.py's `Card`, whose comments say what
+/// each is. Its name stays behind: no game reads it.
+pub struct Card {
+    pub mana_value: u32
+    pub cost: Cost
+    pub colours: Colours
+    pub is_land: bool
+    pub is_permanent: bool
+    pub is_creature: bool
+    pub is_legendary: bool
+    pub is_interaction: bool
+    pub is_threat: bool
+    pub is_draw: bool
+    /// What each of its mana may be.
+    pub makes: Vec<Colours>
+    pub mana_delay: u32
+    pub taps_for_mana: bool
+    pub vigilance: bool
+    pub enters_tapped: bool
+    /// Never `.None` for a card that a game can put out as a land.
+    pub entry: Option<Entry>
+    pub land_types: LandTypes
+    pub library_land: bool
+    pub library_basic: bool
+    pub library_types: LandTypes
+    pub search: Option<LandSearch>
+    pub draws: u32
+    pub impact: u32
+    pub combat: u32
+    pub tap_used: bool
+    pub reserved: bool
+    pub mulligan_keep: bool
+    pub line_member: bool
+    pub early: bool
+    /// In `convoke`.
+    pub convoke: bool
+    /// All that its mana may be (`land_colors`).
+    pub makes_any: Colours
+    /// What it adds as each spell is cast while it is out, from no permanent.
+    pub on_cast: Vec<Colours>
+    /// Its part in the commander's copying; says nothing in a deck where she copies none.
+    pub copying: Copying
+    /// Of a fetch land: what it finds as it is played.
+    pub crack: Option<LandSearch>
+    /// In `reserves`: its mana is spent after what costs nothing more.
+    pub reserve: bool
+    /// Of a card that is a creature only at a devotion.
+    pub devotion: Option<Devotion>
+    /// The coloured symbols of its cost, which say something in a deck with such a card.
+    pub symbols: Vec<Colours>
+    /// The printed power, in a deck where something reads it, and whether that takes
+    /// mana off this card (`greatest_power`).
+    pub power: u32
+    pub costs_less_by_power: bool
+}
+
+/// So much devotion to these colours (`creatureDevotion`).
+@derive(Copy)
+pub struct Devotion {
+    pub colours: Colours
+    pub least: u32
+}
+
+/// What a commander who copies spells for each other creature reads of a card
+/// (goldfish_tables.py's `CopyEngine`).
+@derive(Copy)
+pub struct Copying {
+    /// No permanent, an instant or a sorcery: as one is cast, the creatures are counted.
+    pub is_spell: bool
+    /// One that she copies, and that stays in the hand until she is out.
+    pub is_copied: bool
+    pub is_creature: bool
+    /// The creatures that it makes as it resolves, which only she counts.
+    pub tokens: u32
+}
+
+/// Whether it makes mana or finds a land for the battlefield (`is_mana_source`).
+pub fn Card.is_mana_source(card: Card) -> bool {
+    if !card.makes.is_empty() { return true }
+    if card.search is .Some(search) { search.to_battlefield > 0 } else { false }
+}
+
+/// A permanent that takes mana off each spell it matches, once for each copy out.
+pub struct Reducer {
+    pub card: goldfish.ids.CardId
+    pub generic: u32
+    pub matches: goldfish.ids.CardSet
+    /// While a card of `Tables.every_type` is out.
+    pub matches_every_type: goldfish.ids.CardSet
+}
+
+/// A combo whose assembly is watched.
+pub struct AssemblyLine {
+    pub slots: Vec<Slot>
+}
+
+/// It is filled by a member in the hand or out, or by one of the fetches.
+pub struct Slot {
+    pub members: goldfish.ids.CardSet
+    pub fetches: Vec<Fetch>
+    /// Of those, the tutors.
+    pub tutors: goldfish.ids.CardSet
+}
+
+/// The tutor, in the hand, takes the member from the library.
+@derive(Copy)
+pub struct Fetch {
+    pub tutor: goldfish.ids.CardId
+    pub member: goldfish.ids.CardId
+    pub cost: Cost
+}
+
+/// A combo that wins once it is all there and paid for (goldfish_tables.py's
+/// `ComboLine`, whose comments say what each field is).
+pub struct ComboLine {
+    pub pieces: Vec<Piece>
+    /// Their cards, and those of them that have to be cast from the hand.
+    pub cards: goldfish.ids.CardSet
+    pub from_hand: goldfish.ids.CardSet
+    pub ready: Vec<goldfish.ids.CardId>
+    pub haste_static: Vec<goldfish.ids.CardId>
+    pub haste_equip: Vec<Haste>
+    pub haste_instants: Vec<Haste>
+}
+
+pub struct Piece {
+    pub card: goldfish.ids.CardId
+    pub cost: Cost
+    pub supplies: Vec<Supply>
+    /// The cards of those, by what each does.
+    pub tutors: goldfish.ids.CardSet
+    pub recursions: goldfish.ids.CardSet
+}
+
+@derive(Copy)
+pub struct Supply {
+    pub card: goldfish.ids.CardId
+    pub role: goldfish.wire.Role
+    pub cost: Cost
+}
+
+@derive(Copy)
+pub struct Haste {
+    pub card: goldfish.ids.CardId
+    pub cost: Cost
+}
+
+/// A single card that a deck need not have is a set of one or none, here and in the engines
+/// below: it is looked for on the battlefield either way, as Python does.
+///
+/// The permanents that see another creature card enter (goldfish_tables.py's
+/// `EntryTriggers`).
+pub struct EntryTriggers {
+    pub cards: Vec<EntryTrigger>
+    /// Their cards.
+    pub see: goldfish.ids.CardSet
+    pub doubler: goldfish.ids.CardSet
+}
+
+@derive(Copy)
+pub struct EntryTrigger {
+    pub card: goldfish.ids.CardId
+    pub counters: u32
+    pub draws: u32
+}
+
+/// What makes a creature attack the turn it enters (goldfish_tables.py's `HasteSources`).
+pub struct HasteSources {
+    pub printed: goldfish.ids.CardSet
+    pub entering: goldfish.ids.CardSet
+    pub pairs: Vec<(goldfish.ids.CardId, goldfish.ids.CardId)>
+}
+
+/// The commander's Eggs, what kills them and what hatches (goldfish_tables.py's
+/// `HatchEngine`, whose comments say what each field is).
+pub struct HatchEngine {
+    pub creatures: goldfish.ids.CardSet
+    pub activation_cost: Cost
+    pub most_activations: u32
+    pub most_hatches: u32
+    pub instant_outlets: goldfish.ids.CardSet
+    pub limited_outlets: goldfish.ids.CardSet
+    pub combat_outlets: goldfish.ids.CardSet
+    pub sorcery_outlet: goldfish.ids.CardSet
+    pub sorcery_outlet_cost: Cost
+    pub sorcery_outlet_draws: u32
+    pub entry_eggs: Vec<(goldfish.ids.CardId, u32)>
+    pub entry_doubler: goldfish.ids.CardSet
+    pub landfall_eggs: goldfish.ids.CardSet
+    pub token_doublers: goldfish.ids.CardSet
+    pub extra_hatches: goldfish.ids.CardSet
+    /// By name, the order in which they attack.
+    pub combat_hatches: Vec<goldfish.ids.CardId>
+    pub legendary_doubler: goldfish.ids.CardSet
+    pub untapper: goldfish.ids.CardSet
+    pub untapper_requires: goldfish.ids.CardSet
+    pub untap_step: goldfish.ids.CardSet
+    pub untap_step_activations: u32
+}
+
+/// What raises the damage of a combat, and adds combats (goldfish_tables.py's
+/// `CombatModifiers`, whose comments say what each field is).
+pub struct CombatModifiers {
+    pub most_phases: u32
+    pub team_doublers: goldfish.ids.CardSet
+    pub largest_doublers: goldfish.ids.CardSet
+    pub double_strikes: goldfish.ids.CardSet
+    pub extra_combats: goldfish.ids.CardSet
+    pub gated_combats: goldfish.ids.CardSet
+    pub gate_power: u32
+    pub legendary_doubler: goldfish.ids.CardSet
+    pub paid_combat: goldfish.ids.CardSet
+    pub paid_combat_cost: Cost
+}
+
+pub struct Tables {
+    pub turns: u32
+    pub lethal_damage: u32
+    pub meaningful_pressure: u32
+    pub commander: goldfish.ids.CardId
+    pub commander_colours: Colours
+    pub cards: goldfish.ids.CardTable<Card>
+    /// How a number of a deal becomes a card.
+    pub numbers: goldfish.ids.Numbers
+    /// Every copy, in the decklist's order.
+    pub decklist: Vec<goldfish.ids.CardId>
+    /// Of those, by card, its copies; and the cards that there are any of.
+    pub copies: goldfish.ids.CardTable<u32>
+    pub deck: goldfish.ids.CardSet
+    /// By card.
+    pub reducers: Vec<Reducer>
+    pub every_type: goldfish.ids.CardSet
+    pub lines: Vec<AssemblyLine>
+    pub combo_lines: Vec<ComboLine>
+    /// None of them in a deck that has none: a game looks for them all the same.
+    pub entry_triggers: EntryTriggers
+    pub haste_sources: Option<HasteSources>
+    pub hatch_engine: Option<HatchEngine>
+    pub combat_modifiers: Option<CombatModifiers>
+}
+
+pub fn Tables.of(given: goldfish.wire.Tables) -> Tables fails { Refusal } {
+    let numbers = goldfish.ids.Numbers.of(given.cards.len())?
+    in_name_order(given.cards)?
+    for number in [given.turns, given.lethal_damage, given.meaningful_pressure] {
+        whole(number)?
+    }
+    let convoke = card_set(numbers, given.convoke)?
+    let rows: Vec<Card> = []
+    for place in 0..given.cards.len() {
+        let .Some(id) = numbers.mint_card(place) else { assert false }
+        rows.push(card_of(given.cards[place], convoke.contains(id))?)
+    }
+    if given.mana_on_cast is .Some(makers) {
+        for maker in makers {
+            card_at(numbers, maker.card)?
+            for letters in maker.makes { rows[maker.card].on_cast.push(colours_of(letters)?) }
+        }
+    }
+    if given.copy_engine is .Some(engine) {
+        cards_at(numbers, engine.spells)?
+        cards_at(numbers, engine.copied)?
+        cards_at(numbers, engine.creatures)?
+        for place in engine.spells { rows[place].copying.is_spell = true }
+        for place in engine.copied { rows[place].copying.is_copied = true }
+        for place in engine.creatures { rows[place].copying.is_creature = true }
+        for maker in engine.makers {
+            card_at(numbers, maker.card)?
+            whole(maker.tokens)?
+            rows[maker.card].copying.tokens = maker.tokens
+        }
+    }
+    add_to_rows(numbers, given, mut rows)?
+    let cards = numbers.table(move rows)
+    let reducers: Vec<Reducer> = []
+    for reducer in given.reducers {
+        whole(reducer.generic)?
+        reducers.push(Reducer {
+            card: card_at(numbers, reducer.card)?,
+            generic: reducer.generic,
+            matches: card_set(numbers, reducer.matches)?,
+            matches_every_type: card_set(numbers, reducer.matches_every_type)?,
+        })
+    }
+    let lines: Vec<AssemblyLine> = []
+    for line in given.assembly_lines {
+        lines.push(assembly_line_of(numbers, line)?)
+    }
+    let combo_lines: Vec<ComboLine> = []
+    if given.combo_lines is .Some(combos) {
+        for combo in combos { combo_lines.push(combo_line_of(numbers, combo)?) }
+    }
+    // In the request's order, which decides what is refused first.
+    let commander = card_at(numbers, given.commander)?
+    let commander_colours = colours_of(given.commander_colours)?
+    let decklist = cards_at(numbers, given.decklist)?
+    let copies = numbers.table(Vec.filled(numbers.len(), 0u32))
+    for card in decklist { copies.set(card, copies.at(card).to_owned() + 1) }
+    let tables = Tables {
+        turns: given.turns,
+        lethal_damage: given.lethal_damage,
+        meaningful_pressure: given.meaningful_pressure,
+        commander,
+        commander_colours,
+        cards,
+        numbers,
+        decklist,
+        copies,
+        deck: card_set(numbers, given.decklist)?,
+        reducers,
+        every_type: card_set(numbers, given.every_type_cards)?,
+        lines,
+        combo_lines,
+        entry_triggers: entry_triggers_of(numbers, given.entry_triggers)?,
+        haste_sources: haste_sources_of(numbers, given.haste_sources)?,
+        hatch_engine: hatch_engine_of(numbers, given.hatch_engine)?,
+        combat_modifiers: combat_modifiers_of(numbers, given.combat_modifiers)?,
+    }
+    tables.check_sums()?
+    tables
+}
+
+/// What the tables say of a card outside its own entry, for the third deck's engines.
+priv fn add_to_rows(
+    numbers: goldfish.ids.Numbers,
+    given: goldfish.wire.Tables,
+    mut rows: Vec<Card>,
+) fails { Refusal } {
+    if given.cracks is .Some(cracks) {
+        for crack in cracks {
+            card_at(numbers, crack.card)?
+            rows[crack.card].crack = .Some(LandSearch {
+                to_battlefield: 1,
+                to_hand: 0,
+                basic_only: crack.basic_only,
+                types: LandTypes.of(crack.types)?,
+                enters_tapped: false,
+            })
+        }
+    }
+    if given.reserves is .Some(places) {
+        cards_at(numbers, places)?
+        for place in places { rows[place].reserve = true }
+    }
+    if given.gods is .Some(gods) {
+        for god in gods {
+            card_at(numbers, god.card)?
+            whole(god.least)?
+            rows[god.card].devotion = .Some(Devotion { colours: colours_of(god.colours)?, least: god.least })
+        }
+    }
+    if given.symbols is .Some(costs) {
+        for each in costs {
+            card_at(numbers, each.card)?
+            for letters in each.symbols { rows[each.card].symbols.push(colours_of(letters)?) }
+        }
+    }
+    if given.greatest_power is .Some(places) {
+        cards_at(numbers, places)?
+        for place in places { rows[place].costs_less_by_power = true }
+    }
+    if given.powers is .Some(powers) {
+        if powers.len() != rows.len() {
+            fail Refusal { message: "tables: ${powers.len()} powers for ${rows.len()} cards" }
+        }
+        for place in 0..powers.len() {
+            whole(powers[place])?
+            rows[place].power = powers[place]
+        }
+    }
+}
+
+priv fn entry_triggers_of(
+    numbers: goldfish.ids.Numbers,
+    given: Option<goldfish.wire.EntryTriggers>,
+) -> EntryTriggers fails { Refusal } {
+    let cards: Vec<EntryTrigger> = []
+    let see = goldfish.ids.CardSet.new()
+    let .Some(triggers) = given else { return EntryTriggers { cards, see, doubler: see } }
+    for each in triggers.cards {
+        whole(each.counters)?
+        whole(each.draws)?
+        let card = card_at(numbers, each.card)?
+        see.insert(card)
+        cards.push(EntryTrigger { card, counters: each.counters, draws: each.draws })
+    }
+    EntryTriggers { cards, see, doubler: known(numbers, triggers.doubler)? }
+}
+
+priv fn haste_sources_of(
+    numbers: goldfish.ids.Numbers,
+    given: Option<goldfish.wire.HasteSources>,
+) -> Option<HasteSources> fails { Refusal } {
+    let .Some(sources) = given else { return .None }
+    let pairs: Vec<(goldfish.ids.CardId, goldfish.ids.CardId)> = []
+    for pair in sources.pairs {
+        if pair.len() != 2 {
+            fail Refusal { message: "tables: a pair of ${pair.len()} cards that give haste" }
+        }
+        pairs.push((card_at(numbers, pair[0])?, card_at(numbers, pair[1])?))
+    }
+    .Some(HasteSources {
+        printed: card_set(numbers, sources.printed)?,
+        entering: card_set(numbers, sources.entering)?,
+        pairs,
+    })
+}
+
+priv fn hatch_engine_of(
+    numbers: goldfish.ids.Numbers,
+    given: Option<goldfish.wire.HatchEngine>,
+) -> Option<HatchEngine> fails { Refusal } {
+    let .Some(engine) = given else { return .None }
+    for number in [
+        engine.most_activations,
+        engine.most_hatches,
+        engine.sorcery_outlet_draws,
+        engine.untap_step_activations,
+    ] {
+        whole(number)?
+    }
+    let token_doublers = card_set(numbers, engine.token_doublers)?
+    let doublers = token_doublers.common(token_doublers)
+    if doublers > MOST_DOUBLERS {
+        fail Refusal { message: "tables: $doublers token doublers: what they make of one Egg is past $MOST" }
+    }
+    let entry_eggs: Vec<(goldfish.ids.CardId, u32)> = []
+    for maker in engine.entry_eggs {
+        whole(maker.eggs)?
+        entry_eggs.push((card_at(numbers, maker.card)?, maker.eggs))
+    }
+    .Some(HatchEngine {
+        creatures: card_set(numbers, engine.creatures)?,
+        activation_cost: cost_of(engine.activation_cost, "an Egg")?,
+        most_activations: engine.most_activations,
+        most_hatches: engine.most_hatches,
+        instant_outlets: card_set(numbers, engine.instant_outlets)?,
+        limited_outlets: card_set(numbers, engine.limited_outlets)?,
+        combat_outlets: card_set(numbers, engine.combat_outlets)?,
+        sorcery_outlet: known(numbers, engine.sorcery_outlet)?,
+        sorcery_outlet_cost: cost_of(engine.sorcery_outlet_cost, "an outlet's use")?,
+        sorcery_outlet_draws: engine.sorcery_outlet_draws,
+        entry_eggs,
+        entry_doubler: known(numbers, engine.entry_doubler)?,
+        landfall_eggs: card_set(numbers, engine.landfall_eggs)?,
+        token_doublers,
+        extra_hatches: card_set(numbers, engine.extra_hatches)?,
+        combat_hatches: cards_at(numbers, engine.combat_hatches)?,
+        legendary_doubler: known(numbers, engine.legendary_doubler)?,
+        untapper: known(numbers, engine.untapper)?,
+        untapper_requires: known(numbers, engine.untapper_requires)?,
+        untap_step: known(numbers, engine.untap_step)?,
+        untap_step_activations: engine.untap_step_activations,
+    })
+}
+
+priv fn combat_modifiers_of(
+    numbers: goldfish.ids.Numbers,
+    given: Option<goldfish.wire.CombatModifiers>,
+) -> Option<CombatModifiers> fails { Refusal } {
+    let .Some(modifiers) = given else { return .None }
+    whole(modifiers.most_phases)?
+    whole(modifiers.gate_power)?
+    .Some(CombatModifiers {
+        most_phases: modifiers.most_phases,
+        team_doublers: card_set(numbers, modifiers.team_doublers)?,
+        largest_doublers: card_set(numbers, modifiers.largest_doublers)?,
+        double_strikes: card_set(numbers, modifiers.double_strikes)?,
+        extra_combats: card_set(numbers, modifiers.extra_combats)?,
+        gated_combats: card_set(numbers, modifiers.gated_combats)?,
+        gate_power: modifiers.gate_power,
+        legendary_doubler: known(numbers, modifiers.legendary_doubler)?,
+        paid_combat: known(numbers, modifiers.paid_combat)?,
+        paid_combat_cost: cost_of(modifiers.paid_combat_cost, "a combat")?,
+    })
+}
+
+/// How many permanents a game can have: every card of the deck and the commander.
+pub fn Tables.most_permanents(tables: Tables) -> u64 {
+    tables.decklist.len() + 1
+}
+
+/// The sums that a list or a narrow number holds and no record's figure bounds
+/// (`goldfish_tables.together` says them, with those that a game's own refusal is
+/// for): how many permanents a game can have, how much mana its pool, and the last
+/// turn with what is added to it. A spell is cast at most once a turn, and adds the
+/// mana of every permanent that makes some then.
+priv fn Tables.check_sums(tables: Tables) fails { Refusal } {
+    let mana: u64 = tables.cards.at(tables.commander).makes.len()
+    let on_cast: u64 = tables.cards.at(tables.commander).on_cast.len()
+    for card in tables.decklist { on_cast += tables.cards.at(card).on_cast.len() }
+    at_most(on_cast, "mana that the deck makes as a spell is cast")?
+    at_most(tables.most_permanents(), "cards")?
+    mana += on_cast * tables.most_permanents()
+    let delay: u64 = NO_ATTACK.to_u64()
+    for card in tables.decklist {
+        mana += tables.cards.at(card).makes.len()
+        delay = std.num.max(delay, tables.cards.at(card).mana_delay.to_u64())
+    }
+    delay = std.num.max(delay, tables.cards.at(tables.commander).mana_delay.to_u64())
+    at_most(mana, "mana that the deck makes at once")?
+    at_most(tables.turns.to_u64() + delay, "as the last turn, with what is added to it")?
+}
+
+priv fn at_most(number: u64, of: str) fails { Refusal } {
+    if number > MOST {
+        fail Refusal { message: "tables: $number $of: this port counts to $MOST" }
+    }
+}
+
+/// Refuses a number that the contract does not have.
+priv fn whole(number: u32) fails { Refusal } {
+    if number.to_u64() > MOST {
+        fail Refusal { message: "tables: $number is past $MOST" }
+    }
+}
+
+/// By code point, each once: texts compare by their bytes, whose order in UTF-8 is
+/// the code points' own.
+priv fn in_name_order(cards: Vec<goldfish.wire.Card>) fails { Refusal } {
+    for place in 1..cards.len() {
+        let before: view str = cards[place - 1].name
+        let name: view str = cards[place].name
+        if before >= name {
+            fail Refusal { message: "tables: \"$name\", card $place, is not after \"$before\" in name order" }
+        }
+    }
+}
+
+priv fn card_at(numbers: goldfish.ids.Numbers, number: u64) -> goldfish.ids.CardId fails { Refusal } {
+    let .Some(card) = numbers.mint_card(number) else {
+        fail Refusal { message: "tables: $number is not a place in the cards" }
+    }
+    card
+}
+
+/// The set of a card that the deck need not have.
+priv fn known(numbers: goldfish.ids.Numbers, number: Option<u64>) -> goldfish.ids.CardSet fails { Refusal } {
+    if number is .Some(place) { goldfish.ids.CardSet.of(card_at(numbers, place)?) } else { goldfish.ids.CardSet.new() }
+}
+
+priv fn cards_at(numbers: goldfish.ids.Numbers, places: Vec<u64>) -> Vec<goldfish.ids.CardId> fails { Refusal } {
+    let cards: Vec<goldfish.ids.CardId> = Vec.with_capacity(places.len())
+    for number in places {
+        cards.push(card_at(numbers, number)?)
+    }
+    cards
+}
+
+priv fn card_set(numbers: goldfish.ids.Numbers, places: Vec<u64>) -> goldfish.ids.CardSet fails { Refusal } {
+    let set = goldfish.ids.CardSet.new()
+    for number in places {
+        let card = card_at(numbers, number)?
+        set.insert(card)
+    }
+    set
+}
+
+priv fn colours_of(letters: str) -> Colours fails { Refusal } {
+    let .Some(colours) = Colours.of(letters) else {
+        fail Refusal { message: "tables: \"$letters\" is not of the letters WUBRGC" }
+    }
+    colours
+}
+
+priv fn cost_of(given: goldfish.wire.Cost, name: str) -> Cost fails { Refusal } {
+    let pips: [u32; 7] = [given.W, given.U, given.B, given.R, given.G, given.C, given.RG.unwrap_or(0)]
+    // Eight numbers of 32 bits.
+    let total = given.generic.to_u64()
+    let most: u32 = 0
+    for pip in pips {
+        total += pip.to_u64()
+        most = std.num.max(most, pip)
+    }
+    if total > MOST {
+        fail Refusal { message: "tables: a cost of $total mana, past $MOST: $name" }
+    }
+    if most > MOST_PIPS {       // the trace writes each symbol
+        fail Refusal { message: "tables: a cost of $most symbols of one kind, past $MOST_PIPS: $name" }
+    }
+    Cost { generic: given.generic, pips, total: total.to_u32() }
+}
+
+priv fn assembly_line_of(
+    numbers: goldfish.ids.Numbers,
+    given: goldfish.wire.AssemblyLine,
+) -> AssemblyLine fails { Refusal } {
+    let slots: Vec<Slot> = []
+    for members in given.slots {
+        slots.push(Slot { members: card_set(numbers, members)?, fetches: [], tutors: goldfish.ids.CardSet.new() })
+    }
+    if given.fetches is .Some(by_slot) {
+        if by_slot.len() != slots.len() {
+            fail Refusal { message: "tables: fetches for ${by_slot.len()} slots of a line of ${slots.len()}" }
+        }
+        for place in 0..slots.len() {
+            for fetch in by_slot[place] {
+                let tutor = card_at(numbers, fetch.tutor)?
+                slots[place].tutors.insert(tutor)
+                slots[place].fetches.push(Fetch {
+                    tutor,
+                    member: card_at(numbers, fetch.member)?,
+                    cost: cost_of(fetch.cost, "a tutor's use")?,
+                })
+            }
+        }
+    }
+    AssemblyLine { slots }
+}
+
+priv fn combo_line_of(numbers: goldfish.ids.Numbers, given: goldfish.wire.ComboLine) -> ComboLine fails { Refusal } {
+    let pieces: Vec<Piece> = []
+    let cards = goldfish.ids.CardSet.new()
+    let from_hand = goldfish.ids.CardSet.new()
+    for piece in given.pieces {
+        let card = card_at(numbers, piece.card)?
+        cards.insert(card)
+        if piece.cast_from_hand { from_hand.insert(card) }
+        let supplies: Vec<Supply> = []
+        let tutors = goldfish.ids.CardSet.new()
+        let recursions = goldfish.ids.CardSet.new()
+        for supply in piece.supplies {
+            let card = card_at(numbers, supply.card)?
+            match goldfish.wire.Role.of(supply.role)? {
+                .Tutor => tutors.insert(card),
+                .Recursion => recursions.insert(card),
+            }
+            supplies.push(Supply {
+                card: card_at(numbers, supply.card)?,
+                role: goldfish.wire.Role.of(supply.role)?,
+                cost: cost_of(supply.cost, "a piece's supply")?,
+            })
+        }
+        pieces.push(Piece {
+            card,
+            cost: cost_of(piece.cost, "a piece")?,
+            supplies,
+            tutors,
+            recursions,
+        })
+    }
+    let haste_equip: Vec<Haste> = []
+    if given.haste_equip is .Some(equipment) { haste_equip = hastes_of(numbers, equipment)? }
+    ComboLine {
+        pieces,
+        cards,
+        from_hand,
+        ready: cards_at(numbers, given.ready)?,
+        haste_static: cards_at(numbers, given.haste_static)?,
+        haste_equip,
+        haste_instants: hastes_of(numbers, given.haste_instants)?,
+    }
+}
+
+priv fn hastes_of(numbers: goldfish.ids.Numbers, given: Vec<goldfish.wire.Haste>) -> Vec<Haste> fails { Refusal } {
+    let hastes: Vec<Haste> = []
+    for each in given {
+        hastes.push(Haste { card: card_at(numbers, each.card)?, cost: cost_of(each.cost, "haste")? })
+    }
+    hastes
+}
+
+priv fn card_of(given: goldfish.wire.Card, convoke: bool) -> Card fails { Refusal } {
+    for number in [given.mana_value, given.mana_delay, given.draws, given.impact, given.combat] {
+        whole(number)?
+    }
+    let entry: Option<Entry> = match given.entry {
+        .None => .None,
+        .Some(.Untapped) => .Some(.Untapped),
+        .Some(.Tapped) => .Some(.Tapped),
+        .Some(.NeedsLegendaryCreature) => .Some(.NeedsLegendaryCreature),
+        .Some(.NeedsLandType { types }) => .Some(.NeedsLandType(LandTypes.of(types)?)),
+        .Some(.OtherLandsAtMost { lands }) => {
+            whole(lands)?
+            .Some(.OtherLandsAtMost(lands))
+        },
+    }
+    if (given.is_land || given.library_land) && entry is .None {
+        fail Refusal { message: "tables: how does ${given.name}, a land, enter?" }
+    }
+    let search: Option<LandSearch> = .None
+    if given.search is .Some(found) {
+        whole(found.to_battlefield)?
+        whole(found.to_hand)?
+        search = .Some(LandSearch {
+            to_battlefield: found.to_battlefield,
+            to_hand: found.to_hand,
+            basic_only: found.basic_only,
+            types: LandTypes.of(found.types)?,
+            enters_tapped: found.enters_tapped,
+        })
+    }
+    let makes: Vec<Colours> = []
+    let makes_any = Colours.none()
+    for letters in given.makes {
+        let mana = colours_of(letters)?
+        makes.push(mana)
+        makes_any = makes_any.with(mana)
+    }
+    Card {
+        mana_value: given.mana_value,
+        cost: cost_of(given.cost, given.name)?,
+        colours: colours_of(given.colours)?,
+        is_land: given.is_land,
+        is_permanent: given.is_permanent,
+        is_creature: given.is_creature,
+        is_legendary: given.is_legendary,
+        is_interaction: given.is_interaction,
+        is_threat: given.is_threat,
+        is_draw: given.is_draw,
+        makes,
+        mana_delay: given.mana_delay,
+        taps_for_mana: given.taps_for_mana,
+        vigilance: given.vigilance,
+        enters_tapped: given.enters_tapped,
+        entry,
+        land_types: LandTypes.of(given.land_types)?,
+        library_land: given.library_land,
+        library_basic: given.library_basic,
+        library_types: LandTypes.of(given.library_types)?,
+        search,
+        draws: given.draws,
+        impact: given.impact,
+        combat: given.combat,
+        tap_used: given.tap_used,
+        reserved: given.reserved,
+        mulligan_keep: given.mulligan_keep,
+        line_member: given.line_member,
+        early: given.early,
+        convoke,
+        makes_any,
+        on_cast: [],
+        copying: Copying { is_spell: false, is_copied: false, is_creature: false, tokens: 0 },
+        crack: .None,
+        reserve: false,
+        devotion: .None,
+        symbols: [],
+        power: 0,
+        costs_less_by_power: false,
+    }
+}

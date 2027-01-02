@@ -1,0 +1,276 @@
+/// What it costs to complete a line of the deck now: a combo that wins
+/// (`combo_line_costs`) and one whose assembly is watched (`assembly_tutor_cost`). Both
+/// give the costs of the cheapest ways to supply what is missing; the pool is asked for
+/// them elsewhere.
+namespace goldfish
+
+/// The zones of a game as a check reads them. With a spell being cast, as they will
+/// stand once it is on the battlefield (`gate_costs`). Read once for all the lines that
+/// are priced together.
+pub struct Zones {
+    priv hand: goldfish.ids.CardSet
+    /// Every permanent's card, and the lands left out.
+    priv out: goldfish.ids.CardSet
+    /// Kept, as the next, for a combo line only: an assembly line reads neither.
+    priv out_as_spell: goldfish.ids.CardSet
+    /// Of those that are no land: whose latest copy has been out since the turn began.
+    priv settled: goldfish.ids.CardSet
+}
+
+pub fn Zones.of(
+    board: Board,
+    hand: Vec<goldfish.ids.CardId>,
+    cast: Option<goldfish.ids.CardId>,
+    turn: u32,
+    for_combo: bool,
+) -> Zones {
+    let zones = Zones {
+        hand: goldfish.ids.CardSet.new(),
+        out: goldfish.ids.CardSet.new(),
+        out_as_spell: goldfish.ids.CardSet.new(),
+        settled: goldfish.ids.CardSet.new(),
+    }
+    let leaving = cast
+    for card in hand {
+        // The first copy of the spell leaves.
+        if leaving == .Some(card) {
+            leaving = .None
+        } else {
+            zones.hand.insert(card)
+        }
+    }
+    for permanent in board.permanents {
+        zones.out.insert(permanent.card)
+        if permanent.kind is .Land || !for_combo { continue }
+        zones.out_as_spell.insert(permanent.card)
+        if permanent.entered < turn {
+            zones.settled.insert(permanent.card)
+        } else {
+            zones.settled.remove(permanent.card)
+        }
+    }
+    if cast is .Some(spell) {
+        zones.out.insert(spell)
+        zones.out_as_spell.insert(spell)
+        zones.settled.remove(spell)
+    }
+    zones
+}
+
+/// One way to have one thing that a line lacks: its cost, and the card that it takes, of
+/// the hand or an Equipment that is out, which can help one thing only.
+@derive(Copy)
+priv struct Way {
+    cost: Cost
+    card: Option<goldfish.ids.CardId>
+}
+
+/// The lists of a check, kept from one to the next for their buffers.
+pub struct Lacking {
+    /// The ways to have each thing that lacks, after those of the one before.
+    priv ways: Vec<Way>
+    /// Where each thing's end.
+    priv ends: Vec<u64>
+    /// The slots of the line that nothing fills.
+    priv open: Vec<u64>
+}
+
+pub fn Lacking.new() -> Lacking {
+    Lacking { ways: [], ends: [], open: [] }
+}
+
+priv fn Lacking.clear(mut lacking: Lacking) {
+    lacking.ways.clear()
+    lacking.ends.clear()
+}
+
+/// Where the ways of thing `index` start.
+priv fn Lacking.start(lacking: Lacking, index: u64) -> u64 {
+    if index == 0 { 0 } else { lacking.ends[index - 1] }
+}
+
+/// The ways added since the last call are those of one more thing: put in order of what
+/// they cost, among equals as they were added. False when there are none.
+priv fn Lacking.close(mut lacking: Lacking) -> bool {
+    let from = lacking.start(lacking.ends.len())
+    if from == lacking.ways.len() { return false }
+    let added = lacking.ways.slice_mut(from, lacking.ways.len())
+    added.sort_by { a, b => a.cost.total.cmp(b.cost.total) }
+    lacking.ends.push(lacking.ways.len())
+    true
+}
+
+/// Adds the costs of every way to have all that lacks beside `fixed`, but for those that
+/// another is within in every kind of mana, in the order they are found
+/// (`payable_assignments`); where nothing lacks there is one way, and none is looked for.
+priv fn Lacking.cheapest(lacking: Lacking, fixed: Cost, mut costs: Vec<Cost>, mut trace: Trace) {
+    if lacking.ends.is_empty() {
+        costs.push(fixed)
+        return
+    }
+    let from = costs.len()
+    lacking.try_from(0, goldfish.ids.CardSet.new(), fixed, from, mut costs, mut trace)
+}
+
+/// `used`: the cards that the ways taken so far use; `cost`: what they cost, and what is
+/// fixed. The costs kept so far are those of `costs` from `from` on. It calls itself once
+/// for each thing that lacks.
+priv fn Lacking.try_from(
+    lacking: Lacking,
+    index: u64,
+    used: goldfish.ids.CardSet,
+    cost: Cost,
+    from: u64,
+    mut costs: Vec<Cost>,
+    mut trace: Trace,
+) {
+    trace.searches.ways_tried += 1
+    for place in from..costs.len() {
+        if costs[place].is_within(cost) { return }
+    }
+    if index == lacking.ends.len() {
+        let left = from
+        for place in from..costs.len() {
+            let other = costs[place]
+            if cost.is_within(other) { continue }
+            costs[left] = other
+            left += 1
+        }
+        costs.truncate(left)
+        costs.push(cost)
+        return
+    }
+    for place in lacking.start(index)..lacking.ends[index] {
+        let way = lacking.ways[place]
+        let now = used
+        if way.card is .Some(card) {
+            if used.contains(card) { continue }
+            now.insert(card)
+        }
+        lacking.try_from(index + 1, now, cost.plus(way.cost), from, mut costs, mut trace)
+    }
+}
+
+/// Adds to `costs` what completes each combo line this turn: nothing for a line that
+/// cannot be.
+pub fn combo_costs(
+    tables: Tables,
+    zones: Zones,
+    library: Library,
+    mut lacking: Lacking,
+    mut costs: Vec<Cost>,
+    mut trace: Trace,
+) {
+    for line in tables.combo_lines {
+        // One is out that has to be cast.
+        if line.from_hand.meets(zones.out_as_spell) { continue }
+        lacking.clear()
+        if line.add_haste(zones, mut lacking) && line.add_supplies(tables, zones, library, mut lacking, mut trace) {
+            lacking.cheapest(line.in_hand(zones), mut costs, mut trace)
+        }
+    }
+}
+
+/// What the pieces in the hand cost that are not out.
+priv fn ComboLine.in_hand(line: ComboLine, zones: Zones) -> Cost {
+    let to_cast = line.cards.among(zones.hand).without(zones.out_as_spell)
+    let cost = Cost.nothing()
+    for piece in line.pieces {
+        if to_cast.contains(piece.card) { cost = cost.plus(piece.cost) }
+    }
+    cost
+}
+
+/// A haste source for each piece that has to be ready and is not: false where there is
+/// none.
+priv fn ComboLine.add_haste(line: ComboLine, zones: Zones, mut lacking: Lacking) -> bool {
+    for piece in line.ready {
+        if zones.settled.contains(piece) { continue }
+        for card in line.haste_static {
+            if zones.out_as_spell.contains(card) { lacking.ways.push(Way { cost: Cost.nothing(), card: .None }) }
+        }
+        for equipment in line.haste_equip {
+            if zones.out_as_spell.contains(equipment.card) {
+                lacking.ways.push(Way { cost: equipment.cost, card: .Some(equipment.card) })
+            }
+        }
+        for instant in line.haste_instants {
+            if zones.hand.contains(instant.card) {
+                lacking.ways.push(Way { cost: instant.cost, card: .Some(instant.card) })
+            }
+        }
+        if !lacking.close() { return false }
+    }
+    true
+}
+
+/// A supply for each piece that is neither out nor in the hand: false where there is none.
+priv fn ComboLine.add_supplies(
+    line: ComboLine,
+    tables: Tables,
+    zones: Zones,
+    library: Library,
+    mut lacking: Lacking,
+    mut trace: Trace,
+) -> bool {
+    // Where every one of them is (`card_zone`), before any is looked for: in the library;
+    // out as a land, or the commander in the command zone, and nothing brings it; and in
+    // no zone that the game tracks, which is taken for the graveyard.
+    let missing = line.cards.without(zones.out_as_spell).without(zones.hand)
+    trace.searches.zones += missing.len()
+    let in_library = missing.among(library.held())
+    let gone = missing.without(in_library).without(zones.out)
+    gone.remove(tables.commander)
+    for piece in line.pieces {
+        if !missing.contains(piece.card) { continue }
+        let (role, suppliers) = if in_library.contains(piece.card) {
+            (goldfish.wire.Role.Tutor, piece.tutors)
+        } else if gone.contains(piece.card) {
+            (goldfish.wire.Role.Recursion, piece.recursions)
+        } else {
+            return false
+        }
+        // For most pieces none is in the hand: then no supply is looked at.
+        if !suppliers.meets(zones.hand) { return false }
+        for supply in piece.supplies {
+            if supply.role == role && zones.hand.contains(supply.card) {
+                lacking.ways.push(Way { cost: supply.cost, card: .Some(supply.card) })
+            }
+        }
+        if !lacking.close() { return false }
+    }
+    true
+}
+
+/// Adds to `costs` what fills the open slots of an assembly line by tutors: a cost of
+/// nothing where none is open, and no cost where one cannot be filled.
+pub fn assembly_costs(
+    line: AssemblyLine,
+    zones: Zones,
+    library: Library,
+    mut lacking: Lacking,
+    mut costs: Vec<Cost>,
+    mut trace: Trace,
+) {
+    lacking.clear()
+    // Python asks every slot whether it is open, and then looks for tutors for each.
+    lacking.open.clear()
+    for place in 0..line.slots.len() {
+        trace.searches.slots += 1
+        let members = line.slots[place].members
+        if !members.meets(zones.hand) && !members.meets(zones.out) {
+            lacking.open.push(place)
+        }
+    }
+    for index in 0..lacking.open.len() {
+        let slot = line.slots[lacking.open[index]]
+        if !slot.tutors.meets(zones.hand) { return }
+        for fetch in slot.fetches {
+            if zones.hand.contains(fetch.tutor) && library.held().contains(fetch.member) {
+                lacking.ways.push(Way { cost: fetch.cost, card: .Some(fetch.tutor) })
+            }
+        }
+        if !lacking.close() { return }
+    }
+    lacking.cheapest(Cost.nothing(), mut costs, mut trace)
+}

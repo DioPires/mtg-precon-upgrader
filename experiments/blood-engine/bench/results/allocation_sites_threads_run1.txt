@@ -1,0 +1,268 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/req.py $WORK/sites.sh zsh $WORK/sites.sh experiments/blood-engine/engine-1b 10 $WORK/reqs/anvil-chorus-1-chunks.json $WORK/reqs/anvil-chorus-4-chunks.json $WORK/reqs/anvil-chorus-16-chunks.json $WORK/reqs/zada-hedron-grinder-1-chunks.json $WORK/reqs/zada-hedron-grinder-4-chunks.json $WORK/reqs/zada-hedron-grinder-16-chunks.json $WORK/reqs/broodfire-hatchery-1-chunks.json $WORK/reqs/broodfire-hatchery-4-chunks.json $WORK/reqs/broodfire-hatchery-16-chunks.json
+Settings: `blood profile mana.main --alloc` of the threads source (acf305fb) with the request read from a file, not --lto thin; 100,000 games a deck as 1, 4 and 16 chunks (requests written by req.py), BLOOD_THREADS=1 and 16; the ten largest sites. The scripts are below. Personal paths stripped.
+--- output
+Tue Dec 29 17:22:32 UTC 2026
+load averages: 8.31 9.70 14.69
+--- req.py
+import sys; sys.path[:0]=["experiments/blood-engine/adapter","experiments/blood-engine/bench"]
+import run,compare,wire
+deck,games,chunks,mode,out=sys.argv[1:]
+cs=compare.blood_chunks(run,int(games)) if chunks=="16" else None
+if cs is None:
+    n=int(chunks); cs=[wire.Chunk(games=int(games)//n,deals=wire.Seeded(seed=compare.BLOOD_SEED+i)) for i in range(n)]
+open(out,"w").write(wire.encode(wire.build_request(*run.load(deck),cs,mode)))
+--- sites.sh
+# sites.sh SOURCE LIMIT REQUEST...: blood profile --alloc of a copy of SOURCE that reads its request from the file named by its argument.
+# (blood profile gives the program no stdin.) It writes no timer lines. The sites are those of all threads together.
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+work=$(mktemp -d "$T_DIR/sites.XXXXXX") limit=$2; cp $1/*.blood "$work"; shift 2
+cd "$work"
+sed -i '' -e 's/needs { std.sys.Stdio, std.sys.Env } {/needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } {/' \
+    -e 's/std.sys.Stdio.read_all_bytes(std.u64.MAX)?/std.sys.Fs.read(std.os.args()[0])?/' \
+    -e 's/    std.sys.Stdio.eprintln("chunk $index loop_ns ${played.loop_ns}")/    let _ = played.loop_ns/' main.blood
+sed -i '' 's/caps: \[.Stdio, .Env/caps: [.Stdio, .Fs, .Env/' package.blood
+for request in "$@"; do
+    for threads in ${=THREADS_ASKED}; do
+        echo "== $(basename "$request" .json), BLOOD_THREADS=$threads"
+        BLOOD_THREADS=$threads ~/.blood/bin/blood profile mana.main --alloc --limit $limit --runs 2 --no-checksum -- "$request" 2>&1 |
+            sed -n -e '/^error/,$p' -e '/^ALLOC:/,/^STATIC/p' | sed -e '/^STATIC/d' -e "s#[^ (]*$(basename "$work")/##g"
+    done
+done
+--- run
+== anvil-chorus-1-chunks, BLOOD_THREADS=1
+ALLOC: allocs 1.8K  bytes 46.7MiB (27518.3 B/alloc)  buf-copies 72  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  28.6MiB  4x  elem=122B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:535)  <- mana_engine_mana.ManaEngine.run_simulation
+  12.0MiB  2x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  3.8MiB  4x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  1.2MiB  1x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.3KiB  1x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  47.4KiB  18x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  43.0KiB  580x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  35.0KiB  6x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  26.8KiB  1x  elem=1B  std.bytes.Bytes.with_capacity (std/bytes.blood:46)  <- std.read_to_end
+== anvil-chorus-1-chunks, BLOOD_THREADS=16
+ALLOC: allocs 1.8K  bytes 46.7MiB (27273.4 B/alloc)  buf-copies 72  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  28.6MiB  4x  elem=122B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:535)  <- mana_engine_mana.ManaEngine.run_simulation
+  12.0MiB  2x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  3.8MiB  4x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  1.2MiB  1x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.3KiB  1x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  47.4KiB  18x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  43.0KiB  580x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  35.0KiB  6x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  26.8KiB  1x  elem=1B  std.bytes.Bytes.with_capacity (std/bytes.blood:46)  <- std.read_to_end
+== anvil-chorus-4-chunks, BLOOD_THREADS=1
+ALLOC: allocs 3.0K  bytes 44.7MiB (15581.9 B/alloc)  buf-copies 72  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  22.9MiB  8x  elem=122B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:535)  <- mana_engine_mana.ManaEngine.run_simulation
+  15.8MiB  24x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  4.7MiB  4x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.3KiB  4x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  88.7KiB  24x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  82.7KiB  24x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  47.4KiB  18x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  43.0KiB  580x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  35.0KiB  6x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+== anvil-chorus-4-chunks, BLOOD_THREADS=16
+ALLOC: allocs 3.0K  bytes 44.7MiB (15499.7 B/alloc)  buf-copies 72  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  22.9MiB  8x  elem=122B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:535)  <- mana_engine_mana.ManaEngine.run_simulation
+  15.8MiB  24x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  4.7MiB  4x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.3KiB  4x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  88.7KiB  24x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  82.7KiB  24x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  47.4KiB  18x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  43.0KiB  580x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  35.0KiB  6x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+== anvil-chorus-16-chunks, BLOOD_THREADS=1
+ALLOC: allocs 7.9K  bytes 29.7MiB (3949.3 B/alloc)  buf-copies 72  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  15.8MiB  96x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  11.6MiB  16x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.4KiB  16x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  354.8KiB  96x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  125.8KiB  947x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+  65.7KiB  934x  elem=16B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.symbols_of
+  65.5KiB  931x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  64.1KiB  16x  elem=928B  mana-engine:mana.play (main.blood:123)  <- mana_engine_mana.play
+  60.6KiB  969x  elem=4B  std.map_init_first_index (std/map.blood:153)
+== anvil-chorus-16-chunks, BLOOD_THREADS=16
+ALLOC: allocs 7.9K  bytes 29.7MiB (3941.4 B/alloc)  buf-copies 72  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  15.8MiB  96x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  11.6MiB  16x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.4KiB  16x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  354.8KiB  96x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  125.8KiB  947x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+  65.7KiB  934x  elem=16B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.symbols_of
+  65.5KiB  931x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  64.1KiB  16x  elem=928B  mana-engine:mana.play (main.blood:123)  <- mana_engine_mana.play
+  60.6KiB  969x  elem=4B  std.map_init_first_index (std/map.blood:153)
+== zada-hedron-grinder-1-chunks, BLOOD_THREADS=1
+ALLOC: allocs 1.8K  bytes 46.7MiB (27165.6 B/alloc)  buf-copies 75  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  28.6MiB  4x  elem=122B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:535)  <- mana_engine_mana.ManaEngine.run_simulation
+  12.0MiB  2x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  3.8MiB  4x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  1.2MiB  1x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.3KiB  1x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  47.4KiB  18x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  45.4KiB  612x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  35.0KiB  6x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  26.1KiB  1x  elem=1B  std.bytes.Bytes.with_capacity (std/bytes.blood:46)  <- std.read_to_end
+== zada-hedron-grinder-1-chunks, BLOOD_THREADS=16
+ALLOC: allocs 1.8K  bytes 46.7MiB (26927.0 B/alloc)  buf-copies 75  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  28.6MiB  4x  elem=122B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:535)  <- mana_engine_mana.ManaEngine.run_simulation
+  12.0MiB  2x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  3.8MiB  4x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  1.2MiB  1x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.3KiB  1x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  47.4KiB  18x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  45.4KiB  612x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  35.0KiB  6x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  26.1KiB  1x  elem=1B  std.bytes.Bytes.with_capacity (std/bytes.blood:46)  <- std.read_to_end
+== zada-hedron-grinder-4-chunks, BLOOD_THREADS=1
+ALLOC: allocs 3.2K  bytes 44.7MiB (14429.9 B/alloc)  buf-copies 75  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  22.9MiB  8x  elem=122B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:535)  <- mana_engine_mana.ManaEngine.run_simulation
+  15.8MiB  24x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  4.7MiB  4x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.3KiB  4x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  88.7KiB  24x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  82.7KiB  24x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  47.4KiB  18x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  45.4KiB  612x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  38.1KiB  287x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+== zada-hedron-grinder-4-chunks, BLOOD_THREADS=16
+ALLOC: allocs 3.3K  bytes 44.7MiB (14359.4 B/alloc)  buf-copies 75  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  22.9MiB  8x  elem=122B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:535)  <- mana_engine_mana.ManaEngine.run_simulation
+  15.8MiB  24x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  4.7MiB  4x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.3KiB  4x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  88.7KiB  24x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  82.7KiB  24x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  47.4KiB  18x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  45.4KiB  612x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  38.1KiB  287x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+== zada-hedron-grinder-16-chunks, BLOOD_THREADS=1
+ALLOC: allocs 9.0K  bytes 29.7MiB (3473.6 B/alloc)  buf-copies 75  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  15.8MiB  96x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  11.6MiB  16x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.4KiB  16x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  354.8KiB  96x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  151.3KiB  1139x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+  79.0KiB  1124x  elem=16B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.symbols_of
+  78.9KiB  1122x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  72.3KiB  1156x  elem=4B  std.map_init_first_index (std/map.blood:153)
+  64.1KiB  16x  elem=928B  mana-engine:mana.play (main.blood:123)  <- mana_engine_mana.play
+== zada-hedron-grinder-16-chunks, BLOOD_THREADS=16
+ALLOC: allocs 9.0K  bytes 29.7MiB (3467.5 B/alloc)  buf-copies 75  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  15.8MiB  96x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  11.6MiB  16x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.4KiB  16x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  354.8KiB  96x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  151.3KiB  1139x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+  79.0KiB  1124x  elem=16B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.symbols_of
+  78.9KiB  1122x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  72.3KiB  1156x  elem=4B  std.map_init_first_index (std/map.blood:153)
+  64.1KiB  16x  elem=928B  mana-engine:mana.play (main.blood:123)  <- mana_engine_mana.play
+== broodfire-hatchery-1-chunks, BLOOD_THREADS=1
+ALLOC: allocs 2.0K  bytes 62.8MiB (32884.4 B/alloc)  buf-copies 84  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  28.6MiB  4x  elem=122B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:535)  <- mana_engine_mana.ManaEngine.run_simulation
+  28.0MiB  3x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  3.8MiB  4x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  1.2MiB  1x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.3KiB  1x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  52.0KiB  700x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  47.4KiB  18x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  35.0KiB  6x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  31.1KiB  1x  elem=1B  std.bytes.Bytes.with_capacity (std/bytes.blood:46)  <- std.read_to_end
+== broodfire-hatchery-1-chunks, BLOOD_THREADS=16
+ALLOC: allocs 2.0K  bytes 62.8MiB (32623.9 B/alloc)  buf-copies 84  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  28.6MiB  4x  elem=122B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:535)  <- mana_engine_mana.ManaEngine.run_simulation
+  28.0MiB  3x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  3.8MiB  4x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  1.2MiB  1x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.3KiB  1x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  52.0KiB  700x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  47.4KiB  18x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+  35.0KiB  6x  elem=136B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  31.1KiB  1x  elem=1B  std.bytes.Bytes.with_capacity (std/bytes.blood:46)  <- std.read_to_end
+== broodfire-hatchery-4-chunks, BLOOD_THREADS=1
+ALLOC: allocs 3.4K  bytes 60.8MiB (18735.9 B/alloc)  buf-copies 84  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  22.9MiB  8x  elem=122B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:535)  <- mana_engine_mana.ManaEngine.run_simulation
+  16.0MiB  4x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  15.8MiB  24x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  4.7MiB  4x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.3KiB  4x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  88.7KiB  24x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  82.7KiB  24x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  52.0KiB  700x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  47.4KiB  18x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+== broodfire-hatchery-4-chunks, BLOOD_THREADS=16
+ALLOC: allocs 3.4K  bytes 60.8MiB (18648.3 B/alloc)  buf-copies 84  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  22.9MiB  8x  elem=122B  mana-engine:mana.ManaEngine.run_simulation (engine.blood:535)  <- mana_engine_mana.ManaEngine.run_simulation
+  16.0MiB  4x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)
+  15.8MiB  24x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  4.7MiB  4x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.3KiB  4x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  88.7KiB  24x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  82.7KiB  24x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  52.0KiB  700x  elem=1B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  47.4KiB  18x  elem=64B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  45.5KiB  6x  elem=184B  std.Vec.push (std/vec.blood:247)  <- std.Json_for_Vec_720b6397a6265849deefb60339290aa7fd6b7e6394a567f  [via mana_engine_mana.wire.Json_for_Request_99fbea76e2abcb8836aea2488]
+== broodfire-hatchery-16-chunks, BLOOD_THREADS=1
+ALLOC: allocs 8.9K  bytes 45.8MiB (5361.1 B/alloc)  buf-copies 84  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  31.8MiB  112x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  11.6MiB  16x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.4KiB  16x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  354.8KiB  96x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  138.5KiB  1043x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+  76.7KiB  1062x  elem=16B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.symbols_of
+  72.2KiB  1027x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  68.6KiB  1098x  elem=4B  std.map_init_first_index (std/map.blood:153)
+  64.1KiB  16x  elem=928B  mana-engine:mana.play (main.blood:123)  <- mana_engine_mana.play
+== broodfire-hatchery-16-chunks, BLOOD_THREADS=16
+ALLOC: allocs 9.0K  bytes 45.8MiB (5351.7 B/alloc)  buf-copies 84  runtime-sites=10  static-relocs=10
+RUNTIME ALLOC SITES (10):
+  31.8MiB  112x  elem=1B  std.bytes.Bytes.grow (std/bytes.blood:198)  <- std.bytes.Bytes.reserve
+  11.6MiB  16x  elem=122B  mana-engine:mana.Record.new (record.blood:93)  <- mana_engine_mana.Record.new
+  781.4KiB  16x  elem=8B  mana-engine:mana.Record.write (record.blood:148)  <- mana_engine_mana.Record.write
+  354.8KiB  96x  elem=88B  std.Vec.push (std/vec.blood:247)  <- mana.ids.Names.table
+  330.8KiB  96x  elem=80B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.ids.Names.table_01de5f6c746b4f0c818f6ad9909a0de
+  138.5KiB  1043x  elem=8B  std.map_init_first_row (std/map.blood:144)  <- std.map_init_first_row_41a2e662dcce38a222fb84a0e992b6714020d2051
+  76.7KiB  1062x  elem=16B  std.Vec.push (std/vec.blood:247)  <- mana_engine_mana.symbols_of
+  72.2KiB  1027x  elem=4B  std.map_init_first_index (std/map.blood:159)  <- std.Map.put_slow_73ac35929003ebd0a8472a5b38057ab9acdce73f679b7e9  [via mana_engine_mana.ManaDeck.parse_mana_cost]
+  68.6KiB  1098x  elem=4B  std.map_init_first_index (std/map.blood:153)
+  64.1KiB  16x  elem=928B  mana-engine:mana.play (main.blood:123)  <- mana_engine_mana.play
+exit 0
+Tue Dec 29 17:24:30 UTC 2026
+load averages: 12.51 11.09 14.62

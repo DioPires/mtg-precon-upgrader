@@ -1,0 +1,396 @@
+/// The battlefield: the one place that gives a permanent its id, finds it by it, is gone
+/// through for the permanents that are out, and lets one leave (`Board.leave_last`).
+///
+/// Python's record of a permanent has keys that are there only at need. Those whose
+/// value no table of this port can move have no field here, since the adapter refuses
+/// what would: `manaLastTurn`, `onceSpent`, `manaOnce`, `manaBoard`, `manaLandfall`,
+/// `xPaid`, `landEngineTrigger`. `manaAtoms` and `manaOnCast` are the card's own `makes`
+/// and `on_cast`.
+namespace goldfish.ids
+
+/// The permanents that have entered in a game, counted. Its functions are this file's
+/// alone, which the compiler holds, so the board is what gives ids. No `Copy`: two
+/// would give one id twice (blood-lint.json keeps it so).
+pub struct Entries {
+    priv next: u32
+}
+
+priv fn Entries.none() -> Entries {
+    Entries { next: 0 }
+}
+
+/// The id of the permanent that enters now. A game has at most `most` of them, which is
+/// what the tables by permanent grow to: one more says that a game went on from the ids
+/// of the one before.
+priv fn Entries.mint_permanent(mut entries: Entries, most: u64) -> PermanentId {
+    assert entries.next.to_u64() < most
+    let id = PermanentId { raw: entries.next }
+    entries.next += 1
+    id
+}
+
+namespace goldfish
+
+/// What the record counts a permanent as.
+@derive(Copy, Eq)
+pub enum Kind {
+    Land
+    /// A mana source that was cast.
+    Ramp
+    Spell
+}
+
+@derive(Copy)
+pub struct Permanent {
+    pub id: goldfish.ids.PermanentId
+    pub card: goldfish.ids.CardId
+    pub kind: Kind
+    /// The turn it entered in (`enteredTurn`).
+    pub entered: u32
+    /// The first turn it makes mana in (`manaActiveTurn`). Of 32 bits, as the next
+    /// is: `Tables.of` holds the last turn and what is added to it below 2^31.
+    pub mana_from: u32
+    /// The first turn it attacks in (`combatReadyTurn`).
+    pub attacks_from: u32
+    pub impact: u32
+    pub combat: u32
+    pub is_threat: bool
+    pub tapped: bool
+    /// How many combats had begun in the turn it entered in, where that was in combat:
+    /// one more than Python's `combatEntryPhase`, and 0 where it has none.
+    pub combats_missed: u32
+}
+
+/// Whether the two are equal as Python compares its records of them: another copy of the
+/// card with the same turns, the same combat, tapped or not as this one.
+pub fn Permanent.is_as(permanent: Permanent, other: Permanent) -> bool {
+    permanent.card == other.card
+        && permanent.kind == other.kind
+        && permanent.entered == other.entered
+        && permanent.mana_from == other.mana_from
+        && permanent.attacks_from == other.attacks_from
+        && permanent.combat == other.combat
+        && permanent.tapped == other.tapped
+        && permanent.combats_missed == other.combats_missed
+}
+
+/// Whether the attack test counts it (`ready_attackers`): tapped or not.
+pub fn Permanent.is_ready(permanent: Permanent, turn: u32) -> bool {
+    permanent.combat > 0 && permanent.attacks_from <= turn
+}
+
+pub struct Board {
+    /// In the order they entered.
+    pub permanents: Vec<Permanent>
+    priv entries: goldfish.ids.Entries
+    /// By permanent, its place in `permanents`: `Board.enter` alone writes it. Of one that
+    /// has left it says nothing, and `Board.place` refuses it.
+    priv places: goldfish.ids.PermanentTable<u32>
+}
+
+pub fn Board.new() -> Board {
+    Board {
+        permanents: [],
+        entries: goldfish.ids.Entries.none(),
+        places: goldfish.ids.PermanentTable.new(0),
+    }
+}
+
+pub fn Board.clear(mut board: Board) {
+    board.permanents.clear()
+    board.entries = goldfish.ids.Entries.none()
+}
+
+priv fn Board.place(board: Board, id: goldfish.ids.PermanentId) -> u64 {
+    let place = board.places.at(id).to_u64()
+    assert board.permanents[place].id == id     // it is out
+    place
+}
+
+pub fn Board.at(board: Board, id: goldfish.ids.PermanentId) -> Permanent {
+    board.permanents[board.place(id)]
+}
+
+pub fn Board.tap(mut board: Board, id: goldfish.ids.PermanentId) {
+    let place = board.place(id)
+    board.permanents[place].tapped = true
+}
+
+pub fn Board.untap(mut board: Board, id: goldfish.ids.PermanentId) {
+    let place = board.place(id)
+    board.permanents[place].tapped = false
+}
+
+/// Puts so many +1/+1 counters on it (`creature_entry_triggers`): the adapter's
+/// `strongest` bounds what one can have.
+pub fn Board.grow(mut board: Board, id: goldfish.ids.PermanentId, counters: u32) {
+    let place = board.place(id)
+    board.permanents[place].combat += counters
+}
+
+/// The card that entered last attacks from the turn on, if it attacks at all
+/// (`set_entry_ready_turn`).
+pub fn Board.make_ready(mut board: Board, card: goldfish.ids.CardId, turn: u32, mut trace: Trace) {
+    trace.searches.made_ready += 1
+    let .Some(place) = board.latest(card) else { return }
+    let permanent = board.permanents[place]
+    if permanent.combat == 0 { return }
+    board.permanents[place].attacks_from = std.num.min(permanent.attacks_from, turn)
+}
+
+/// The card that entered last did so in the combat numbered `phase` (`mark_combat_entry`).
+pub fn Board.mark_combat(mut board: Board, card: goldfish.ids.CardId, phase: u32, mut trace: Trace) {
+    trace.searches.combats_marked += 1
+    let .Some(place) = board.latest(card) else { return }
+    board.permanents[place].combats_missed = phase + 1
+}
+
+/// The place of the copy of the card that entered last.
+priv fn Board.latest(board: Board, card: goldfish.ids.CardId) -> Option<u64> {
+    let place = board.permanents.len()
+    while place > 0 {
+        place -= 1
+        if board.permanents[place].card == card { return .Some(place) }
+    }
+    .None
+}
+
+/// The copy of the card that entered first.
+pub fn Board.first(board: Board, card: goldfish.ids.CardId) -> Option<Permanent> {
+    for permanent in board.permanents {
+        if permanent.card == card { return .Some(permanent) }
+    }
+    .None
+}
+
+/// The cards that are out.
+pub fn Board.cards(board: Board) -> goldfish.ids.CardSet {
+    let cards = goldfish.ids.CardSet.new()
+    for permanent in board.permanents { cards.insert(permanent.card) }
+    cards
+}
+
+/// How many permanents would attack, tapped or not (`ready_attackers`).
+pub fn Board.ready(board: Board, turn: u32) -> u64 {
+    let ready: u64 = 0
+    for permanent in board.permanents {
+        if permanent.is_ready(turn) { ready += 1 }
+    }
+    ready
+}
+
+pub fn Board.untap_all(mut board: Board) {
+    for permanent in mut board.permanents {
+        permanent.tapped = false
+    }
+}
+
+/// The same, counted in `looks`: also where `cards` has none, since the deck lacks it.
+pub fn Board.looks_for(board: Board, cards: goldfish.ids.CardSet, mut looks: u64) -> bool {
+    looks += 1
+    board.has_any(cards)
+}
+
+/// Whether one of the cards is out, looked for until one is found (Python's `any`).
+pub fn Board.has_any(board: Board, cards: goldfish.ids.CardSet) -> bool {
+    for permanent in board.permanents {
+        if cards.contains(permanent.card) { return true }
+    }
+    false
+}
+
+/// How many creatures are out for a commander who copies spells: by the whole type
+/// line, a card's other faces among it (`count_creature_permanents`).
+pub fn Board.creatures(board: Board, tables: Tables) -> u64 {
+    let creatures: u64 = 0
+    for permanent in board.permanents {
+        if tables.cards.at(permanent.card).copying.is_creature { creatures += 1 }
+    }
+    creatures
+}
+
+/// How many copies are out: at most the cards of the deck, below 2^31.
+pub fn Board.copies(board: Board, card: goldfish.ids.CardId) -> u64 {
+    let copies: u64 = 0
+    for permanent in board.permanents {
+        if permanent.card == card { copies += 1 }
+    }
+    copies
+}
+
+/// The colours that the lands out make. `looks`: how often they were gone through for it.
+pub fn Board.land_colours(board: Board, tables: Tables, mut looks: u64) -> Colours {
+    looks += 1
+    let colours = Colours.none()
+    for permanent in board.permanents {
+        if permanent.kind is .Land {
+            colours = colours.with(tables.cards.at(permanent.card).makes_any)
+        }
+    }
+    colours
+}
+
+/// Whether the land would enter tapped now (`land_enters_tapped`).
+pub fn Board.enters_tapped(board: Board, tables: Tables, land: Card, mut trace: Trace) -> bool {
+    trace.searches.entries_asked += 1
+    let .Some(entry) = land.entry else { assert false }     // `Tables.of` refuses a land without one
+    match entry {
+        .Untapped => false,
+        .Tapped => true,
+        .NeedsLegendaryCreature => {
+            for permanent in board.permanents {
+                let card = tables.cards.at(permanent.card)
+                if card.is_legendary && card.is_creature { return false }
+            }
+            true
+        },
+        .NeedsLandType { types } => {
+            for permanent in board.permanents {
+                if permanent.kind is .Land && types.meets(tables.cards.at(permanent.card).land_types) { return false }
+            }
+            true
+        },
+        .OtherLandsAtMost { lands } => {
+            let others: u64 = 0
+            for permanent in board.permanents {
+                if permanent.kind is .Land { others += 1 }
+            }
+            others > lands.to_u64()
+        },
+    }
+}
+
+/// How good a land is to play, or to find: more is better, compared from the first
+/// field; the last tells any two cards apart (`land_play_score`,
+/// `choose_best_land_index`).
+@derive(Copy, Eq, Ord)
+pub struct LandScore {
+    /// 1 where its mana is there the turn it enters.
+    at_once: u64
+    new_colours: u64
+    our_colours: u64
+    colours: u64
+    pub land: goldfish.ids.CardId
+}
+
+/// The score of a land that finds the scored one.
+pub fn LandScore.of(score: LandScore, land: goldfish.ids.CardId) -> LandScore {
+    LandScore { land, ..score }
+}
+
+/// That of a land that finds none.
+pub fn LandScore.nothing(land: goldfish.ids.CardId) -> LandScore {
+    LandScore { at_once: 0, new_colours: 0, our_colours: 0, colours: 0, land }
+}
+
+/// `present`: what the lands out make.
+pub fn land_score(tables: Tables, present: Colours, land: goldfish.ids.CardId, tapped: bool) -> LandScore {
+    let card = tables.cards.at(land)
+    let ours = card.makes_any.among(tables.commander_colours)
+    LandScore {
+        at_once: if tapped || card.is_creature { 0 } else { 1 },
+        new_colours: ours.without(present).len(),
+        our_colours: ours.len(),
+        colours: card.makes_any.len(),
+        land,
+    }
+}
+
+/// Whether a card on the battlefield is a creature: some are at a devotion only
+/// (`creature_now`).
+pub fn Board.is_creature(board: Board, tables: Tables, card: Card, mut trace: Trace) -> bool {
+    if !card.is_creature { return false }
+    let .Some(devotion) = card.devotion else { return true }
+    board.devotion_to(tables, devotion.colours, mut trace) >= devotion.least.to_u64()
+}
+
+/// How many symbols in the costs of our permanents are of the colours, the lands' left
+/// out (`devotion_to`). The symbols of a request are fewer than 2^64.
+priv fn Board.devotion_to(board: Board, tables: Tables, colours: Colours, mut trace: Trace) -> u64 {
+    trace.searches.devotions += 1
+    let devotion: u64 = 0
+    for permanent in board.permanents {
+        if permanent.kind is .Land { continue }
+        for symbol in tables.cards.at(permanent.card).symbols {
+            if symbol.meets(colours) { devotion += 1 }
+        }
+    }
+    devotion
+}
+
+/// The greatest printed power among our creatures, or 0 (`self_reduction`).
+pub fn Board.greatest_power(board: Board, tables: Tables, mut trace: Trace) -> u64 {
+    trace.searches.greatest_powers += 1
+    let greatest: u32 = 0
+    for permanent in board.permanents {
+        let card = tables.cards.at(permanent.card)
+        if board.is_creature(tables, card, mut trace) { greatest = std.num.max(greatest, card.power) }
+    }
+    greatest.to_u64()
+}
+
+/// The one way off it, for the one that entered last: no other place changes. A game whose
+/// permanents leave from between others needs their places moved, and a test of that.
+pub fn Board.leave_last(mut board: Board, id: goldfish.ids.PermanentId) fails { Refusal } {
+    let last = board.permanents.try_pop()
+    if last is .Some(permanent) && permanent.id == id { return }
+    fail Refusal { message: "the battlefield: a permanent leaves that did not enter last" }
+}
+
+/// The one way onto the battlefield, with the id given for it.
+priv fn Board.enter(mut board: Board, permanent: Permanent) -> goldfish.ids.PermanentId {
+    // Below 2^31 + 1, as the permanents are.
+    board.places.set(permanent.id, board.permanents.len().to_u32())
+    board.permanents.push(permanent)
+    permanent.id
+}
+
+/// The spell enters as a permanent (`resolve_cast_effects`).
+pub fn Board.put_spell(
+    mut board: Board,
+    tables: Tables,
+    spell: goldfish.ids.CardId,
+    turn: u32,
+) -> goldfish.ids.PermanentId {
+    let card = tables.cards.at(spell)
+    let id = board.entries.mint_permanent(tables.most_permanents())
+    board.enter(Permanent {
+        id,
+        card: spell,
+        kind: if card.is_mana_source() { .Ramp } else { .Spell },
+        entered: turn,
+        mana_from: turn + card.mana_delay,
+        attacks_from: turn + (if card.combat > 0 { 1 } else { NO_ATTACK }),
+        impact: card.impact,
+        combat: card.combat,
+        is_threat: card.is_threat,
+        tapped: card.enters_tapped,
+        combats_missed: 0,
+    })
+}
+
+/// The land enters (`put_land_onto_battlefield`). A land creature is summoning sick:
+/// untapped, but its mana is the next turn's.
+pub fn Board.put_land(
+    mut board: Board,
+    tables: Tables,
+    land: goldfish.ids.CardId,
+    tapped: bool,
+    turn: u32,
+) -> goldfish.ids.PermanentId {
+    let later = tapped || tables.cards.at(land).is_creature
+    let id = board.entries.mint_permanent(tables.most_permanents())
+    board.enter(Permanent {
+        id,
+        card: land,
+        kind: .Land,
+        entered: turn,
+        mana_from: if later { turn + 1 } else { turn },
+        attacks_from: NO_ATTACK,
+        impact: 0,
+        combat: 0,
+        is_threat: false,
+        tapped,
+        combats_missed: 0,
+    })
+}

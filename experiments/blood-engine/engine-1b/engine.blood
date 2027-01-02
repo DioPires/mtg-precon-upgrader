@@ -1,0 +1,538 @@
+/// The declaration and the engine: `ManaDeck` and `ManaEngine` of
+/// mana_engine_lib.py.
+namespace mana
+
+pub const NUM_TURNS: u64 = 10
+/// The cards of an opening hand.
+pub const HAND: u64 = 7
+/// The first is free, the second bottoms one card.
+pub const MAX_MULLIGANS: u64 = 2
+
+/// A field that has a default here is one the wire does not carry: the adapter
+/// refuses any other value of it, and the engine only tests it.
+pub struct Land {
+    pub makes: str
+    pub rank: i64
+    pub entry: mana.wire.Entry
+    pub types: str
+    pub castable: bool
+    pub is_fetch: bool = false
+    pub back: str = ""
+    pub creature: bool = false
+    pub placed_ungranted: bool = false
+}
+
+pub struct Rock {
+    pub cost: str
+    pub makes: str
+    pub needs_commander: bool = false
+    pub once: bool = false
+    pub keeps: bool = true
+    pub tapped: bool = false
+    pub is_signet: bool = false
+}
+
+pub struct LandSearch {
+    pub finds: str
+    pub goes: Vec<mana.wire.Goes>
+    pub has_choice: bool = false
+}
+
+pub struct Creature {
+    pub makes: str
+    pub keeps: bool = false
+    pub castable: bool = true
+    pub per: str = ""
+    pub one_colour: bool = false
+    /// Python's `CreatureColours`.
+    pub of_colours_out: bool = false
+}
+
+pub struct ManaDeck {
+    pub deck_id: str
+    pub colours: str
+    pub commander_cost: str
+    pub rules: mana.wire.Rules
+    pub lands: Map<str, Land>
+    pub rocks: Map<str, Rock>
+    pub searches: Map<str, LandSearch>
+    pub creatures: Map<str, Creature>
+    pub casts_commander: bool
+    pub payoffs: Vec<str>
+    /// By the record's key, the payoffs a game has cast at least.
+    pub figures: Map<str, u64>
+    pub discounted: str = ""
+    pub deploys: str = ""
+    pub cast_order: Vec<str> = []
+    pub commander_less: bool = false
+    pub commander: str = ""
+}
+
+/// The wire's tables by name, in the order written.
+pub fn ManaDeck.of(deck: mana.wire.ManaDeck) -> ManaDeck fails { Refusal } {
+    let in_order = ""
+    for place in 0..5 {
+        if deck.colours.contains("WUBRG"[place..place + 1]) {
+            in_order.push("WUBRG"[place..place + 1])
+        }
+    }
+    if deck.colours.is_empty() || deck.colours != in_order {
+        fail Refusal { message: "colours: \"${deck.colours}\" is no list of colours in the order WUBRG" }
+    }
+    let lands: Map<str, Land> = Map.new()
+    for land in deck.lands {
+        check_new(lands, "lands", land.name)?
+        lands.insert(land.name.clone(), Land {
+            makes: land.makes.clone(),
+            rank: land.rank,
+            entry: land.entry.clone(),
+            types: land.types.clone(),
+            castable: land.castable,
+        })
+    }
+    let rocks: Map<str, Rock> = Map.new()
+    for rock in deck.rocks {
+        check_new(rocks, "rocks", rock.name)?
+        rocks.insert(rock.name.clone(), Rock { cost: rock.cost.clone(), makes: rock.makes.clone() })
+    }
+    let searches: Map<str, LandSearch> = Map.new()
+    for search in deck.searches {
+        check_new(searches, "searches", search.name)?
+        searches.insert(search.name.clone(), LandSearch { finds: search.finds.clone(), goes: search.goes.clone() })
+    }
+    let creatures: Map<str, Creature> = Map.new()
+    for creature in deck.creatures {
+        check_new(creatures, "creatures", creature.name)?
+        creatures.insert(creature.name.clone(), Creature { makes: creature.makes.clone() })
+    }
+    let figures: Map<str, u64> = Map.new()
+    for figure in deck.figures {
+        check_new(figures, "figures", figure.name)?
+        if is_standard_key(deck.colours, figure.name) {
+            fail Refusal { message: "figures: ${figure.name} is a key of every record of the deck" }
+        }
+        figures.insert(figure.name.clone(), figure.least)
+    }
+    ManaDeck {
+        deck_id: deck.deck_id.clone(),
+        colours: deck.colours.clone(),
+        commander_cost: deck.commander_cost.clone(),
+        rules: deck.rules,
+        lands,
+        rocks,
+        searches,
+        creatures,
+        casts_commander: deck.casts_commander,
+        payoffs: deck.payoffs.clone(),
+        figures,
+    }
+}
+
+/// Refuses a name that its table already holds.
+pub fn check_new<V>(table: Map<str, V>, where_: str, name: str) fails { Refusal } {
+    if table.contains(name) {
+        fail Refusal { message: "$where_: $name is there twice" }
+    }
+}
+
+/// The deck module's name, which opens a refusal of the declaration.
+pub fn ManaDeck.module(deck: ManaDeck) -> str {
+    "mana_simulation_${deck.deck_id.replace("-", "_")}"
+}
+
+/// The deck's lands of one of `types`.
+priv fn ManaDeck.lands_of(deck: ManaDeck, types: str) -> Set<str> {
+    let named: Set<str> = Set.new()
+    for word in types.words_views() {
+        named.insert_str_view(word)
+    }
+    let lands: Set<str> = Set.new()
+    deck.lands.for_each { name, land =>
+        for word in land.types.words_views() {
+            if named.contains(word) {
+                lands.insert(name.clone())
+            }
+        }
+    }
+    lands
+}
+
+/// A deck's mana simulation, by name; a game reads its tables by id (`Tables`).
+/// Those that no deck of this port fills hold names alone: a game tests that
+/// they are empty and reads no value.
+pub struct ManaEngine {
+    pub deck: ManaDeck
+    pub commander: Cost
+    pub copies: Set<str>
+    pub per_type: Set<str>
+    pub adds: Set<str>
+    /// What each mana card makes, whatever else is out.
+    pub makes: Map<str, Vec<u64>>
+    pub faces: Set<str>
+    pub reducers: Set<str>
+    pub rock_costs: Map<str, Cost>
+    pub mulligan_sources: Set<str>
+    pub richer: Set<str>
+    /// The mana a land counts as where it is placed or counted.
+    pub placed_as: Map<str, Vec<u64>>
+    pub grants: Set<str>
+    pub waiting: Set<str>
+    pub restricted: Set<str>
+    /// The deck's lands of the types each search and entry rule names, and its
+    /// basic lands.
+    pub of_types: Map<str, Set<str>>
+}
+
+pub fn ManaEngine.new(move deck: ManaDeck) -> ManaEngine fails { Refusal } {
+    let commander = deck.typed_cost(deck.commander_cost)?
+    let makes: Map<str, Vec<u64>> = Map.new()
+    let rock_costs: Map<str, Cost> = Map.new()
+    let mulligan_sources: Set<str> = Set.new()
+    let of_types: Map<str, Set<str>> = Map.new()
+    of_types.insert("Basic", deck.lands_of("Basic"))
+    for name in deck.lands.keys_view() {
+        let land = at(deck.lands, name)
+        let pool = deck.pool_of(land.makes)?
+        if pool.len() > 1 {
+            fail Refusal { message: "makes: \"${land.makes}\" is more than one mana" }
+        }
+        makes.insert(name.clone(), pool)
+        if land.entry is .NeedsLand { types, .. } {
+            of_types.insert(types.clone(), deck.lands_of(types))
+        }
+    }
+    for name in deck.rocks.keys_view() {
+        let rock = at(deck.rocks, name)
+        makes.insert(name.clone(), deck.pool_of(rock.makes)?)
+        rock_costs.insert(name.clone(), deck.typed_cost(rock.cost)?)
+        if rock.keeps {
+            mulligan_sources.insert(name.clone())
+        }
+    }
+    for name in deck.creatures.keys_view() {
+        let creature = at(deck.creatures, name)
+        makes.insert(name.clone(), deck.pool_of(creature.makes)?)
+        if creature.keeps {
+            mulligan_sources.insert(name.clone())
+        }
+    }
+    for search in deck.searches.values_view() {
+        of_types.insert(search.finds.clone(), deck.lands_of(search.finds))
+    }
+    ManaEngine {
+        deck,
+        commander,
+        copies: Set.new(),
+        per_type: Set.new(),
+        adds: Set.new(),
+        makes,
+        faces: Set.new(),
+        reducers: Set.new(),
+        rock_costs,
+        mulligan_sources,
+        richer: Set.new(),
+        placed_as: Map.new(),
+        grants: Set.new(),
+        waiting: Set.new(),
+        restricted: Set.new(),
+        of_types,
+    }
+}
+
+// --- Facts ---
+
+/// Whether a card can be played as the land on its back; one that transforms
+/// into it cannot.
+priv fn has_land_back(card: mana.wire.Card) -> bool {
+    let line = card.type_line ?? ""
+    let back = line.find("//") ?? line.len()
+    line[back..].contains("Land") && !(card.layout is .Some(layout) && layout == "transform")
+}
+
+/// Whether a card is a land: its front face is one, or the deck declares it in
+/// `lands`, or it can be played as the land on its back.
+priv fn ManaEngine.is_land(engine: ManaEngine, name: str, metadata: Map<str, mana.wire.Card>) -> bool {
+    if engine.deck.lands.contains(name) {
+        return true
+    }
+    let .Some(card) = metadata.get_view(name) else { return false }
+    front_half(card.type_line ?? "").contains("Land") || has_land_back(card)
+}
+
+/// A land with no entry is refused.
+pub fn ManaEngine.land(engine: ManaEngine, name: str) -> view Land from { engine } fails { Refusal } {
+    if !engine.deck.lands.contains(name) {
+        fail Refusal { message: "${engine.deck.module()}: $name has no land entry; read its mana and how it enters off its text and add them" }
+    }
+    at(engine.deck.lands, name)
+}
+
+/// A land of a run has an entry: `board` saw to it before the first game.
+pub fn ManaEngine.enters_tapped(engine: ManaEngine, tables: Tables, land: mana.ids.CardId, others: Vec<mana.ids.CardId>) -> bool {
+    match tables.lands.row(land).entry {
+        .Untapped => false,
+        .Tapped => true,
+        .NeedsLand { count, .. } => !engine.meets(tables.entry_types.at(land), count, others),
+        .NeedsOtherLands { count } => others.len() < count,
+        .AtMostOtherLands { count } => others.len() > count,
+    }
+}
+
+/// Whether the lands out are enough of its types.
+priv fn ManaEngine.meets(engine: ManaEngine, types: mana.ids.Table<bool>, count: u64, lands: Vec<mana.ids.CardId>) -> bool {
+    engine.of_type(types, lands) >= count
+}
+
+/// How many of the lands out are of one of `types`; Python lists them, and
+/// nothing in this port reads more of the list than its length.
+priv fn ManaEngine.of_type(engine: ManaEngine, types: mana.ids.Table<bool>, lands: Vec<mana.ids.CardId>) -> u64 {
+    assert engine.grants.is_empty()
+    let found: u64 = 0
+    for land in lands {
+        if types.at(land) {
+            found += 1
+        }
+    }
+    found
+}
+
+// --- Mulligan ---
+
+/// At most one mana source (lands, and the rocks and mana creatures that
+/// `keeps` counts), or too many lands.
+priv fn ManaEngine.should_mulligan(engine: ManaEngine, tables: Tables, hand: Vec<mana.ids.CardId>) -> bool {
+    let sources: u64 = 0
+    for card in hand {
+        if tables.land_set.at(card) || tables.mulligan_sources.at(card) {
+            sources += 1
+        }
+    }
+    sources <= 1 || count_lands(tables, hand) > engine.deck.rules.most_lands
+}
+
+pub fn count_lands(tables: Tables, hand: Vec<mana.ids.CardId>) -> u64 {
+    let lands: u64 = 0
+    for card in hand {
+        if tables.land_set.at(card) {
+            lands += 1
+        }
+    }
+    lands
+}
+
+/// Fills `scratch.bottom` with the cards a paid mulligan bottoms: the ones that
+/// are no mana source, highest mana value first. Only when those run out are the
+/// rest ranked: a hand of five or more lands gives up its lands next, the land
+/// drop's lowest first, then its other sources, highest mana value first; any
+/// other hand those before its lands. Lands of one rank go by name, which is the
+/// ids' order.
+priv fn ManaEngine.bottom_cards(engine: ManaEngine, tables: Tables, game: Game, count: u64, mut scratch: Scratch) {
+    scratch.bottom.clear()
+    for card in game.hand {
+        if !tables.land_set.at(card) && !tables.mulligan_sources.at(card) {
+            scratch.bottom.push(card)
+        }
+    }
+    by_value(tables, mut scratch.bottom, mut scratch.keyed)
+    if scratch.bottom.len() < count {
+        scratch.ranked.clear()
+        scratch.others.clear()
+        for card in game.hand {
+            if tables.land_set.at(card) {
+                scratch.ranked.push((game.land_rank(engine, tables, card), card))
+            } else if tables.mulligan_sources.at(card) {
+                scratch.others.push(card)
+            }
+        }
+        scratch.ranked.sort()
+        by_value(tables, mut scratch.others, mut scratch.keyed)
+        let lands_first = scratch.ranked.len() >= 5
+        if !lands_first {
+            scratch.bottom.append_copy(scratch.others)
+        }
+        for (_, card) in scratch.ranked {
+            scratch.bottom.push(card)
+        }
+        if lands_first {
+            scratch.bottom.append_copy(scratch.others)
+        }
+    }
+    scratch.bottom.truncate(count)
+}
+
+/// Sorts `cards`: highest mana value first, equal ones as they stood.
+priv fn by_value(tables: Tables, mut cards: Vec<mana.ids.CardId>, mut keyed: Vec<(f64, mana.ids.CardId)>) {
+    keyed.clear()
+    for card in cards {
+        keyed.push((tables.cmc.at(card).to_owned(), card))
+    }
+    keyed.sort_by { a, b => b.0.cmp(a.0) }
+    cards.clear()
+    for (_, card) in keyed {
+        cards.push(card)
+    }
+}
+
+/// Every card has an entry in the card data with its type lines.
+priv fn check_type_lines(decklist: Vec<str>, metadata: Map<str, mana.wire.Card>) fails { Refusal } {
+    let names: Set<str> = Set.new()
+    for name in decklist {
+        names.insert(name.clone())
+    }
+    for name in names.items_view() {
+        if type_line_fault(metadata, name) is .Some(fault) {
+            fail Refusal { message: "$name: $fault" }
+        }
+    }
+}
+
+/// What every run of the simulation reads of the decklist and the card data, and
+/// none changes: read once for a request, whatever its runs and their threads.
+pub struct Board {
+    priv tables: Tables
+    /// The decklist by id.
+    priv decklist: Vec<mana.ids.CardId>
+}
+
+/// Refuses the decklist's lands first, then what `tables_of` does.
+pub fn ManaEngine.board(engine: ManaEngine, decklist: Vec<str>, metadata: Map<str, mana.wire.Card>) -> Board fails { Refusal } {
+    let land_set: Set<str> = Set.new()
+    for name in decklist {
+        if engine.is_land(name, metadata) {
+            land_set.insert(name.clone())
+        }
+    }
+    let sorted = land_set.items()
+    sorted.sort()
+    for name in sorted {
+        // Drawn or not.
+        let _ = engine.land(name)?
+    }
+    let tables = engine.tables_of(decklist, metadata, land_set)?
+    let numbered = tables.names.numbered(decklist)
+    Board { tables, decklist: numbered }
+}
+
+/// What `deal` takes beside a decklist. The cards are numbered once each check
+/// of stage 1 has passed, so a refusal of those comes first.
+priv fn ManaEngine.tables_of(engine: ManaEngine, decklist: Vec<str>, metadata: Map<str, mana.wire.Card>, land_set: Set<str>) -> Tables fails { Refusal } {
+    for creature in engine.deck.creatures.values_view() {
+        assert !creature.one_colour
+    }
+    assert engine.faces.is_empty()
+    assert engine.deck.commander.is_empty()
+    check_type_lines(decklist, metadata)?
+    let names = mana.ids.Names.of(decklist)?
+    Tables.new(engine, metadata, land_set, move names)
+}
+
+/// Commander mulligan: the first is free, then London. The game is played in the
+/// storage of the one `before`.
+priv fn ManaEngine.deal(engine: ManaEngine, move before: Game, decklist: Vec<mana.ids.CardId>, tables: Tables, mut dealer: Dealer, mut scratch: Scratch) -> Game fails { Refusal } {
+    let game = Game.new(move before, decklist, mut dealer)?
+    game.draw(HAND)
+    let attempt: u64 = 0
+    while engine.should_mulligan(tables, game.hand) && attempt < MAX_MULLIGANS {
+        attempt += 1
+        game = Game.new(move game, decklist, mut dealer)?
+        game.draw(HAND)
+    }
+    game.mulligan_attempt = attempt
+    if attempt > 1 {
+        engine.bottom_cards(tables, game, attempt - 1, mut scratch)
+        for card in scratch.bottom {
+            remove(mut game.hand, card)
+            // Place 0 is there in any library.
+            game.library.insert(0, card) ?? ()
+        }
+    }
+    game
+}
+
+// --- Statistics ---
+
+/// Whether a point of the turn pays for a spell in the hand then. Every cost in
+/// that hand is read, so one that is not priced is refused beside a payable one;
+/// a card with no cost is passed over.
+priv fn castable(engine: ManaEngine, tables: Tables, game: Game, mut cards: Cards, mut left: Vec<u64>) -> bool fails { Refusal } {
+    for point in game.points.now() {
+        for card in point.hand {
+            let _ = cards.spell(engine.deck, tables, card)?
+        }
+        for card in point.hand {
+            if cards.spell(engine.deck, tables, card)? is .Some(cost) && engine.payable(point.pool, price(engine.deck, card, cost, point.offs), mut left) {
+                return true
+            }
+        }
+    }
+    false
+}
+
+/// `num_games` games as one record. A turn is read at its points: the total and
+/// each colour at their own highest, a cost payable at one.
+pub fn ManaEngine.run_simulation(engine: ManaEngine, board: Board, mut dealer: Dealer, num_games: u64) -> Record fails { Refusal } {
+    let tables: view Tables = board.tables
+    let numbered: view Vec<mana.ids.CardId> = board.decklist
+    let cards = Cards.new(tables.names)
+    let record = Record.new(engine.deck, tables.most_mana(numbered), num_games)?
+    let game = Game.empty()
+    let scratch = Scratch.new()
+    for _ in 0..num_games {
+        game = engine.deal(move game, numbered, tables, mut dealer, mut scratch)?
+        record.mulligan_attempts.count(game.mulligan_attempt)
+        record.hand_land_counts.count(count_lands(tables, game.hand))
+        let row = Row.new()
+        let curve_out = true
+        for t in 1..=NUM_TURNS {
+            // Its place in the record's arrays.
+            let turn = t - 1
+            game.play_turn(engine, tables, mut cards, mut scratch)?
+            let highest: u64 = 0
+            for point in game.points.now() {
+                highest = std.num.max(highest, point.pool.len())
+            }
+            row.mana[turn] = highest.to_u16()
+            for place in 0..record.colours.len() {
+                let bit = record.colours[place].bit
+                let most: u64 = 0
+                for point in game.points.now() {
+                    let of_colour: u64 = 0
+                    for mana in point.pool {
+                        if mana & bit != 0 {
+                            of_colour += 1
+                        }
+                    }
+                    most = std.num.max(most, of_colour)
+                }
+                row.of_colours[place][turn] = most.to_u16()
+                record.without[place][turn] += one_if(most == 0)
+            }
+            // The points that pay for the commander, read while none has.
+            let paying: u64 = 0
+            if row.commander_turn == 0 {
+                for point in game.points.now() {
+                    if engine.payable(point.pool, point.commander, mut scratch.left) {
+                        paying += 1
+                    }
+                }
+            }
+            if paying > 0 {
+                row.commander_turn = t.to_u16()
+            }
+            record.commander_by_turn[turn] += one_if(row.commander_turn != 0)
+            let castable = castable(engine, tables, game, mut cards, mut scratch.left)?
+            record.castable_spell_by_turn[turn] += one_if(castable)
+            curve_out = curve_out && (castable || t > 4)
+            if turn < record.tapped_land_turns.len() {
+                let tapped = game.land_drop is .Some(place) && game.tapped.contains(place)
+                record.tapped_land_turns[turn] += one_if(tapped)
+            }
+            for figure in mut record.figures {
+                figure.by_turn[turn] += one_if(game.payoffs.len() >= figure.least)
+            }
+        }
+        record.curve_out_games += one_if(curve_out)
+        record.rows.push(row)
+    }
+    record
+}

@@ -1,0 +1,41 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate.py
+Settings: 320 games a deck; machine paths masked
+Thu Dec 31 13:57:05 UTC 2026
+13:57  up 14 days,  4:57, 13 users, load averages: 11.01 9.55 10.86
+no edit:
+    test_goldfish_same_answers.py: SURVIVES
+      3 passed, 3 deselected in 2.16s
+    test_goldfish_blood.py: SURVIVES
+      817 passed, 1553 deselected in 100.83s (0:01:40)
+the list is not emptied before it is filled:
+    test_goldfish_same_answers.py: fails at an assertion
+      ASSERTED experiments/blood-engine/tests/test_goldfish_same_answers.py::test_a_binary_answers_as_the_one_before_it[broodfire-2-kept-attackers-anvil-chorus]: AssertionError: blood trap: bounds_check in goldfish:goldfish.Board.place at board.blood:106: index 2 out of bounds for len 2 backtrace: #0 0x10047b34c #1 0x1004a8560 #2 0x10047e0c0 #3 0x1004a2328 #4 0x10048a20c #5 m
+    test_goldfish_blood.py: fails at an assertion
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_drawn_at_random[kept-attackers-broodfire-hatchery-short_of_a_colour-19]: AssertionError: assert [[Game(shuffl...ed=0))), ...]] == [[Game(shuffl...ed=0))), ...]] At index 0 diff: [Game(shuffles=3, turns=[[1, 0, 1, 0, 3, 8, 8, 1, 1, 1, 0, 0], [1, 1, 2, 3, 5, 16, 24, 1, 1, 1, 0, 0], [1, 2, 3
+the list is not given back:
+    test_goldfish_same_answers.py: SURVIVES
+      3 passed, 3 deselected in 2.08s
+    test_goldfish_blood.py: SURVIVES
+      817 passed, 1553 deselected in 96.03s (0:01:36)
+each library shuffled twice:
+    test_goldfish_same_answers.py: fails at an assertion
+      ASSERTED experiments/blood-engine/tests/test_goldfish_same_answers.py::test_a_binary_answers_as_the_one_before_it[broodfire-2-kept-attackers-anvil-chorus]: AssertionError: chunk 0, seed 14599011: kept-attackers plays other games than broodfire-2 assert False
+    test_goldfish_blood.py: SURVIVES
+      817 passed, 1553 deselected in 137.04s (0:02:17)
+each chunk off the next seed:
+    test_goldfish_same_answers.py: fails at an assertion
+      ASSERTED experiments/blood-engine/tests/test_goldfish_same_answers.py::test_a_binary_answers_as_the_one_before_it[broodfire-2-kept-attackers-anvil-chorus]: AssertionError: chunk 0, seed 14599011: kept-attackers plays other games than broodfire-2 assert False
+    test_goldfish_blood.py: SURVIVES
+      817 passed, 1553 deselected in 147.61s (0:02:27)
+a program that writes the same answer anew:
+    test_goldfish_same_answers.py: SURVIVES
+      3 passed, 3 deselected in 7.69s
+another answer to one chunk alone:
+    test_goldfish_same_answers.py: fails at an assertion
+      ASSERTED experiments/blood-engine/tests/test_goldfish_same_answers.py::test_a_binary_answers_as_the_one_before_it[broodfire-2-kept-attackers-anvil-chorus]: AssertionError: chunk 0, seed 14599011: kept-attackers plays other games than broodfire-2 assert False
+another answer to more than one chunk:
+    test_goldfish_same_answers.py: fails at an assertion
+      ASSERTED experiments/blood-engine/tests/test_goldfish_same_answers.py::test_a_binary_answers_as_the_one_before_it[broodfire-2-kept-attackers-anvil-chorus]: AssertionError: kept-attackers's answer to all chunks is not broodfire-2's assert False
+Exit code: 0
+Thu Dec 31 14:07:17 UTC 2026
+14:07  up 14 days,  5:08, 13 users, load averages: 22.30 19.69 15.10

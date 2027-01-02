@@ -1,0 +1,101 @@
+/// What a game reads of a run's cards, by id: the declaration and the card data
+/// that `ManaEngine` and the request hold by name.
+namespace mana
+
+/// Made once a request, after the checks of its decklist; a game reads nothing by a
+/// card's name. A table has the name of the one it is read from. Those that no
+/// deck of this port fills have no copy here: a game tests that they are empty.
+pub struct Tables {
+    /// For what a game refuses, and for nothing else.
+    pub names: mana.ids.Names
+    /// The run's lands.
+    pub land_set: mana.ids.Table<bool>
+    pub mulligan_sources: mana.ids.Table<bool>
+    pub payoffs: mana.ids.Table<bool>
+    /// The declaration's tables: a row for each card that is in one.
+    pub lands: mana.ids.Table<Option<Land>>
+    pub rocks: mana.ids.Table<Option<Rock>>
+    pub searches: mana.ids.Table<Option<LandSearch>>
+    pub creatures: mana.ids.Table<Option<Creature>>
+    /// The rocks and the searches of the decklist, in the declaration's order.
+    pub rock_order: Vec<mana.ids.CardId>
+    pub search_order: Vec<mana.ids.CardId>
+    /// The lands of the types that a land's entry rule names, by that land, and
+    /// those that a search finds, by the search.
+    pub entry_types: mana.ids.Table<mana.ids.Table<bool>>
+    pub finds: mana.ids.Table<mana.ids.Table<bool>>
+    pub makes: mana.ids.Table<Option<Vec<u64>>>
+    pub rock_costs: mana.ids.Table<Option<Cost>>
+    /// The mana value; 0 where the card data gives none.
+    pub cmc: mana.ids.Table<f64>
+    /// The mana cost as printed, not read yet: `Cards` does so when a game asks.
+    pub mana_cost: mana.ids.Table<str>
+}
+
+pub fn Tables.new(engine: ManaEngine, metadata: Map<str, mana.wire.Card>, land_set: Set<str>, move names: mana.ids.Names) -> Tables {
+    let deck: view ManaDeck = engine.deck
+    Tables {
+        land_set: names.table { name => land_set.contains(name) },
+        mulligan_sources: names.table { name => engine.mulligan_sources.contains(name) },
+        payoffs: names.table { name => deck.payoffs.contains(name) },
+        lands: names.table { name => deck.lands.get_cloned(name) },
+        rocks: names.table { name => deck.rocks.get_cloned(name) },
+        searches: names.table { name => deck.searches.get_cloned(name) },
+        creatures: names.table { name => deck.creatures.get_cloned(name) },
+        rock_order: in_decklist(deck.rocks.keys_view(), names),
+        search_order: in_decklist(deck.searches.keys_view(), names),
+        entry_types: names.table { name =>
+            if deck.lands.get_view(name) is .Some(land) && land.entry is .NeedsLand { types, .. } {
+                engine.lands_of(types.clone(), names)
+            } else {
+                names.table { _ => false }
+            }
+        },
+        finds: names.table { name =>
+            if deck.searches.get_view(name) is .Some(search) {
+                engine.lands_of(search.finds, names)
+            } else {
+                names.table { _ => false }
+            }
+        },
+        makes: names.table { name => engine.makes.get_cloned(name) },
+        rock_costs: names.table { name => engine.rock_costs.get_cloned(name) },
+        cmc: names.table { name => if metadata.get_view(name) is .Some(card) { card.cmc ?? 0.0 } else { 0.0 } },
+        mana_cost: names.table { name => printed_text(metadata, name).to_owned() },
+        names,
+    }
+}
+
+/// The mana that all the cards of the decklist make, every copy.
+pub fn Tables.most_mana(tables: Tables, numbered: Vec<mana.ids.CardId>) -> u64 {
+    let most: u64 = 0
+    for card in numbered {
+        if tables.makes.at(card) is .Some(makes) {
+            most += makes.len()
+        }
+    }
+    most
+}
+
+/// The cards of `named` that the decklist holds, in the order named.
+priv fn in_decklist(named: [str], names: mana.ids.Names) -> Vec<mana.ids.CardId> {
+    let cards: Vec<mana.ids.CardId> = []
+    for name in named {
+        if names.card(name) is .Some(card) {
+            cards.push(card)
+        }
+    }
+    cards
+}
+
+/// The deck's lands of one of `types`.
+priv fn ManaEngine.lands_of(engine: ManaEngine, types: str, names: mana.ids.Names) -> mana.ids.Table<bool> {
+    names.table { name => at(engine.of_types, types).contains(name) }
+}
+
+priv fn printed_text(metadata: Map<str, mana.wire.Card>, name: str) -> view str from { metadata } {
+    if metadata.get_view(name) is .Some(card) && card.mana_cost is .Some(cost) {
+        return cost
+    }
+    ""
+}

@@ -1,0 +1,36 @@
+Command, zsh, from the repository root: for case in traced unbound first; do uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step3_scripts/written_first.py $case; echo "as it has to be: $((! $?))"; done
+Settings: untimed; each case says whether it came out as it has to; machine paths masked. Machine paths are cut to '...' or a variable
+Thu Dec 31 09:08:42 UTC 2026
+ 9:08  up 14 days, 9 mins, 13 users, load averages: 40.49 38.97 36.11
+...                                                                      [100%]
+3 passed, 192 deselected in 2.65s
+traced: exit code 0; memory traced after it: True
+as it has to be: 1
+FFF                                                                      [100%]
+=================================== FAILURES ===================================
+E   Failed: DID NOT RAISE ValueError
+.../experiments/blood-engine/tests/test_goldfish_tables.py:747: Failed: DID NOT RAISE ValueError
+E   Failed: DID NOT RAISE ValueError
+.../experiments/blood-engine/tests/test_goldfish_tables.py:747: Failed: DID NOT RAISE ValueError
+E   Failed: DID NOT RAISE ValueError
+.../experiments/blood-engine/tests/test_goldfish_tables.py:747: Failed: DID NOT RAISE ValueError
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_tables_whose_cost_has_too_many_symbols_are_refused_before_they_are_written_out[W]
+FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_tables_whose_cost_has_too_many_symbols_are_refused_before_they_are_written_out[C]
+FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_tables_whose_cost_has_too_many_symbols_are_refused_before_they_are_written_out[RG]
+3 failed, 192 deselected in 1.27s
+unbound: exit code 1; memory traced after it: False
+as it has to be: 1
+..F                                                                      [100%]
+=================================== FAILURES ===================================
+E   assert 8292355 < (10 ** 6)
+     +  where 8292355 = most_held(<function test_tables_whose_cost_has_too_many_symbols_are_refused_before_they_are_written_out.<locals>.refused at 0x107d4eb60>)
+.../experiments/blood-engine/tests/test_goldfish_tables.py:749: assert 8292355 < (10 ** 6)
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_tables_whose_cost_has_too_many_symbols_are_refused_before_they_are_written_out[RG]
+1 failed, 2 passed, 192 deselected in 0.34s
+first: exit code 1; memory traced after it: False
+as it has to be: 1
+Exit code: 0
+Thu Dec 31 09:08:49 UTC 2026
+ 9:08  up 14 days, 9 mins, 13 users, load averages: 39.97 38.89 36.09

@@ -1,0 +1,11 @@
+Command, zsh, from the repository root: python3 -c 'import json, sys; run = json.load(open(sys.argv[1])); run["decks"].pop(); json.dump(run, open(sys.argv[2], "x"))' experiments/blood-engine/bench/results/goldfish_pairs_step5_broodfire-2_broodfire-2_run1.json $TMPDIR/s6/STOPPED.json; for run in $TMPDIR/s6/STOPPED.json experiments/blood-engine/bench/results/goldfish_pairs_step5_broodfire-2_kept-attackers_run1.json; do uv run python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/can_see.py $run 20; echo "exit code $?"; done
+Settings: STOPPED: the control run's file without its last deck, as a run stopped before it leaves it; the other: two binaries. Machine paths are cut to '...' or a variable
+Thu Dec 31 14:59:59 UTC 2026
+14:59  up 14 days, 6 hrs, 12 users, load averages: 30.92 26.49 25.25
+$TMP/s6/STOPPED.json is not a whole run: no broodfire-hatchery
+exit code 1
+experiments/blood-engine/bench/results/goldfish_pairs_step5_broodfire-2_kept-attackers_run1.json is not a run of a binary against itself
+exit code 1
+Exit code: 0
+Thu Dec 31 14:59:59 UTC 2026
+14:59  up 14 days, 6 hrs, 12 users, load averages: 30.92 26.49 25.25

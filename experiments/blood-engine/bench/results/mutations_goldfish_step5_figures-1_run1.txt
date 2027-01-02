@@ -1,0 +1,34 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_figures.py
+Settings: 320 games, 2 random decks a draw; machine paths masked
+Thu Dec 31 16:47:51 UTC 2026
+16:47  up 14 days,  7:48, 12 users, load averages: 21.95 21.55 21.01
+no edit: SURVIVES
+      75 passed in 23.17s
+a value is counted once too often: RAISES, no assertion fails
+      34 failed, 41 passed in 15.41s
+      RAISED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[figures-1-anvil-chorus]: ValueError: chunk 0: lands of turn 1: counts of 21 games, not of 20
+a value is written one too high: RAISES, no assertion fails
+      34 failed, 41 passed in 17.84s
+      RAISED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[figures-1-anvil-chorus]: ValueError: chunk 0: first_threat of turn 1: 0, not the 20 games with a threat
+two histograms change places: fails at an assertion
+      32 failed, 3 passed in 15.85s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_deck_drawn_at_random[figures-1-broodfire-hatchery-short_of_a_colour-1]: AssertionError: chunk 0 assert "dict{'lands'...0,9:0,10:0}]}" == "dict{'lands'...0,9:0,10:0}]}" Skipping 788 identical leading characters in diff, use -v to show Skipping 1843 identical trailing characters in diff, u
+two counts change places: RAISES, no assertion fails
+      28 failed, 47 passed in 16.08s
+      RAISED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[figures-1-anvil-chorus]: ValueError: chunk 0: first_threat of turn 3: 3, not the 11 games with a threat
+a histogram is of the turn before: RAISES, no assertion fails
+      31 failed, 44 passed in 17.87s
+      RAISED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[figures-1-anvil-chorus]: ValueError: chunk 0: first_threat of turn 2: 2, not the 0 games with a threat
+a count is of the last turn: RAISES, no assertion fails
+      31 failed, 44 passed in 16.69s
+      RAISED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[figures-1-anvil-chorus]: ValueError: chunk 0: first_threat of turn 1: 20, not the 0 games with a threat
+the first game is left out of the histograms: RAISES, no assertion fails
+      34 failed, 41 passed in 16.82s
+      RAISED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[figures-1-anvil-chorus]: ValueError: chunk 0: lands of turn 1: counts of 19 games, not of 20
+the first game is left out of the counts: fails at an assertion
+      30 failed, 6 passed in 15.92s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_a_deck_drawn_at_random[figures-1-broodfire-hatchery-with_engines-0]: AssertionError: chunk 0 assert "dict{'lands'...2,9:3,10:3}]}" == "dict{'lands'...2,9:3,10:3}]}" Skipping 2433 identical leading characters in diff, use -v to show - Counter{1:7,2:10,3:10,4:10,5:10,6:10,7:10,8:10,9:10
+Exit code: 143
+Thu Dec 31 16:51:00 UTC 2026
+16:51  up 14 days,  7:51, 12 users, load averages: 12.99 17.82 19.57
+Stopped by hand after these edits: most are refused by the adapter's rules before a test's own assertion; a test of the answer before the adapter reads it was added, and run 2 has all.

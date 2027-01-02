@@ -1,0 +1,64 @@
+Command, zsh, from the repository root: python3 -B experiments/blood-engine/bench/results/goldfish_step2_scripts/python_edits.py 13 16 17 18 19 20 31 32 33 34 35 36 37
+Settings: the adapter's edits that are new since run 4, and of the bounds
+Wed Dec 30 15:02:21 UTC 2026
+15:02  up 13 days,  6:03, 11 users, load averages: 19.57 22.17 18.81
+0
+    PASSES:
+    no edit
+    313 passed, 729 deselected in 60.19s (0:01:00)
+13
+    fails:
+    adapter/goldfish_tables.py: 'for number in spells if cards[number]["targetsOnlyCreature"]]' -> 'for number in range(len(cards)) if cards[number]["targetsOnlyCreature"]]'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_card_that_targets_a_creature_and_is_no_instant_or_sorcery[Kindred-False] - assert (True, False) == (False, False)
+16
+    fails:
+    adapter/goldfish_tables.py: 'len(each.makes) * copies[each.card] for each in' -> 'len(each.makes) for each in'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_the_mana_of_a_decks_casts_is_bounded - Failed: DID NOT RAISE Refused
+17
+    fails:
+    adapter/goldfish_tables.py: 'sum(total([piece.cost]) + total(' -> 'sum(max(total([piece.cost]), 0) + 0 * total('
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[a line past 2^31 - 1] - Failed: DID NOT RAISE Refused
+18
+    fails:
+    adapter/goldfish_tables.py: '+ len(line.ready) * total(' -> '+ total('
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[haste for two pieces past 2^31 - 1] - Failed: DID NOT RAISE Refused
+19
+    fails:
+    adapter/goldfish_tables.py: 'return total(card.cost for card in tables.cards) + max(' -> 'return max('
+    FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[a line past 32 bits] - Failed: DID NOT RAISE Refused
+20
+    fails:
+    adapter/goldfish_tables.py: 'most += most * tokens.get(card, 0)' -> 'most += tokens.get(card, 0)'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[copies past 2^31 - 1] - Failed: DID NOT RAISE Refused
+31
+    fails:
+    adapter/goldfish_tables.py: '\n              and ("Instant" in card["typeLine"] or "Sorcery" in card["typeLine"])]' -> ']'
+    FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[copied spells in another order] - AssertionError: assert 'copy_engine spells' == 'copy_engine creatures 0'
+32
+    fails:
+    adapter/goldfish_tables.py: '"route": Only("hand")' -> '"route": OneOf((Only("hand"), Only("bargain")))'
+    ERROR experiments/blood-engine/tests/test_goldfish_schema.py - goldfish_schema.Refused: the set-up's tables: the set-up of these tables: context: comboLines: 0: deliveries: Conspicuous Snoop: 0: keys that are not known: []; keys that are no
+33
+    fails:
+    adapter/goldfish_tables.py: '"parts": Each(list, COST), "kinds": Only(())' -> '"parts": Each(list, COST), "kinds": OneOf((Only(()), Only(("bargain",))))'
+    ERROR experiments/blood-engine/tests/test_goldfish_schema.py - goldfish_schema.Refused: the set-up's tables: the set-up of these tables: context: comboLines: 0: deliveries: Conspicuous Snoop: 0: keys that are not known: []; keys that are no
+34
+    fails:
+    adapter/goldfish_tables.py: 'for card in tables.cards) + max(' -> 'for card in tables.cards) - 1 + max('
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_at_the_bound_of_a_games_sums[a line] - Failed: DID NOT RAISE ValueError
+35
+    fails:
+    adapter/goldfish_tables.py: 'most = 1 + copies.total() + once' -> 'most = copies.total() + once'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_at_the_bound_of_a_games_sums[tokens made once] - Failed: DID NOT RAISE ValueError
+36
+    fails:
+    adapter/goldfish_tables.py: 'most += most * tokens.get(card, 0)' -> 'most += (most - 1) * tokens.get(card, 0)'
+    FAILED experiments/blood-engine/tests/test_goldfish_blood.py::test_a_deck_at_the_bound_of_a_games_sums[tokens of a spell that is copied] - Failed: DID NOT RAISE ValueError
+37
+    fails:
+    adapter/goldfish_tables.py: 'if card not in engine.copied)' -> 'if False)'
+    FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[copies past 32 bits] - Failed: DID NOT RAISE Refused
+13 edits, 0 of them survive
+Exit code: 0
+Wed Dec 30 15:14:10 UTC 2026
+15:14  up 13 days,  6:14, 11 users, load averages: 12.03 11.29 13.50

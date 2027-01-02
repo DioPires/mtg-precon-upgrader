@@ -1,0 +1,113 @@
+/// Payment (`generic_order` to `pay_symbols` of mana_engine_lib.py, whose
+/// docstrings give the rules and their known limits).
+namespace mana
+
+/// The place of a mana among those that pay generic (`pay`).
+priv fn generic_order(mana: u64) -> (u64, bool, u64) {
+    if mana >= RESTRICTED {
+        return (1, true, 0)
+    }
+    let colours = mana & ~ONE_COLOUR
+    let width = colours.popcount()
+    (width, colours != COLOURLESS, if width == 1 { colours } else { 0 })
+}
+
+/// The place of a mana among those that make a symbol (`pay_symbols`).
+priv fn symbol_order(mana: u64) -> (u64, bool) {
+    ((mana & (COLOURED | COLOURLESS)).popcount(), mana >= RESTRICTED)
+}
+
+/// What is left after `cost`, or `.None` when this rule cannot pay it: the
+/// coloured and hybrid symbols first, then generic, in `generic_order`.
+pub fn pay(pool: Vec<u64>, cost: Cost) -> Option<Vec<u64>> {
+    if pool.len() < cost.total() {
+        return .None
+    }
+    let group: u64 = 0
+    for mana in pool {
+        if mana & ONE_COLOUR != 0 {
+            group = mana
+            break
+        }
+    }
+    let colours: Vec<u64> = [0]
+    for symbol in WUBRG {
+        if group & bit(symbol) != 0 {
+            colours.push(bit(symbol))
+        }
+    }
+    for colour in colours {
+        let of_colour = [if mana & ONE_COLOUR != 0 { colour } else { mana } for mana in pool]
+        if pay_symbols(of_colour, cost) is .Some(rest) {
+            let left = [if mana != 0 { mana } else { group } for mana in rest]
+            left.sort_by_key { mana => generic_order(mana) }
+            left = left.slice(cost.generic, left.len())
+            assert group == 0
+            return .Some(left)
+        }
+    }
+    .None
+}
+
+/// What is left after the coloured and hybrid symbols of `cost`, or `.None`:
+/// each coloured symbol in turn, the colour with the fewest sources for what it
+/// still needs first, from the source of the fewest colours; then each hybrid
+/// symbol. Among equals the first.
+priv fn pay_symbols(pool: Vec<u64>, cost: Cost) -> Option<Vec<u64>> {
+    let left = pool.clone()
+    let needed = cost.pips
+    let symbols: u64 = 0
+    for need in needed {
+        symbols += need
+    }
+    for _ in 0..symbols {
+        let scarcest: u64 = 0
+        let fewest: Option<f64> = .None
+        for colour in 0..5 {
+            if needed[colour] == 0 { continue }
+            let ratio = sources(left, colour).len().to_f64() / needed[colour].to_f64()
+            if fewest is .Some(least) && ratio >= least { continue }
+            fewest = .Some(ratio)
+            scarcest = colour
+        }
+        if sources(left, scarcest).is_empty() {
+            return .None
+        }
+        let paid = first_by_symbol_order(sources(left, scarcest))
+        remove_mana(mut left, paid)
+        needed[scarcest] -= 1
+    }
+    for either in cost.hybrid {
+        let fits = [mana for mana in left if mana & either != 0]
+        if fits.is_empty() {
+            return .None
+        }
+        remove_mana(mut left, first_by_symbol_order(fits))
+    }
+    .Some(left)
+}
+
+priv fn sources(left: Vec<u64>, colour: u64) -> Vec<u64> {
+    [mana for mana in left if mana & (1 << colour) != 0]
+}
+
+/// The first of the lowest `symbol_order`; `fits` holds one or more.
+priv fn first_by_symbol_order(fits: Vec<u64>) -> u64 {
+    let best = fits[0]
+    let least = symbol_order(best)
+    for place in 1..fits.len() {
+        let order = symbol_order(fits[place])
+        if order < least {
+            best = fits[place]
+            least = order
+        }
+    }
+    best
+}
+
+/// Takes the first mana equal to `paid` out.
+priv fn remove_mana(mut left: Vec<u64>, paid: u64) {
+    let place = left.index_of(paid) ?? left.len()
+    assert place < left.len()
+    let _ = left.try_remove(place)
+}

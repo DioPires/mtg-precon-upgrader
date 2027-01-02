@@ -1,0 +1,160 @@
+Command, from the repository root: uv run python FOLDER/record_sites.py . SAMPLES SOURCE (the script below)
+SAMPLES: the 48 files of payment_profile_2026-12-29/sample/, unzipped. SOURCE: engine-1b/ of dbb479e9 with the first 10 lines of engine.blood, 16 of record.blood and 35 of cost.blood cut off, so that its lines stand where they stood in the profiled build, 5fd7533b, which has no commit and lacks those checks of the declaration; table.py gives the same table on it as table_run1.txt has. Lines below are the profiled build's: engine.blood's stand 10 further down in dbb479e9, record.blood's 16.
+--- record_sites.py
+"""python record_sites.py REPO SAMPLE_DIR ENGINE_DIR: the profile of `payment` again, by line of the engine: every sample of every
+row of the ledger's table is put down to the innermost line of the engine's own source that it stood in, and each line is of the
+records (what a game writes into them, in run_simulation and record.blood) or not. Shares are of all samples of a deck's 16 runs
+together (the ledger's table has medians over runs), so a row's lines add up to the row."""
+import collections, pathlib, runpy, statistics, sys
+T = pathlib.Path(sys.argv[1]) / "experiments/blood-engine/bench/results/payment_profile_2026-12-29/scripts/table.py"
+sys.argv = [str(T), *sys.argv[2:]]
+import contextlib, io
+with contextlib.redirect_stdout(io.StringIO()): g = runpy.run_path(str(T), run_name="table")
+import classify2
+ROWS, DECKS, cause = g["ROWS"], g["DECKS"], g["ids2"]["cause"]
+total, lines = collections.Counter(), {row: collections.defaultdict(collections.Counter) for row in ROWS}
+for deck in DECKS:
+    for path in classify2.files(deck):
+        for n, fr in classify2.load(path):
+            total[deck] += n
+            row = next(row for row, causes in ROWS.items() if cause(fr) in causes)
+            own = [f for f in fr if f[1].startswith("blood$mana") and ".blood:" in f[2]]
+            place = own[-1][2] if own else ""
+            file, _, line = place.partition(":")
+            # What reads the table's row and what `count` and `add` were called from is told by the line of record.blood.
+            of_records = file == "record.blood" and "write" not in own[-1][0] and "new" not in own[-1][0] if own else False
+            of_records |= file == "engine.blood" and 446 <= int(line or 0) <= 513 and own[-1][0].endswith("run_simulation")
+            lines[row][(of_records, place, classify2.src(place).strip()[:80] if own else "")][deck] += n
+def show(counts): return "  ".join(f"{counts[deck] / total[deck]:7.2%}" for deck in DECKS)
+print("samples: " + ", ".join(f"{deck} {total[deck]}" for deck in DECKS))
+print("share of all samples: " + ", ".join(DECKS))
+whole = collections.Counter()
+for row, found in lines.items():
+    records, rest = collections.Counter(), collections.Counter()
+    for (mine, *_), counts in found.items(): (records if mine else rest).update(counts)
+    print(f"\n{row}\n  {show(records + rest)}  the row\n  {show(rest)}  of it not of the records\n  {show(records)}  of it of the records:")
+    whole.update(records)
+    for (mine, place, text), counts in sorted(found.items(), key=lambda kv: -sum(kv[1][d] / total[d] for d in DECKS)):
+        if mine: print(f"    {show(counts)}  {place:18} {text}")
+    if row.startswith(("record", "sets")):
+        for (mine, place, text), counts in sorted(found.items(), key=lambda kv: -sum(kv[1][d] / total[d] for d in DECKS)):
+            if not mine: print(f"    {show(counts)}  not of the records: {place:18} {text}")
+print(f"\n{show(whole)}  of the records, all rows")
+--- output
+Tue Dec 29 15:36:37 UTC 2026
+15:36  up 12 days,  6:37, 14 users, load averages: 32.97 22.94 20.12
+samples: anvil-chorus 11116, zada-hedron-grinder 9514, broodfire-hatchery 14777
+share of all samples: anvil-chorus, zada-hedron-grinder, broodfire-hatchery
+
+lookups: lists, tables, names
+   20.58%   15.00%   13.72%  the row
+   20.58%   12.67%   13.72%  of it not of the records
+    0.00%    2.33%    0.00%  of it of the records:
+      0.00%    2.33%    0.00%  engine.blood:502   let _ = record.figures.modify(key) { mut by_turn => add(mut by_turn, t, held) }
+
+copies
+   14.38%   15.78%   10.94%  the row
+   13.30%   14.46%    9.85%  of it not of the records
+    1.09%    1.31%    1.10%  of it of the records:
+      0.58%    0.64%    0.39%  engine.blood:454   game = engine.deal(move game, numbered, tables, mut dealer, mut scratch)?
+      0.14%    0.20%    0.48%  engine.blood:477   colour.by_turn.push_entry(t, most)
+      0.22%    0.19%    0.09%  engine.blood:460   game.play_turn(engine, tables, mut cards, mut scratch)?
+      0.14%    0.13%    0.12%  engine.blood:465   record.mana_by_turn.push_entry(t, highest)
+      0.00%    0.16%    0.00%  engine.blood:502   let _ = record.figures.modify(key) { mut by_turn => add(mut by_turn, t, held) }
+      0.01%    0.00%    0.01%  engine.blood:506   record.commander_castable_turn.push(t)
+
+payment
+    9.54%   12.93%   21.49%  the row
+    9.54%   12.93%   21.49%  of it not of the records
+    0.00%    0.00%    0.00%  of it of the records:
+
+record keeping
+    8.16%    8.20%   13.05%  the row
+    0.61%    0.65%    1.00%  of it not of the records
+    7.55%    7.55%   12.05%  of it of the records:
+      1.96%    3.18%    3.43%  record.blood:85    let _ = by_turn.modify(t) { mut games => games += if held { 1 } else { 0 } }
+      2.52%    0.86%    3.21%  engine.blood:470   for mana in point.pool {
+      0.85%    0.86%    3.20%  engine.blood:477   colour.by_turn.push_entry(t, most)
+      0.85%    0.65%    0.58%  engine.blood:465   record.mana_by_turn.push_entry(t, highest)
+      0.14%    0.17%    0.47%  engine.blood:468   for point in game.points.now() {
+      0.25%    0.28%    0.14%  record.blood:80    let _ = counter.update_or_insert(number, { => 1 }, { mut games => games += 1 })
+      0.18%    0.21%    0.11%  engine.blood:462   for point in game.points.now() {
+      0.10%    0.05%    0.24%  engine.blood:483   for point in game.points.now() {
+      0.12%    0.18%    0.06%  engine.blood:463   highest = std.num.max(highest, point.pool.len())
+      0.08%    0.15%    0.07%  engine.blood:500   engine.deck.figures.for_each { key, least =>
+      0.11%    0.14%    0.03%  record.blood:84    pub fn add(mut by_turn: Map<u64, u64>, t: u64, held: bool) {
+      0.00%    0.21%    0.01%  record.blood:0     
+      0.10%    0.03%    0.08%  engine.blood:460   game.play_turn(engine, tables, mut cards, mut scratch)?
+      0.03%    0.02%    0.16%  engine.blood:471   if mana & colour.bit != 0 {
+      0.04%    0.06%    0.08%  engine.blood:466   for colour in mut record.colours {
+      0.07%    0.05%    0.03%  engine.blood:509   record.curve_out_games += 1
+      0.00%    0.16%    0.00%  engine.blood:502   let _ = record.figures.modify(key) { mut by_turn => add(mut by_turn, t, held) }
+      0.01%    0.04%    0.04%  engine.blood:454   game = engine.deal(move game, numbered, tables, mut dealer, mut scratch)?
+      0.00%    0.05%    0.02%  engine.blood:459   for t in 1..=NUM_TURNS {
+      0.03%    0.03%    0.01%  engine.blood:484   if engine.payable(point.pool, point.commander, mut scratch.left) {
+      0.02%    0.03%    0.01%  record.blood:79    pub fn count(mut counter: Map<u64, u64>, number: u64) {
+      0.03%    0.02%    0.01%  engine.blood:455   count(mut record.mulligan_attempts, game.mulligan_attempt)
+      0.02%    0.03%    0.01%  engine.blood:497   let tapped = game.land_drop is .Some(place) && game.tapped.contains(place)
+      0.02%    0.02%    0.01%  engine.blood:505   if commander_turn is .Some(t) {
+      0.02%    0.01%    0.00%  engine.blood:493   let castable = castable(engine, tables, game, mut cards, mut scratch.left)?
+      0.02%    0.00%    0.01%  engine.blood:482   if commander_turn is .None {
+      0.00%    0.02%    0.00%  engine.blood:501   let held = game.payoffs.len() >= least
+      0.00%    0.00%    0.02%  engine.blood:475   most = std.num.max(most, of_colour)
+      0.00%    0.01%    0.00%  engine.blood:506   record.commander_castable_turn.push(t)
+      0.01%    0.00%    0.00%  engine.blood:496   if record.tapped_land_turns.contains(t) {
+      0.60%    0.65%    1.00%  not of the records: engine.blood:0     
+      0.01%    0.00%    0.00%  not of the records: map.blood:0        
+
+sets with places for keys (tapped lands, records)
+    2.73%    3.14%    2.26%  the row
+    2.06%    2.44%    1.54%  of it not of the records
+    0.67%    0.70%    0.72%  of it of the records:
+      0.61%    0.62%    0.66%  engine.blood:496   if record.tapped_land_turns.contains(t) {
+      0.05%    0.08%    0.06%  engine.blood:497   let tapped = game.land_drop is .Some(place) && game.tapped.contains(place)
+      1.92%    2.25%    1.50%  not of the records: game.blood:191     if !game.tapped.contains(i) && !game.sick.contains(i) && (waiting || engine.wait
+      0.07%    0.17%    0.01%  not of the records: game.blood:149     game.tapped.insert(place)
+      0.06%    0.02%    0.03%  not of the records: game.blood:198     if !game.tapped_rocks.contains(i) {
+      0.01%    0.00%    0.00%  not of the records: game.blood:0       
+
+shuffle
+    9.34%   12.58%    8.02%  the row
+    9.34%   12.58%    8.02%  of it not of the records
+    0.00%    0.00%    0.00%  of it of the records:
+
+JSON, both ways, start and exit
+    5.48%    6.24%    9.56%  the row
+    5.10%    5.80%    8.87%  of it not of the records
+    0.38%    0.44%    0.70%  of it of the records:
+      0.38%    0.44%    0.70%  record.blood:0     
+
+allocate, free, drop
+    0.77%    0.94%    0.60%  the row
+    0.76%    0.88%    0.52%  of it not of the records
+    0.02%    0.05%    0.07%  of it of the records:
+      0.00%    0.01%    0.05%  engine.blood:477   colour.by_turn.push_entry(t, most)
+      0.02%    0.01%    0.03%  engine.blood:465   record.mana_by_turn.push_entry(t, highest)
+      0.00%    0.03%    0.00%  engine.blood:453   for _ in 0..num_games {
+
+sorts (mulligan, creatures)
+    0.07%    0.13%    0.05%  the row
+    0.07%    0.13%    0.05%  of it not of the records
+    0.00%    0.00%    0.00%  of it of the records:
+
+ids and tables made
+    0.07%    0.15%    0.08%  the row
+    0.07%    0.15%    0.08%  of it not of the records
+    0.00%    0.00%    0.00%  of it of the records:
+
+game logic and other inlined code
+   28.87%   24.92%   20.23%  the row
+   28.85%   24.89%   20.20%  of it not of the records
+    0.02%    0.03%    0.03%  of it of the records:
+      0.02%    0.02%    0.01%  engine.blood:477   colour.by_turn.push_entry(t, most)
+      0.00%    0.01%    0.00%  engine.blood:506   record.commander_castable_turn.push(t)
+      0.00%    0.00%    0.01%  engine.blood:453   for _ in 0..num_games {
+      0.00%    0.00%    0.01%  engine.blood:465   record.mana_by_turn.push_entry(t, highest)
+
+  9.72%   12.42%   14.66%  of the records, all rows
+exit 0
+Tue Dec 29 15:36:38 UTC 2026
+15:36  up 12 days,  6:37, 14 users, load averages: 32.97 22.94 20.12

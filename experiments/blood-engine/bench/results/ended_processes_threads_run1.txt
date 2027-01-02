@@ -1,0 +1,29 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/zombie.py uv run python $WORK/zombie.py
+What macOS tells of processes that have ended and are not reaped yet, and whether a living process's size falls. A diagnostic of 2026-12-29 on the binaries records (5ba75ad1) and threads (acf305fb), before bench/held_memory.py was changed.  One real child, read before its end, after it and after it was reaped.
+--- output
+Tue Dec 29 19:54:44 UTC 2026
+load averages: 26.11 28.76 31.16
+--- zombie.py
+"""One real child of the binary `threads` that has read 40 MiB, then ended and is not reaped: what libproc tells of it before and after."""
+import ctypes, os, subprocess, sys, time
+sys.path[:0] = [f"experiments/blood-engine/{n}" for n in ("adapter", "bench")]
+import run
+L = ctypes.CDLL(None); W = (ctypes.c_uint64 * 37)()
+N = {"resident": 8, "footprint": 9, "start": 10, "exit": 11, "lifetime_max_footprint": 30, "interval_max": 35}
+def tell(what, pid):
+    listed = (ctypes.c_int * 4096)(); n = L.proc_listchildpids(os.getpid(), listed, ctypes.sizeof(listed)); path = ctypes.create_string_buffer(4096)
+    code = L.proc_pid_rusage(pid, 4, W)
+    print(what, "| listed", pid in listed[:n], "| path told", L.proc_pidpath(pid, path, 4096) > 0, "| rusage code", code, {k: W[i] for k, i in N.items()} if code == 0 else "", flush=True)
+p = subprocess.Popen([run.binary_of("threads")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+p.stdin.write(b" " * 40 * 2**20); p.stdin.flush(); time.sleep(.3); tell("alive ", p.pid)
+p.stdin.close(); os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT); tell("exited", p.pid); time.sleep(.2); tell("exited", p.pid)
+_, _, u = os.wait4(p.pid, 0); print("wait4 ru_maxrss", u.ru_maxrss); tell("reaped", p.pid)
+--- run
+alive  | listed True | path told True | rusage code 0 {'resident': 110264320, 'footprint': 109674904, 'start': 22992964157788, 'exit': 0, 'lifetime_max_footprint': 109674904, 'interval_max': 109674904}
+exited | listed True | path told False | rusage code 0 {'resident': 110542848, 'footprint': 0, 'start': 22992964157788, 'exit': 22992972099641, 'lifetime_max_footprint': 109724056, 'interval_max': 109724056}
+exited | listed True | path told False | rusage code 0 {'resident': 110542848, 'footprint': 0, 'start': 22992964157788, 'exit': 22992972099641, 'lifetime_max_footprint': 109724056, 'interval_max': 109724056}
+wait4 ru_maxrss 110559232
+reaped | listed False | path told False | rusage code -1 
+exit 0
+Tue Dec 29 19:54:44 UTC 2026
+load averages: 26.11 28.76 31.16

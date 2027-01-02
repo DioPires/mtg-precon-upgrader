@@ -1,0 +1,22 @@
+Command, zsh, from the repository root: BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0 BLOOD_PARITY_GAMES=320 uv run --with pytest python -m pytest -q --no-header --tb=line experiments/blood-engine/tests/test_goldfish_wire.py
+Settings: stage 2's step 0 applied to commit 725e1f46, before any change of adapter/run.py. In this file paths of this machine are cut to their end (PATH/)
+Tue Dec 29 21:39:29 WET 2026
+21:39  up 12 days, 12:40, 14 users, load averages: 4.03 5.78 12.13
+.................................................................FFFF... [ 69%]
+...............................                                          [100%]
+=================================== FAILURES ===================================
+E   TypeError: started() missing 1 required positional argument: 'threads'
+PATH/goldfish_run.py:22: TypeError: started() missing 1 required positional argument: 'threads'
+E   TypeError: started() missing 1 required positional argument: 'threads'
+PATH/goldfish_run.py:22: TypeError: started() missing 1 required positional argument: 'threads'
+E   TypeError: started() missing 1 required positional argument: 'threads'
+PATH/goldfish_run.py:22: TypeError: started() missing 1 required positional argument: 'threads'
+E   TypeError: started() missing 1 required positional argument: 'threads'
+PATH/goldfish_run.py:22: TypeError: started() missing 1 required positional argument: 'threads'
+=========================== short test summary info ============================
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_pythons_own_games_are_an_answer[off]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_pythons_own_games_are_an_answer[digest]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_pythons_own_games_are_an_answer[full]
+FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_a_refusal_and_lines_that_are_no_timers
+4 failed, 99 passed in 1.84s
+21:39  up 12 days, 12:40, 14 users, load averages: 4.27 5.80 12.10

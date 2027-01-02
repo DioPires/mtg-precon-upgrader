@@ -1,0 +1,416 @@
+/// The wire request (adapter/goldfish_wire.py and goldfish_tables.py, whose
+/// docstrings are the contract): one struct here is one dataclass there. An unknown
+/// key is refused, and a missing one unless its type is an `Option`. What a number
+/// or a text may be is held in `Tables.of` and by the deals.
+namespace goldfish.wire
+
+/// How much is said of each game's work. Read off its name by hand, as `Role` and the
+/// answer are: an enum that the decoder reads takes {"off":{}} for "off" too.
+@derive(Copy, Eq)
+pub enum Trace { Off, Digest, Full }
+
+priv fn Trace.of(name: str) -> Trace fails { goldfish.Refusal } {
+    match name {
+        "off" => .Off,
+        "digest" => .Digest,
+        "full" => .Full,
+        _ => fail goldfish.Refusal { message: "trace: neither off, digest nor full" },
+    }
+}
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Cost {
+    pub generic: u32
+    pub W: u32
+    pub U: u32
+    pub B: u32
+    pub R: u32
+    pub G: u32
+    pub C: u32
+    /// Not there for a cost without a hybrid symbol, as most are.
+    pub RG: Option<u32>
+}
+
+@derive(std.Json)
+@std.Json(tag: "kind", rename_all: "snake_case", deny_unknown_fields)
+pub enum Entry {
+    Untapped
+    Tapped
+    NeedsLegendaryCreature
+    NeedsLandType { types: Vec<str> }
+    OtherLandsAtMost { lands: u32 }
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct LandSearch {
+    pub to_battlefield: u32
+    pub to_hand: u32
+    pub basic_only: bool
+    pub types: Vec<str>
+    pub enters_tapped: bool
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Card {
+    pub name: str
+    pub mana_value: u32
+    pub cost: Cost
+    pub colours: str
+    pub is_land: bool
+    pub is_permanent: bool
+    pub is_creature: bool
+    pub is_legendary: bool
+    pub is_interaction: bool
+    pub is_threat: bool
+    pub is_draw: bool
+    pub makes: Vec<str>
+    pub mana_delay: u32
+    pub taps_for_mana: bool
+    pub vigilance: bool
+    pub enters_tapped: bool
+    pub entry: Option<Entry>
+    pub land_types: Vec<str>
+    pub library_land: bool
+    pub library_basic: bool
+    pub library_types: Vec<str>
+    pub search: Option<LandSearch>
+    pub draws: u32
+    pub impact: u32
+    pub combat: u32
+    pub tap_used: bool
+    pub reserved: bool
+    pub mulligan_keep: bool
+    pub line_member: bool
+    pub early: bool
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Reducer {
+    pub card: u64
+    pub generic: u32
+    pub matches: Vec<u64>
+    pub matches_every_type: Vec<u64>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct AssemblyLine {
+    pub slots: Vec<Vec<u64>>
+    /// By slot; not there for a line that no tutor fills.
+    pub fetches: Option<Vec<Vec<Fetch>>>
+}
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Fetch {
+    pub tutor: u64
+    pub member: u64
+    pub cost: Cost
+}
+
+/// How a card supplies a piece.
+@derive(Copy, Eq)
+pub enum Role { Tutor, Recursion }
+
+pub fn Role.of(name: str) -> Role fails { goldfish.Refusal } {
+    match name {
+        "tutor" => .Tutor,
+        "recursion" => .Recursion,
+        _ => fail goldfish.Refusal { message: "role: neither tutor nor recursion" },
+    }
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Supply {
+    pub card: u64
+    /// The name of a `Role`.
+    pub role: str
+    pub cost: Cost
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Piece {
+    pub card: u64
+    pub cost: Cost
+    pub cast_from_hand: bool
+    pub supplies: Vec<Supply>
+}
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Haste {
+    pub card: u64
+    pub cost: Cost
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct ComboLine {
+    pub pieces: Vec<Piece>
+    pub ready: Vec<u64>
+    pub haste_static: Vec<u64>
+    pub haste_equip: Option<Vec<Haste>>
+    pub haste_instants: Vec<Haste>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct ManaOnCast {
+    pub card: u64
+    pub makes: Vec<str>
+}
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct TokenMaker {
+    pub card: u64
+    pub tokens: u32
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct CopyEngine {
+    pub spells: Vec<u64>
+    pub copied: Vec<u64>
+    pub creatures: Vec<u64>
+    pub makers: Vec<TokenMaker>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Crack {
+    pub card: u64
+    pub basic_only: bool
+    pub types: Vec<str>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Symbols {
+    pub card: u64
+    pub symbols: Vec<str>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct God {
+    pub card: u64
+    pub colours: str
+    pub least: u32
+}
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct EntryTrigger {
+    pub card: u64
+    pub counters: u32
+    pub draws: u32
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct EntryTriggers {
+    pub cards: Vec<EntryTrigger>
+    pub doubler: Option<u64>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct HasteSources {
+    pub printed: Vec<u64>
+    pub entering: Vec<u64>
+    pub pairs: Vec<Vec<u64>>
+}
+
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct EggMaker {
+    pub card: u64
+    pub eggs: u32
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct HatchEngine {
+    pub creatures: Vec<u64>
+    pub activation_cost: Cost
+    pub most_activations: u32
+    pub most_hatches: u32
+    pub instant_outlets: Vec<u64>
+    pub limited_outlets: Vec<u64>
+    pub combat_outlets: Vec<u64>
+    pub sorcery_outlet: Option<u64>
+    pub sorcery_outlet_cost: Cost
+    pub sorcery_outlet_draws: u32
+    pub entry_eggs: Vec<EggMaker>
+    pub entry_doubler: Option<u64>
+    pub landfall_eggs: Vec<u64>
+    pub token_doublers: Vec<u64>
+    pub extra_hatches: Vec<u64>
+    pub combat_hatches: Vec<u64>
+    pub legendary_doubler: Option<u64>
+    pub untapper: Option<u64>
+    pub untapper_requires: Option<u64>
+    pub untap_step: Option<u64>
+    pub untap_step_activations: u32
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct CombatModifiers {
+    pub most_phases: u32
+    pub team_doublers: Vec<u64>
+    pub largest_doublers: Vec<u64>
+    pub double_strikes: Vec<u64>
+    pub extra_combats: Vec<u64>
+    pub gated_combats: Vec<u64>
+    pub gate_power: u32
+    pub legendary_doubler: Option<u64>
+    pub paid_combat: Option<u64>
+    pub paid_combat_cost: Cost
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Tables {
+    pub turns: u32
+    pub lethal_damage: u32
+    pub meaningful_pressure: u32
+    pub commander: u64
+    pub commander_colours: str
+    pub cards: Vec<Card>
+    pub decklist: Vec<u64>
+    pub reducers: Vec<Reducer>
+    pub convoke: Vec<u64>
+    pub every_type_cards: Vec<u64>
+    pub assembly_lines: Vec<AssemblyLine>
+    // Not there for a deck that has none.
+    pub combo_lines: Option<Vec<ComboLine>>
+    pub mana_on_cast: Option<Vec<ManaOnCast>>
+    pub copy_engine: Option<CopyEngine>
+    pub cracks: Option<Vec<Crack>>
+    pub reserves: Option<Vec<u64>>
+    pub gods: Option<Vec<God>>
+    pub symbols: Option<Vec<Symbols>>
+    pub greatest_power: Option<Vec<u64>>
+    pub powers: Option<Vec<u32>>
+    pub entry_triggers: Option<EntryTriggers>
+    pub haste_sources: Option<HasteSources>
+    pub hatch_engine: Option<HatchEngine>
+    pub combat_modifiers: Option<CombatModifiers>
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Start {
+    pub hand: Vec<u64>
+    pub library: Vec<u64>
+}
+
+@derive(std.Json)
+@std.Json(tag: "kind", rename_all: "snake_case", deny_unknown_fields)
+pub enum Deals {
+    Seeded { seed: u64, games: u64 }
+    /// A game's libraries, each from its bottom to its top.
+    Orders { games: Vec<Vec<Vec<u64>>> }
+    Dealt { games: Vec<Start> }
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Request {
+    pub version: u64
+    /// The name of a `Trace` (`Request.wanted`).
+    pub trace: str
+    pub tables: Tables
+    // `Request.wanted` reads these two. Neither is an `Option`, which would take a null for a
+    // key that is not there, and `answer` is no enum, which would take {"figures":{}} too.
+    pub answer: str = "records"
+    /// The value as it is written, and "" where there is none.
+    @std.Json(raw)
+    pub audit: str = ""
+    pub chunks: Vec<Deals>
+}
+
+/// What is asked of the chunks' games: their work, and what stdout holds of them.
+@derive(Copy)
+pub struct Wanted {
+    pub trace: Trace
+    pub answer: Answer
+}
+
+/// What stdout holds of the chunks' games.
+@derive(Copy)
+pub enum Answer {
+    Records
+    /// With the records of one chunk, where `audit` says which.
+    Figures { audit: Option<u64> }
+}
+
+/// What is asked, or the refusal of what `answer`, `audit` and `trace` cannot say, by
+/// themselves or together.
+pub fn Request.wanted(request: Request) -> Wanted fails { goldfish.Refusal } {
+    let trace = Trace.of(request.trace)?
+    let answer: Answer = match request.answer {
+        "records" => {
+            if request.audit != "" {
+                fail goldfish.Refusal { message: "audit: of an answer of records, which holds every chunk's" }
+            }
+            .Records
+        },
+        "figures" => {
+            if !(trace is .Off) {
+                fail goldfish.Refusal { message: "answer: figures hold no work, which this trace asks for" }
+            }
+            .Figures { audit: if request.audit == "" { .None } else { .Some(request.audited()?) } }
+        },
+        _ => fail goldfish.Refusal { message: "answer: neither records nor figures" },
+    }
+    Wanted { trace, answer }
+}
+
+priv fn Request.audited(request: Request) -> u64 fails { goldfish.Refusal } {
+    let chunk = std.json.decode<u64>(request.audit) catch {
+        bad => fail goldfish.Refusal { message: "audit: ${bad.format()}" },
+    }
+    // The contract's bound, also for a request of more chunks than that.
+    if chunk > goldfish.MOST { fail goldfish.Refusal { message: "audit: $chunk passes ${goldfish.MOST}" } }
+    let chunks = request.chunks.len()
+    if chunk >= chunks {
+        fail goldfish.Refusal { message: "audit: $chunk is not a place in $chunks chunks" }
+    }
+    chunk
+}
+
+priv const VERSION: u64 = 1
+
+/// The request of a text. One of another version is refused as that, whatever else
+/// it holds. A fault in a deal, by the key that it is under, is said to be one.
+pub fn Request.read(text: [u8]) -> Request fails { goldfish.Refusal } {
+    let version = version_of(text) catch { bad => fail goldfish.Refusal { message: bad.format() } }
+    if version != VERSION {
+        fail goldfish.Refusal { message: "a request of version $version: this binary reads version $VERSION" }
+    }
+    std.json.decode_bytes<Request>(text) catch {
+        bad => fail goldfish.Refusal { message: "${if in_a_deal(bad) { "deal: " } else { "" }}${bad.format()}" },
+    }
+}
+
+priv fn version_of(text: [u8]) -> u64 fails { std.json.Bad } {
+    std.json.Cursor.new(text).field("version")?.as_u64()?
+}
+
+/// The keys of `Deals`; `tables` has none of their names.
+priv fn in_a_deal(bad: std.json.Bad) -> bool {
+    let .Some(field) = bad.field else { return false }
+    match field {
+        "seed" | "games" | "hand" | "library" => true,
+        _ => false,
+    }
+}

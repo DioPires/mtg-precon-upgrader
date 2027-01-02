@@ -1,0 +1,46 @@
+Command, zsh, from the repository root: uv run python -B experiments/blood-engine/bench/goldfish_pairs.py --before broodfire-2 --now broodfire-2 --pairs 20 --json experiments/blood-engine/bench/results/goldfish_pairs_step5_broodfire-2_broodfire-2_run1.json
+Settings: 100,000 games a sample, one core; the noise
+Thu Dec 31 13:05:12 UTC 2026
+13:05  up 14 days,  4:05, 13 users, load averages: 15.24 32.30 34.74
+started: 2026-12-31T13:05:12+00:00
+python: 3.13.13 (main, May 10 2026, 19:20:37) [Clang 22.1.3 ]
+blood: blood 0.0.26 (#26b18274, store vintage #33f2e756)
+platform: macOS-27.3-arm64-arm-64bit-Mach-O
+cpu: Apple M5 Pro
+cpu_count: 18
+cores: {'Super': 6, 'Performance': 12}
+before: broodfire-2
+now: broodfire-2
+binaries: {'broodfire-2': {'commit': '78d35e91', 'flags': ('--lto', 'thin'), 'sha1': 'b31b5f4b392f55d77a6bf54281f6edd92df6b25d'}}
+games: 100000
+pairs: 20
+threads: 1
+
+anvil-chorus: load 8 to 17; the answers are the same bytes
+  cycles: before median 7.005e+09, now 6.882e+09; change 0.9905 (0.9767 to 0.9983); control 0.9933 (0.9807 to 1.0195): within the noise
+  cpu_s: before median 1.697, now 1.663; change 0.9998 (0.9843 to 1.0096); control 1.0006 (0.9833 to 1.0254): within the noise
+  wall_s: before median 1.764, now 1.727; change 0.9865 (0.9663 to 1.0202); control 1.0247 (0.9736 to 1.0618)
+  peak_bytes: before median 8.054e+07, now 8.03e+07; change 0.9911 (0.9717 to 1.0160); control 0.9979 (0.9873 to 1.0140)
+  instructions: before median 2.49e+10, now 2.489e+10; change 0.9996 (0.9992 to 1.0002); control 1.0001 (0.9998 to 1.0008)
+  verdict: within the noise; CPU time agrees
+
+zada-hedron-grinder: load 13 to 53; the answers are the same bytes
+  cycles: before median 1.547e+10, now 1.549e+10; change 0.9933 (0.9812 to 1.0005); control 0.9990 (0.9869 to 1.0128): within the noise
+  cpu_s: before median 3.674, now 3.676; change 0.9924 (0.9794 to 0.9990); control 1.0002 (0.9854 to 1.0116): within the noise
+  wall_s: before median 4.662, now 4.767; change 0.9711 (0.9468 to 1.0096); control 0.9832 (0.9517 to 1.0358)
+  peak_bytes: before median 7.998e+07, now 8.014e+07; change 1.0053 (0.9638 to 1.0244); control 0.9977 (0.9852 to 1.0148)
+  instructions: before median 4.958e+10, now 4.956e+10; change 0.9999 (0.9991 to 1.0003); control 1.0003 (0.9995 to 1.0007)
+  verdict: within the noise; CPU time agrees
+
+broodfire-hatchery: load 7 to 19; the answers are the same bytes
+  cycles: before median 1.887e+10, now 1.905e+10; change 1.0051 (1.0026 to 1.0143); control 0.9967 (0.9837 to 1.0088): within the noise
+  cpu_s: before median 4.445, now 4.488; change 1.0067 (1.0026 to 1.0172); control 0.9958 (0.9780 to 1.0095): within the noise
+  wall_s: before median 4.527, now 4.617; change 1.0146 (1.0031 to 1.0348); control 0.9957 (0.9698 to 1.0214)
+  peak_bytes: before median 1.149e+08, now 1.127e+08; change 0.9945 (0.9655 to 1.0035); control 1.0265 (0.9961 to 1.0374)
+  instructions: before median 6.233e+10, now 6.236e+10; change 1.0004 (1.0001 to 1.0006); control 1.0000 (0.9997 to 1.0003)
+  verdict: within the noise; CPU time agrees
+
+Written: experiments/blood-engine/bench/results/goldfish_pairs_step5_broodfire-2_broodfire-2_run1.json
+Exit code: 0
+Thu Dec 31 13:23:08 UTC 2026
+13:23  up 14 days,  4:23, 13 users, load averages: 9.74 14.39 22.17

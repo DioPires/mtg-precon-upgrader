@@ -1,0 +1,9 @@
+Command, zsh, from the repository root: uv run python fuzz.py 40 300 10 BINARY k54 k76 k77 k88 (a throwaway driver, not kept: for each seed from 40 to 299 Python plays 10 seeded games of tests/goldfish_decks.py's at_random(seed), with the full trace, and each binary their recorded libraries)
+Each line: a binary, the decks on which a game's record, questions or work differ from Python's, and the first of them. build: the goldfish of sha1 47ad9a261e3894286dd69d74ba09fa568141798b. k54, k76, k77, k88: the mutants of these numbers in mutations_goldfish_step1_run1.txt. Last line: the four slowest decks for Python, seconds and seed.
+2026-12-29, 20:51 to 20:56 UTC, load 33 to 35 at the ends
+build 0 []
+k54 0 []
+k76 0 []
+k77 3 [133, 155, 271]
+k88 11 [53, 60, 70, 107, 111, 116, 217, 290, 291, 295, 297]
+[(1.79, 146), (1.83, 53), (76.25, 155), (107.11, 299)]

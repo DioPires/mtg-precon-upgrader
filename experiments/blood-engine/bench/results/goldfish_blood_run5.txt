@@ -1,0 +1,43 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=10000 uv run --with pytest python -m pytest -v -s experiments/blood-engine/tests/test_goldfish_blood.py -k 'exports_games or own_shuffles'
+Settings: the binary zada-3, the export's 10,000 games of each deck, and anvil-2's of anvil-chorus. Machine paths are cut to '...'
+Wed Dec 30 14:18:08 UTC 2026
+14:18  up 13 days,  5:18, 11 users, load averages: 5.77 7.41 10.31
+============================= test session starts ==============================
+platform darwin -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0 -- .../.cache/uv/builds-v0/.tmpKwfCwN/bin/python
+cachedir: .pytest_cache
+rootdir: ...
+configfile: pytest.ini
+collecting ... collected 693 items / 687 deselected / 6 selected
+
+experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[anvil-2-anvil-chorus] 
+anvil-2, anvil-chorus: 10000 games in 16 chunks: parity, fidelity, published figures
+  sha256 of the binary's games in play order, each as its answer's JSON: 5792c86fd585721a6ee3ef70b099fb9511d464b38821a4b3bb5a89905ef534ab
+  work, all games: {'asked': 585359, 'match': 868203, 'refresh_pool': 780964, 'combo_line_costs': 0, 'assembly_tutor_cost': 296687}
+  the binary's games: 145.6 ms, with the digest 172.5 ms; Python's CPU, recording the trace and the deals: 23.0 s; load 5.6
+PASSED
+experiments/blood-engine/tests/test_goldfish_blood.py::test_the_binarys_own_shuffles_play_as_pythons_do[anvil-2-anvil-chorus] 
+anvil-2, anvil-chorus: 133 figures of 10000 games of the binary's own shuffles: each mean within 5 standard errors of Python's
+PASSED
+experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-anvil-chorus] 
+zada-3, anvil-chorus: 10000 games in 16 chunks: parity, fidelity, published figures
+  sha256 of the binary's games in play order, each as its answer's JSON: 5792c86fd585721a6ee3ef70b099fb9511d464b38821a4b3bb5a89905ef534ab
+  work, all games: {'asked': 585359, 'match': 868203, 'refresh_pool': 780964, 'combo_line_costs': 0, 'assembly_tutor_cost': 296687}
+  the binary's games: 144.2 ms, with the digest 176.3 ms; Python's CPU, recording the trace and the deals: 23.0 s; load 5.4
+PASSED
+experiments/blood-engine/tests/test_goldfish_blood.py::test_the_binarys_own_shuffles_play_as_pythons_do[zada-3-anvil-chorus] 
+zada-3, anvil-chorus: 133 figures of 10000 games of the binary's own shuffles: each mean within 5 standard errors of Python's
+PASSED
+experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zada-3-zada-hedron-grinder] 
+zada-3, zada-hedron-grinder: 10000 games in 16 chunks: parity, fidelity, published figures
+  sha256 of the binary's games in play order, each as its answer's JSON: 2462abb52735b6c6caa91480d29d0d79b75ecebc3c93e0cd188a8fd74837fcb0
+  work, all games: {'asked': 688246, 'match': 1198778, 'refresh_pool': 869122, 'combo_line_costs': 329723, 'assembly_tutor_cost': 649783}
+  the binary's games: 306.2 ms, with the digest 366.5 ms; Python's CPU, recording the trace and the deals: 45.5 s; load 7.9
+PASSED
+experiments/blood-engine/tests/test_goldfish_blood.py::test_the_binarys_own_shuffles_play_as_pythons_do[zada-3-zada-hedron-grinder] 
+zada-3, zada-hedron-grinder: 143 figures of 10000 games of the binary's own shuffles: each mean within 5 standard errors of Python's
+PASSED
+
+================= 6 passed, 687 deselected in 89.00s (0:01:29) =================
+Exit code: 0
+Wed Dec 30 14:19:38 UTC 2026
+14:19  up 13 days,  5:20, 11 users, load averages: 7.95 7.44 10.01

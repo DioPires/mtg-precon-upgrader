@@ -1,0 +1,30 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=10000 uv run --with pytest python -m pytest -q --durations=3 -p no:cacheprovider experiments/blood-engine/tests/test_goldfish_blood.py experiments/blood-engine/tests/test_goldfish_figures_blood.py experiments/blood-engine/tests/test_goldfish_same_answers.py experiments/blood-engine/tests/test_goldfish_replayed.py -k 'tries-1 and not the_one_listed'
+Settings: 10,000 games, 40 random decks a draw; tries-1 alone; untimed
+Fri Jan  1 04:41:30 UTC 2027
+ 4:41  up 14 days, 19:42, 12 users, load averages: 36.06 44.41 42.20
+........................................................................ [  5%]
+........................................................................ [ 11%]
+........................................................................ [ 16%]
+........................................................................ [ 22%]
+........................................................................ [ 28%]
+........................................................................ [ 33%]
+........................................................................ [ 39%]
+........................................................................ [ 45%]
+........................................................................ [ 50%]
+........................................................................ [ 56%]
+........................................................................ [ 62%]
+........................................................................ [ 67%]
+........................................................................ [ 73%]
+........................................................................ [ 78%]
+........................................................................ [ 84%]
+........................................................................ [ 90%]
+........................................................................ [ 95%]
+....................................................                     [100%]
+============================= slowest 3 durations ==============================
+160.47s call     experiments/blood-engine/tests/test_goldfish_replayed.py::test_the_binary_passes_the_exporters_own_test[MonteCarloAssemblyTests.test_tutors_strictly_increase_assembly-3000-tries-1]
+113.15s call     experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[tries-1-zada-hedron-grinder]
+97.73s call     experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[tries-1-broodfire-hatchery]
+1276 passed, 6745 deselected in 1288.14s (0:21:28)
+Exit code: 0
+Fri Jan  1 05:03:03 UTC 2027
+ 5:03  up 14 days, 20:03, 12 users, load averages: 23.12 24.03 31.77

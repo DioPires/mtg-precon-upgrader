@@ -1,0 +1,63 @@
+Whether a release build of Blood checks an index: it does, with thin LTO too.
+2026-12-29, blood 0.0.26 (#26b18274, store vintage #33f2e756), macOS arm64, load { 12.84 12.69 11.14 }.
+The default build is the release build: both have one sha1, below.
+
+== package.blood
+Package {
+    name: "bounds"
+    version: "0.1.0"
+    entry: "bounds.main"
+    toolchain: "0.0.26"
+    caps: [.Stdio]
+}
+
+== main.blood
+/// Whether a release build checks an index: a list of 3 is read at a place that
+/// the compiler cannot know, the number of bytes on stdin.
+namespace bounds
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    let values: Vec<u64> = [10, 20, 30]
+    let text = std.sys.Stdio.read_all_bytes(std.u64.MAX) catch { _ => { return 1 } }
+    let place = text.len()
+    std.sys.Stdio.eprintln("reading place $place of ${values.len()}")
+    let read = values[place]
+    std.sys.Stdio.eprintln("read $read")
+    0
+}
+
+== blood build -o ./bounds
+ok: built bounds.main -> ./bounds
+09027917e07cca2a26e94d644f468b755fcbc850  bounds
+
+== printf 'ab' | ./bounds
+reading place 2 of 3
+read 30
+exit status 0
+
+== printf 'abcdef' | ./bounds
+reading place 6 of 3
+blood trap: bounds_check in bounds:bounds.main at main.blood:10: index 6 out of bounds for len 3
+backtrace:
+  #0 0x100530b14
+  #1 0x10051916c
+  #2 main (0x100519720)
+  #3 0x189954f8c
+exit status 101
+
+== blood build --release -o ./bounds
+ok: built bounds.main -> ./bounds
+09027917e07cca2a26e94d644f468b755fcbc850  bounds
+
+== blood build --release --lto thin -o ./bounds
+ok: built bounds.main -> ./bounds
+95e803fc77ccaf23805fef8334b18f6c9bfe88b7  bounds
+
+== printf 'abcdef' | ./bounds
+reading place 6 of 3
+blood trap: bounds_check in bounds:bounds.main at main.blood:10: index 6 out of bounds for len 3
+backtrace:
+  #0 0x104620d34
+  #1 main (0x104632648)
+  #2 0x189954f8c
+exit status 101

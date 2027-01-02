@@ -1,0 +1,524 @@
+Commands, zsh, from the repository root: uv run --with pytest python refused.py; uv run --with pytest python -m pytest --no-header -v --tb=line -k 'payment and (no_mana_of or a_land_of or colours_that or a_declared_cost or a_figure_named)' experiments/blood-engine/tests/test_wire.py
+Settings: one game a request; binary payment sha1 11f21cb3ce792afd88d6a0232e973dc9929c50f3
+--- refused.py
+"""python refused.py: what each listed binary does with each request of test_wire.py that Python's declaration refuses for its
+mana, its colours or a cost it writes, one game; and what Python's own declaration and the adapter do with the same."""
+import sys
+from dataclasses import replace
+sys.path[:0] = ["experiments/blood-engine/adapter", "experiments/blood-engine/tests", "scripts"]
+import run, wire
+from mana_engine_lib import ManaEngine
+from test_wire import CARDS, COSTS, DECK, SWORDS, request, with_first
+def python(**changed):
+    try: ManaDeck = replace(DECK, **changed)
+    except ValueError as refused: return f"the declaration refuses it: {refused}"
+    try: wire.build_request(ManaEngine(ManaDeck), ["Plains"], {}, [], "chunk")
+    except ValueError as refused: return f"the declaration reads it, the adapter refuses it: {refused}"
+    return "READS IT"
+def card(table, **changed):
+    held = getattr(DECK, table); first = next(iter(held))
+    return python(**{table: {**held, first: replace(held[first], **changed)}})
+cases = [(f"{table} makes {makes!r}", with_first(table, makes=makes), card(table, makes=makes)) for table in ("lands", "rocks", "creatures")
+         for makes in ("CC", "WW", "C RWR", "CW", "RC", "G", "WG", "", "  ")]
+cases += [(f"lands makes {makes!r}", with_first("lands", makes=makes), card("lands", makes=makes)) for makes in ("W R", "C C C")]
+bare = request(cards={**CARDS, SWORDS: {**CARDS[SWORDS], "mana_cost": "{1}"}})
+cases += [(f"colours {colours!r}, commander {{4}}", replace(bare, deck=replace(bare.deck, colours=colours, commander_cost="{4}")),
+           python(colours=colours, commander_cost="{4}")) for colours in ("WRW", "WRR", "RW", "")]
+costs = [case.values[0] for case in COSTS]
+cases += [(f"commander_cost {cost!r}", replace(request(), deck=replace(request().deck, commander_cost=cost)), python(commander_cost=cost)) for cost in costs]
+cases += [(f"rocks cost {cost!r}", with_first("rocks", cost=cost), card("rocks", cost=cost)) for cost in costs]
+cases += [(f"figures {name!r}", with_first("figures", name=name), python(figures={name: DECK.figures["ready_by_turn"]})) for name in (
+    "w_by_turn", "zero_r_by_turn", "mana_by_turn", "hand_land_counts", "mulligan_attempts", "commander_castable_turn",
+    "commander_by_turn", "castable_spell_by_turn", "curve_out_games", "tapped_land_turns")]
+for what, broken, said in cases:
+    print(f"{what}\n    Python: {said[:160]}")
+    for label, stage in run.STAGES.items():
+        done = run.answered(broken, label)
+        last = [line for line in done.stderr.splitlines() if not line.startswith("chunk ")][:2]
+        did = "plays on" if done.returncode == 0 else "refuses" if done.returncode == run.REFUSED else "STOPS"
+        print(f"    {label} {stage.sha1[:8]}: {did}, exit {done.returncode}, {len(done.stdout)} bytes on stdout; stderr: {last}")
+print(len(cases), "requests")
+--- output
+Tue Dec 29 14:25:49 UTC 2026
+14:25  up 12 days,  5:26, 14 users, load averages: 47.04 39.25 28.15
+lands makes 'CC'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='CC', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Ca
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "CC" is no mana']
+lands makes 'WW'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='WW', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Ca
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "WW" is no mana']
+lands makes 'C RWR'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: makes='C RWR' is not read: a land makes one mana or two, each a word of the deck's colours or 
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "C RWR" is no mana']
+lands makes 'CW'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='CW', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Ca
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "CW" is no mana']
+lands makes 'RC'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='RC', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Ca
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "RC" is no mana']
+lands makes 'G'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='G', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Cat
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "G" is no mana']
+lands makes 'WG'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='WG', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Ca
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "WG" is no mana']
+lands makes ''
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Cate
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "" is no mana']
+lands makes '  '
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: Land(makes='  ', rank=3, entry=Untapped(), types='Basic Plains', castable=False, published=<Ca
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "  " is no mana']
+rocks makes 'CC'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='CC', needs=None, once=False, keeps=True, published=<Category.ROCKS: 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "CC" is no mana']
+rocks makes 'WW'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='WW', needs=None, once=False, keeps=True, published=<Category.ROCKS: 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "WW" is no mana']
+rocks makes 'C RWR'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='C RWR', needs=None, once=False, keeps=True, published=<Category.ROCK
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "C RWR" is no mana']
+rocks makes 'CW'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='CW', needs=None, once=False, keeps=True, published=<Category.ROCKS: 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "CW" is no mana']
+rocks makes 'RC'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='RC', needs=None, once=False, keeps=True, published=<Category.ROCKS: 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "RC" is no mana']
+rocks makes 'G'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='G', needs=None, once=False, keeps=True, published=<Category.ROCKS: '
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "G" is no mana']
+rocks makes 'WG'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='WG', needs=None, once=False, keeps=True, published=<Category.ROCKS: 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "WG" is no mana']
+rocks makes ''
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='', needs=None, once=False, keeps=True, published=<Category.ROCKS: 'r
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "" is no mana']
+rocks makes '  '
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: Rock(cost='{1}', makes='  ', needs=None, once=False, keeps=True, published=<Category.ROCKS: 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "  " is no mana']
+creatures makes 'CC'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='CC', per='', o
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "CC" is no mana']
+creatures makes 'WW'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='WW', per='', o
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "WW" is no mana']
+creatures makes 'C RWR'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='C RWR', per=''
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "C RWR" is no mana']
+creatures makes 'CW'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='CW', per='', o
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "CW" is no mana']
+creatures makes 'RC'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='RC', per='', o
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "RC" is no mana']
+creatures makes 'G'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='G', per='', on
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "G" is no mana']
+creatures makes 'WG'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='WG', per='', o
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "WG" is no mana']
+creatures makes ''
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='', per='', one
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "" is no mana']
+creatures makes '  '
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Elf: Creature(keeps=False, castable=True, published=<Category.SPELLS: 'spells'>, makes='  ', per='', o
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "  " is no mana']
+lands makes 'W R'
+    Python: the declaration reads it, the adapter refuses it: Plains: makes='W R' is not played by the port
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "W R" is more than one mana']
+lands makes 'C C C'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Plains: makes='C C C' is not read: a land makes one mana or two, each a word of the deck's colours or 
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['makes: "C C C" is more than one mana']
+colours 'WRW', commander {4}
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: 'WRW' is no list of colours in the order WUBRG
+    stage1 0914dc2b: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['colours: "WRW" is no list of colours in the order WUBRG']
+colours 'WRR', commander {4}
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: 'WRR' is no list of colours in the order WUBRG
+    stage1 0914dc2b: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 1027 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['colours: "WRR" is no list of colours in the order WUBRG']
+colours 'RW', commander {4}
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: 'RW' is no list of colours in the order WUBRG
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['colours: "RW" is no list of colours in the order WUBRG']
+colours '', commander {4}
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: '' is no list of colours in the order WUBRG
+    stage1 0914dc2b: plays on, exit 0, 502 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 502 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 502 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 502 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['colours: "" is no list of colours in the order WUBRG']
+commander_cost ''
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "" is no mana cost']
+commander_cost '3W'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '3W' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "3W" is no mana cost']
+commander_cost '{3} {W}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '{3} {W}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "{3} {W}" is no mana cost']
+commander_cost '{3}{W'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '{3}{W' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "{3}{W" is no mana cost']
+commander_cost '{W} // {R}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '{W} // {R}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "{W} // {R}" is no mana cost']
+commander_cost '{W//R}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '{W//R}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "{W//R}" is no mana cost']
+commander_cost '{X}{W}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '{X}{W}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "{X}{W}" is no mana cost']
+commander_cost '{G/U}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: the commander: '{G/U}' holds a hybrid symbol of which neither colour is the deck's
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "{G/U}" holds a hybrid symbol of which neither colour is the deck\'s']
+rocks cost ''
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "" is no mana cost']
+rocks cost '3W'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '3W' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "3W" is no mana cost']
+rocks cost '{3} {W}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '{3} {W}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "{3} {W}" is no mana cost']
+rocks cost '{3}{W'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '{3}{W' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "{3}{W" is no mana cost']
+rocks cost '{W} // {R}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '{W} // {R}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "{W} // {R}" is no mana cost']
+rocks cost '{W//R}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '{W//R}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "{W//R}" is no mana cost']
+rocks cost '{X}{W}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '{X}{W}' is no mana cost
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "{X}{W}" is no mana cost']
+rocks cost '{G/U}'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: Sol Ring: '{G/U}' holds a hybrid symbol of which neither colour is the deck's
+    stage1 0914dc2b: plays on, exit 0, 852 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 852 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 852 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 852 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['cost: "{G/U}" holds a hybrid symbol of which neither colour is the deck\'s']
+figures 'w_by_turn'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: w_by_turn: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 848 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 848 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 848 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 848 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['figures: w_by_turn is a key of every record of the deck']
+figures 'zero_r_by_turn'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: zero_r_by_turn: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 853 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 853 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 853 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 853 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['figures: zero_r_by_turn is a key of every record of the deck']
+figures 'mana_by_turn'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: mana_by_turn: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 851 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 851 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 851 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 851 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['figures: mana_by_turn is a key of every record of the deck']
+figures 'hand_land_counts'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: hand_land_counts: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 855 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 855 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 855 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 855 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['figures: hand_land_counts is a key of every record of the deck']
+figures 'mulligan_attempts'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: mulligan_attempts: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 856 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 856 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 856 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 856 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['figures: mulligan_attempts is a key of every record of the deck']
+figures 'commander_castable_turn'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: commander_castable_turn: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 862 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 862 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 862 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 862 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['figures: commander_castable_turn is a key of every record of the deck']
+figures 'commander_by_turn'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: commander_by_turn: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 856 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 856 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 856 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 856 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['figures: commander_by_turn is a key of every record of the deck']
+figures 'castable_spell_by_turn'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: castable_spell_by_turn: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 861 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 861 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 861 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 861 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['figures: castable_spell_by_turn is a key of every record of the deck']
+figures 'curve_out_games'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: curve_out_games: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 854 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 854 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 854 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 854 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['figures: curve_out_games is a key of every record of the deck']
+figures 'tapped_land_turns'
+    Python: the declaration refuses it: mana_simulation_anvil_chorus: tapped_land_turns: PayoffsCast(least=2) is no figure of its own that this deck can report
+    stage1 0914dc2b: plays on, exit 0, 856 bytes on stdout; stderr: []
+    lto 24d00a1d: plays on, exit 0, 856 bytes on stdout; stderr: []
+    ids 05f511b1: plays on, exit 0, 856 bytes on stdout; stderr: []
+    buffers 6ce3437c: plays on, exit 0, 856 bytes on stdout; stderr: []
+    payment 11f21cb3: refuses, exit 2, 0 bytes on stdout; stderr: ['figures: tapped_land_turns is a key of every record of the deck']
+59 requests
+============================= test session starts ==============================
+collecting ... collected 456 items / 397 deselected / 59 selected
+
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-colourless-twice] PASSED [  1%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-white-twice] PASSED [  3%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-in-the-second-mana] PASSED [  5%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-colourless-or-white] PASSED [  6%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-red-or-colourless] PASSED [  8%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-a-colour-outside-the-deck-s] PASSED [ 10%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-one-of-two-outside-the-deck-s] PASSED [ 11%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-nothing] PASSED [ 13%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-lands-blanks] PASSED [ 15%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-colourless-twice] PASSED [ 16%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-white-twice] PASSED [ 18%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-in-the-second-mana] PASSED [ 20%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-colourless-or-white] PASSED [ 22%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-red-or-colourless] PASSED [ 23%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-a-colour-outside-the-deck-s] PASSED [ 25%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-one-of-two-outside-the-deck-s] PASSED [ 27%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-nothing] PASSED [ 28%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-rocks-blanks] PASSED [ 30%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-colourless-twice] PASSED [ 32%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-white-twice] PASSED [ 33%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-in-the-second-mana] PASSED [ 35%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-colourless-or-white] PASSED [ 37%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-red-or-colourless] PASSED [ 38%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-a-colour-outside-the-deck-s] PASSED [ 40%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-one-of-two-outside-the-deck-s] PASSED [ 42%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-nothing] PASSED [ 44%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[payment-creatures-blanks] PASSED [ 45%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_land_of_more_than_one_mana[payment-W R] PASSED [ 47%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_land_of_more_than_one_mana[payment-C C C] PASSED [ 49%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[payment-white-twice] PASSED [ 50%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[payment-red-twice-in-a-row] PASSED [ 52%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[payment-in-another-order] PASSED [ 54%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[payment-none] PASSED [ 55%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-nothing] PASSED [ 57%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-no-braces] PASSED [ 59%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-a-blank-between] PASSED [ 61%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-a-brace-left-open] PASSED [ 62%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-two-halves] PASSED [ 64%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-two-halves-in-a-symbol] PASSED [ 66%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-x] PASSED [ 67%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-commander-a-hybrid-of-other-colours] PASSED [ 69%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-nothing] PASSED [ 71%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-no-braces] PASSED [ 72%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-a-blank-between] PASSED [ 74%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-a-brace-left-open] PASSED [ 76%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-two-halves] PASSED [ 77%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-two-halves-in-a-symbol] PASSED [ 79%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-x] PASSED [ 81%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[payment-rock-a-hybrid-of-other-colours] PASSED [ 83%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-w_by_turn] PASSED [ 84%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-zero_r_by_turn] PASSED [ 86%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-mana_by_turn] PASSED [ 88%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-hand_land_counts] PASSED [ 89%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-mulligan_attempts] PASSED [ 91%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-commander_castable_turn] PASSED [ 93%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-commander_by_turn] PASSED [ 94%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-castable_spell_by_turn] PASSED [ 96%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-curve_out_games] PASSED [ 98%]
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[payment-tapped_land_turns] PASSED [100%]
+
+====================== 59 passed, 397 deselected in 0.38s ======================
+exit 0
+Tue Dec 29 14:25:51 UTC 2026
+14:25  up 12 days,  5:26, 14 users, load averages: 47.35 39.45 28.28

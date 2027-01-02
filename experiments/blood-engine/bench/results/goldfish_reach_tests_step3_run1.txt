@@ -1,0 +1,358 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=320 BLOOD_RANDOM_DECKS=100 BLOOD_PYTHON_PROCESSES=0 uv run --with pytest python experiments/blood-engine/bench/goldfish_reach.py --tests experiments/blood-engine/tests/test_goldfish_blood.py experiments/blood-engine/tests/test_goldfish_replayed.py --json experiments/blood-engine/bench/results/goldfish_reach_tests_step3_run1.json
+Settings: one core: Python's games in the test's own process, where they are counted
+Wed Dec 30 21:36:41 UTC 2026
+21:36  up 13 days, 12:37, 12 users, load averages: 46.67 49.95 51.22
+........................................................................ [  3%]
+........................................................................ [  6%]
+........................................................................ [  9%]
+........................................................................ [ 12%]
+........................................................................ [ 15%]
+........................................................................ [ 18%]
+........................................................................ [ 21%]
+........................................................................ [ 24%]
+........................................................................ [ 27%]
+........................................................................ [ 30%]
+........................................................................ [ 33%]
+........................................................................ [ 36%]
+........................................................................ [ 39%]
+........................................................................ [ 42%]
+........................................................................ [ 45%]
+........................................................................ [ 48%]
+........................................................................ [ 51%]
+........................................................................ [ 54%]
+........................................................................ [ 57%]
+........................................................................ [ 60%]
+........................................................................ [ 63%]
+........................................................................ [ 66%]
+........................................................................ [ 69%]
+........................................................................ [ 72%]
+........................................................................ [ 75%]
+........................................................................ [ 78%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 90%]
+........................................................................ [ 93%]
+........................................................................ [ 96%]
+........................................................................ [ 99%]
+................                                                         [100%]
+2392 passed in 5380.08s (1:29:40)
+the tests' decks, 21185 games, in a line: 996 sites in reach, 524 read, 378 with every outcome, 146 without one or more
+the tests' decks, 21185 games, statements: 679 sites in reach, 405 read, 237 with every outcome, 168 without one or more
+  2951:30 combat_phase_damage, for, never empty (exhausted 37987): enumerate(attackers)
+  4414:15 is_mana_source, operand, never true (false 1293590): bool(profile["landFetch"])
+  4414:45 is_mana_source, operand, never true (false 1293590): bool(profile["imprint"])
+  4415:15 is_mana_source, operand, never true (false 1293590): bool(profile.get("enchantsLandType"))
+  4629:7 land_enters_tapped, if, never true (false 1208209): kind == "reveal"
+  4635:7 land_enters_tapped, if, never true (false 184540): kind == "otherLandsAtLeast"
+  4637:7 land_enters_tapped, if, never true (false 184540): kind == "basicsAtLeast"
+  4642:7 land_enters_tapped, if, never true (false 70534): kind == "otherTypeAtLeast"
+  4645:7 land_enters_tapped, if, never false (true 70534): kind == "legendaryCreature"
+  4659:13 land_colors, operand, never true (false 793941): profile["landFaces"]
+  4659:37 land_colors, operand, never true (false 793941): []
+  4659:57 land_colors, operand, never true (false 722255): profile["landFaces"]
+  4659:81 land_colors, operand, never true (false 722255): []
+  4661:16 land_colors, for, never exhausted (empty 1516196): profile["manaBoard"]
+  4697:15 choose_best_land_index, for, never empty (exhausted 91578): candidate_indices
+  4746:7 select_ramp_targets, if, never true (false 205774): ramp_profile["sharedType"]
+  4763:17 select_ramp_targets, choice, never true (false 205774): ramp_profile["perType"]
+  5029:39 GoldfishManaPool, operand, never true (false 501298): []
+  5030:36 GoldfishManaPool, operand, never true (false 476970): ()
+  5031:38 GoldfishManaPool, operand, never true (false 494201): ()
+  5072:63 GoldfishManaPool, filter, never false (true 1322921): not getattr(atom, "once", False)
+  5084:11 GoldfishManaPool, if, never true (false 143530950): order == 1
+  5111:28 GoldfishManaPool, for, never empty (exhausted 2, left 698): self._payments(pips)
+  5133:17 GoldfishManaPool, for, never empty (exhausted 6723138): indices
+  5135:15 GoldfishManaPool, if, never true (false 135500439): group is not None
+  5154:27 GoldfishManaPool, for, never empty (exhausted 1657149): enumerate(self.sources)
+  5157:28 GoldfishManaPool, for, never empty (exhausted 1657149): by_source.items()
+  5159:43 GoldfishManaPool, choice, never true (false 6827529): rank == 2
+  5165:25 GoldfishManaPool, for, never empty nor exhausted (left 1995339): range(len(once) + 1)
+  5166:30 GoldfishManaPool, for, never empty nor exhausted (left 1995339): itertools.combinations(once, count)
+  5168:23 GoldfishManaPool, if, never false (true 1995339): payment is not None
+  5172:20 GoldfishManaPool, for, never empty nor exhausted (left 1569844): range(len(creatures) + 1)
+  5176:26 GoldfishManaPool, for, never empty (exhausted 1721319, left 84780): ordered
+  5184:35 GoldfishManaPool, operand, never true (false 425495): count < best[1]
+  5199:15 GoldfishManaPool, if, never true (false 7690897): group in pinned
+  5231:22 GoldfishManaPool, for, never empty (exhausted 1161916, left 5560522): itertools.product(*[colour_order(g) for g in group_ids])
+  5236:19 GoldfishManaPool, if, never true (false 274930130): group in chosen
+  5242:50 GoldfishManaPool, choice, never true (false 250798644): one_colour
+  5247:25 GoldfishManaPool, filter, never false (true 135491870): getattr(atoms[i], "group", None) not in chosen or (chosen[getattr(atoms[i], "group", None)] is not N
+  5247:25 GoldfishManaPool, operand, never false (true 135491870): getattr(atoms[i], "group", None) not in chosen
+  5250:15 GoldfishManaPool, if, never true (false 6722438): len(usable) < need
+  5257:25 GoldfishManaPool, for, never empty (exhausted 1970711, left 10432907): order
+  5274:15 GoldfishManaPool, if, never true (false 5560522): len(rest) < generic
+  5280:15 GoldfishManaPool, if, never true (false 5560522): any(colour is not None and group not in touched for group, colour in chosen.items())
+  5298:23 GoldfishManaPool, for, never empty (exhausted 700): enumerate(atoms)
+  5300:15 GoldfishManaPool, if, never true (false 8569): group in groups
+  5306:19 GoldfishManaPool, for, never empty (exhausted 700): kinds
+  5312:21 GoldfishManaPool, for, never exhausted (empty 700): groups
+  5316:20 GoldfishManaPool, for, never empty (exhausted 700): items
+  5317:35 GoldfishManaPool, choice, never false (true 4094): item[0] == "kind"
+  5328:15 GoldfishManaPool, if, never false (true 2252659): item[0] == "kind"
+  5329:25 GoldfishManaPool, for, never empty (exhausted 2252659): range(min(item[2], left), -1, -1)
+  5339:21 GoldfishManaPool, for, never empty (exhausted 700): found
+  5341:30 GoldfishManaPool, for, never empty (exhausted 1762086): picks
+  5342:19 GoldfishManaPool, if, never false (true 10614162): item[0] == "kind"
+  5354:40 GoldfishManaPool, for, never empty (exhausted 2, left 698): candidates
+  5361:17 GoldfishManaPool, for, never empty (exhausted 1762086): used
+  5366:84 GoldfishManaPool, filter, never true (false 9826423): rank == 2
+  5368:25 GoldfishManaPool, choice, never true (false 10716579): getattr(self.sources[i], "group", None) is not None
+  5392:29 _plain_payable, for, never empty (exhausted 3768, left 5988): enumerate(mana)
+  5400:11 _plain_payable, operand, never false (true 4363): len(mana) >= len(colours)
+  5440:19 combine_mana_costs, for, never empty (exhausted 2893064): ("generic", "W", "U", "B", "R", "G", "C", "total")
+  5470:7 spell_matches_reducer, if, never false (true 49421): spells is not None
+  5485:13 spell_matches_reducer, if, never false (true 1731): spells == "nonartifact"
+  5524:23 spell_cost_reduction, for, never empty (exhausted 2342014): sorted(config["reducers"].items())
+  5528:11 spell_cost_reduction, if, never true (false 5840734): amount == "affinity"
+  5536:37 spell_cost_reduction, operand, never true (false 4648423): entry.get("firstEachTurn")
+  5536:67 spell_cost_reduction, operand, never true (false 4648423): amount == "perCounter"
+  5537:11 spell_cost_reduction, if, never true (false 5840734): needs and (profiles is None or state is None)
+  5537:22 spell_cost_reduction, operand, never true (false 1192311): profiles is None or state is None
+  5537:22 spell_cost_reduction, operand, never true (false 1192311): profiles is None
+  5537:42 spell_cost_reduction, operand, never true (false 1192311): state is None
+  5546:11 spell_cost_reduction, if, never true (false 4648423): not copies and name == commander_name and entry.get("commandZone")
+  5546:53 spell_cost_reduction, operand, never true (false 10833): entry.get("commandZone")
+  5548:26 spell_cost_reduction, operand, never true (false 1304514): entry.get("other") and profile["name"] == name
+  5548:26 spell_cost_reduction, operand, never true (false 1304514): entry.get("other")
+  5552:11 spell_cost_reduction, if, never true (false 512686): entry.get("firstEachTurn") and entry["spells"] in state["castThisTurn"]
+  5552:11 spell_cost_reduction, operand, never true (false 512686): entry.get("firstEachTurn")
+  5554:11 spell_cost_reduction, if, never true (false 512686): amount == "perCounter"
+  5556:27 spell_cost_reduction, choice, never true (false 512686): isinstance(amount, dict)
+  5557:27 spell_cost_reduction, for, never empty (exhausted 512686): amount.items()
+  5597:7 tap_eligible, if, never false (true 1306658): how == "convoke"
+  5628:9 tap_payments, if, never true (false 2153637): any(entry["amount"] == "improvise" and source in out and spell_matches_reducer(entry, profile, every
+  5628:13 tap_payments, operand, never true (false 19709973): entry["amount"] == "improvise"
+  5634:71 tap_payments, choice, never false (true 973274): how == "convoke"
+  5636:7 tap_payments, if, never true (false 188377): how == "convoke" and tokens is not None
+  5636:7 tap_payments, operand, never false (true 188377): how == "convoke"
+  5636:28 tap_payments, operand, never true (false 188377): tokens is not None
+  5643:31 tap_payments, for, never empty (exhausted 93751): enumerate(units)
+  5644:29 tap_payments, for, never empty (exhausted 620533): list(ways.items())
+  5653:15 tap_payments, for, never empty (exhausted 93751): sorted(best, key=lambda key: (-sum(n for _, n in key), key))
+  5663:58 tap_payments, filter, never false (true 170569): units[index][0] is not None
+  5664:68 tap_payments, filter, never true (false 170569): units[index][0] is None
+  5680:7 self_reduction, if, never true (false 14103): amount == "noncreatureArtifactMV"
+  5707:11 record_spell_cost_cast, if, never false (true 2677411): not entry.get("firstEachTurn")
+  5715:11 record_spell_cost_cast, if, never true (false 2677411): entry.get("firstEachTurn") and spell_matches_reducer({"spells": entry["spells"]}, profile)
+  5715:11 record_spell_cost_cast, operand, never true (false 2677411): entry.get("firstEachTurn")
+  5745:16 reduced_cost, for, never empty (exhausted 2373480): ("generic", "W", "U", "B", "R", "G")
+  6004:7 card_zone, if, never true (false 939589): name in hand
+  6008:7 card_zone, if, never true (false 830202): name in exiled
+  6636:56 goldfish_never_casts, operand, never true (false 2511365): profile.get("landSwap")
+  6638:7 goldfish_never_casts, if, never true (false 2511365): profile.get("landEngineHeld") or profile.get("stationBody")
+  6638:7 goldfish_never_casts, operand, never true (false 2511365): profile.get("landEngineHeld")
+  6638:40 goldfish_never_casts, operand, never true (false 2511365): profile.get("stationBody")
+  6643:12 goldfish_never_casts, operand, never true (false 1949355): deploy_engine is not None
+  6656:12 ping_finisher_tried, operand, never true (false 1988873): engine is not None
+  6666:67 should_goldfish_mulligan, operand, never false (true 85573): name not in hand_only
+  6667:20 should_goldfish_mulligan, operand, never false (true 85573): not profiles[name].get("neverPlayed")
+  6715:72 goldfish_bottom_cards, operand, never false (true 13099): name not in hand_only
+  6716:22 goldfish_bottom_cards, operand, never false (true 13099): not profiles[name].get("neverPlayed")
+  6719:75 goldfish_bottom_cards, operand, never true (false 21826): profiles[name].get("neverPlayed")
+  6720:75 goldfish_bottom_cards, operand, never true (false 21826): profiles[name].get("landEngineHeld")
+  6742:10 commander_mulligan_goldfish, while, never false (true 38318): True
+  6752:20 commander_mulligan_goldfish, for, never empty (exhausted 6468): goldfish_bottom_cards(hand, attempt - 1, profiles, commander_colors, library, keep, hand_only)
+  6766:7 crack_target_tapped, if, never false (true 102361): not crack["entersTapped"]
+  6809:15 choose_land_to_play, operand, never false (true 413811): not cost
+  6811:72 choose_land_to_play, operand, never false (true 413811): name not in keep
+  6812:22 choose_land_to_play, operand, never false (true 413811): not profiles[name].get("neverPlayed")
+  6812:64 choose_land_to_play, operand, never false (true 413811): takes_enough(name)
+  6923:58 _proactive_cast_key, choice, never true (false 408209): profile["landFetch"]
+  6966:31 land_grant, operand, never true (false 175947746): profiles[p["name"]]["landGrant"]
+  6966:67 land_grant, operand, never true (false 175947746): frozenset()
+  6973:7 with_grant, if, never false (true 3826876): not grant or len(atoms) > 1
+  6973:7 with_grant, operand, never false (true 3826876): not grant
+  7118:16 record_atoms, for, never exhausted (empty 6230131): permanent.get("manaBoard", ())
+  7151:42 own_mana, operand, never true (false 4857130): permanent.get("manaOnce")
+  7151:71 own_mana, operand, never true (false 4857130): permanent.get("manaBoard")
+  7199:29 permanent_mana, choice, never true (false 6230131): profile["manaOneColour"]
+  7201:17 permanent_mana, choice, never true (false 6230131): permanent.get("onceSpent")
+  7204:24 permanent_mana, for, never exhausted (empty 6230131): extras
+  7227:7 permanent_mana, if, never true (false 6183351): urza and urza_eligible(permanent, profiles)
+  7227:7 permanent_mana, operand, never true (false 6183351): urza
+  7244:50 board_mana, operand, never false (true 13955299): p.get("manaLastTurn", turn) >= turn
+  7252:36 board_mana, operand, never true (false 4842858): urza and urza_eligible(p, profiles)
+  7252:36 board_mana, operand, never true (false 4842858): urza
+  7253:24 board_mana, operand, never true (false 4842858): grant and p["kind"] == "land"
+  7253:24 board_mana, operand, never true (false 4842858): grant
+  7259:23 board_mana, for, never exhausted (empty 746420): extras
+  7275:18 board_key, operand, never true (false 55990932): bool(p.get("onceSpent"))
+  7287:7 refresh_pool, if, never true (false 2431240): pool.turn is None
+  7300:16 refresh_pool, filter, never false (true 8693193): not (pool.lasting_only and atom.once)
+  7300:21 refresh_pool, operand, never true (false 8693193): pool.lasting_only
+  7344:15 payable_assignments, if, never false (true 39964): leaf_ok(chosen)
+  7349:22 payable_assignments, for, never empty (exhausted 462581): options[index]
+  7366:8 creature_now, operand, never false (true 17820): devotion is not None
+  7424:11 objects_found, if, never false (true 17793): index == len(kinds)
+  7521:7 combo_line_costs, if, never true (false 579697): not combo_lines
+  7530:11 combo_line_costs, choice, never true (false 579697): any(line["startPiece"] for line in combo_lines)
+  7532:16 combo_line_costs, for, never empty (exhausted 579697): combo_lines
+  7540:33 combo_line_costs, choice, never true (false 2346437): line["needsCreature"]
+  7541:11 combo_line_costs, if, never true (false 2346437): len(targets) < line["needsCreature"]
+  7545:11 combo_line_costs, if, never true (false 2346437): start_piece in entry_index
+  7553:33 combo_line_costs, for, never empty (exhausted 2312419, left 34018): zip(line["pieces"], line["costs"])
+  7558:19 combo_line_costs, if, never true (false 618725): piece == start_piece and start_recast
+  7558:19 combo_line_costs, operand, never true (false 618725): piece == start_piece
+  7589:11 combo_line_costs, if, never true (false 1948113): line["extraCost"] is not None
+  7603:19 combo_line_costs, if, never true (false 5913256): supply is Supply.WITH_OTHER_CARDS
+  7613:19 combo_line_costs, if, never true (false 1133910): card in hand_pieces
+  7624:30 combo_line_costs, for, never exhausted (empty 560166): delivery["feeders"]
+  7644:15 combo_line_costs, if, never false (true 22171): not kinds
+  7688:21 assembly_tutor_cost, operand, never false (true 2764258): not slot["isCommander"]
+  7693:17 assembly_tutor_cost, for, never empty (exhausted 63329, left 938429): open_slots
+  7704:53 assembly_tutor_cost, operand, never false (true 186441): not slot["isCommander"]
+  7710:11 assembly_tutor_cost, if, never true (false 17793): kinds and not line_objects
+  7710:11 assembly_tutor_cost, operand, never true (false 17793): kinds
+  7712:55 assembly_tutor_cost, choice, never true (false 17793): kinds
+  7747:18 metrics_from_board, choice, never false (true 211340): table_thirds is None
+  7784:7 put_land_onto_battlefield, if, never true (false 206911): profile["landFaces"] and not played
+  7784:7 put_land_onto_battlefield, operand, never true (false 206911): profile["landFaces"]
+  7786:9 put_land_onto_battlefield, if, never true (false 206911): profile["landFaces"]
+  7808:7 put_land_onto_battlefield, if, never true (false 206911): profile["manaTurns"] is not None
+  7813:41 put_land_onto_battlefield, choice, never true (false 206911): profile["landFaces"]
+  7816:7 put_land_onto_battlefield, if, never true (false 206911): isinstance(battlefield_lands, LandLedger)
+  7830:7 leave_battlefield, if, never false (true 4087): record["kind"] == "land"
+  7833:11 leave_battlefield, if, never true (false 4087): sacrificed and isinstance(battlefield_lands, LandLedger)
+  7833:11 leave_battlefield, operand, never false (true 4087): sacrificed
+  7833:26 leave_battlefield, operand, never true (false 4087): isinstance(battlefield_lands, LandLedger)
+  8215:11 fetch_lands, if, never true (false 64675): profiles[land_name]["landEntryCost"]
+  8257:39 land_cost_payable, operand, never true (false 1501867): {}
+  8258:11 land_cost_payable, operand, never false (true 1949355): not need
+  8268:39 pay_land_cost, operand, never true (false 214888): {}
+  8269:7 pay_land_cost, if, never true (false 294547): need
+  8292:7 crack_fetch_land, if, never false (true 6059): landfall is not None
+  8294:26 crack_fetch_land, operand, never false (true 1972): not profiles[name]["landCrack"].get("onEntry")
+  8297:7 crack_fetch_land, if, never true (false 4087): target is None
+  8301:7 crack_fetch_land, if, never false (true 4087): landfall is not None
+  8332:68 resolve_cast_effects, operand, never true (false 175099): 0
+  8347:11 resolve_cast_effects, if, never true (false 287390): profile["manaTurns"] is not None
+  8380:7 copy_engine_copy_count, if, never false (true 23802): copy_engine["mode"] == "per_other_creature"
+  8635:7 aura_land_out, if, never false (true 1949355): not land_type
+  8715:21 set_entry_ready_turn, for, never empty (exhausted 4705, left 78834): reversed(permanents)
+  8731:7 static_haste_active, if, never true (false 223391): haste_sources["staticNames"] & names
+  8825:17 creature_entry_triggers, for, never empty (exhausted 25041): sources
+  8852:11 settle_tapped, if, never true (false 559529): record.get("manaOnce") and not record["manaAtoms"] and not record.get("onceSpent")
+  8852:11 settle_tapped, operand, never true (false 559529): record.get("manaOnce")
+  8872:11 find_payment, if, never true (false 26575): taps.get("tapped")
+  8934:11 rearm_once_sources, if, never false (true 3086126): cost is None or not permanent.get("onceSpent")
+  8934:11 rearm_once_sources, operand, never false (true 3086126): cost is None
+  9063:7 can_imprint_from_hand, if, never false (true 1949355): not profile["imprint"] or profile["isLand"] or profile["imprint"]["atoms"] is not None
+  9063:7 can_imprint_from_hand, operand, never false (true 1949355): not profile["imprint"]
+  9078:7 imprint_on_entry, if, never false (true 294547): not profile["imprint"] or profile["isLand"]
+  9078:7 imprint_on_entry, operand, never false (true 294547): not profile["imprint"]
+  9120:11 activate_land_fetches, if, never false (true 3086126): search is None or not any(p is permanent for p in permanents)
+  9120:11 activate_land_fetches, operand, never false (true 3086126): search is None
+  9157:37 simulate_goldfish_game, choice, never true (false 21185): ping_engine is not None
+  9172:31 simulate_goldfish_game, choice, never false (true 21185): land_engine is None
+  9197:89 simulate_goldfish_game, filter, never true (false 132554): entry["amount"] == "free"
+  9291:25 simulate_goldfish_game, for, never empty (exhausted 26, left 6344): reversed(permanents)
+  9341:15 simulate_goldfish_game, operand, never true (false 23259): record is None
+  9381:34 simulate_goldfish_game, operand, never false (true 149587): commander_play_turn is not None
+  9507:11 simulate_goldfish_game, if, never true (false 138149): profiles[land_name]["landEntryCost"]
+  9519:25 simulate_goldfish_game, choice, never true (false 138149): floating is None
+  9530:11 simulate_goldfish_game, if, never true (false 138149): floating is None
+  9533:11 simulate_goldfish_game, if, never true (false 138149): profiles[land_name]["imprint"]
+  9539:11 simulate_goldfish_game, if, never true (false 138149): token_makers is not None
+  9549:19 simulate_goldfish_game, operand, never false (true 7201): turn > entry_turn
+  9674:15 simulate_goldfish_game, choice, never true (false 2373480): cost_reducers is not None and "convokeTokens" in cost_reducers
+  9674:45 simulate_goldfish_game, operand, never true (false 2348121): "convokeTokens" in cost_reducers
+  9689:32 simulate_goldfish_game, choice, never true (false 2373480): token_engine is not None
+  9690:62 simulate_goldfish_game, choice, never true (false 2373480): swarm is not None and swarm_tokens_ready + swarm_tokens_new > 0
+  9690:62 simulate_goldfish_game, operand, never true (false 2373480): swarm is not None
+  9703:37 simulate_goldfish_game, for, never empty (exhausted 16805, left 294547): tap_ways(profile, cost)
+  9719:11 simulate_goldfish_game, if, never false (true 211340): source is None
+  9813:11 simulate_goldfish_game, if, never true (false 211340): ping_state is not None
+  9820:35 simulate_goldfish_game, operand, never true (false 2595912): bool(permanent.get("onceSpent")) and not permanent["manaAtoms"]
+  9820:35 simulate_goldfish_game, operand, never true (false 2595912): bool(permanent.get("onceSpent"))
+  9821:19 simulate_goldfish_game, operand, never true (false 2595912): bool(permanent.get("landEngineTrigger"))
+  9827:11 simulate_goldfish_game, if, never true (false 211340): token_makers is not None and commander_in_play
+  9827:11 simulate_goldfish_game, operand, never true (false 211340): token_makers is not None
+  9843:11 simulate_goldfish_game, if, never true (false 211340): draw_engines
+  9852:11 simulate_goldfish_game, if, never true (false 211340): token_makers is not None
+  9859:11 simulate_goldfish_game, if, never true (false 211340): life_gain is not None
+  9871:11 simulate_goldfish_game, if, never true (false 211340): amass_engine is not None and commander_in_play
+  9871:11 simulate_goldfish_game, operand, never true (false 211340): amass_engine is not None
+  9890:11 simulate_goldfish_game, if, never true (false 211340): land_engine is not None
+  9903:11 simulate_goldfish_game, if, never true (false 211340): draw_engines
+  9924:15 simulate_goldfish_game, if, never true (false 2595912): permanent.get("manaLastTurn") == turn
+  9954:14 simulate_goldfish_game, while, never false (true 505887): True
+  9959:15 simulate_goldfish_game, if, never true (false 505887): land_engine is not None
+  9964:15 simulate_goldfish_game, if, never true (false 505887): ping_engine is not None and commander_in_play
+  9964:15 simulate_goldfish_game, operand, never true (false 505887): ping_engine is not None
+  9976:68 simulate_goldfish_game, operand, never false (true 1988873): not ping_finisher_tried(name, profile, context)
+  9980:19 simulate_goldfish_game, if, never true (false 1949355): not can_imprint_from_hand(name, profile, hand, profiles, context, commander_in_play)
+  9984:19 simulate_goldfish_game, if, never true (false 1949355): not aura_land_out(profile, permanents, profiles)
+  9988:19 simulate_goldfish_game, if, never true (false 1949355): not land_cost_payable(profile, turn, permanents)
+  9993:19 simulate_goldfish_game, if, never true (false 1949355): ping_engine is not None and not commander_in_play and ( name in ping_engine["copyNames"] or name in 
+  9993:19 simulate_goldfish_game, operand, never true (false 1949355): ping_engine is not None
+  10002:28 simulate_goldfish_game, operand, never false (true 1166251): copy_engine["mode"] == "per_other_creature"
+  10026:19 simulate_goldfish_game, if, never false (true 205316): free_pick is None
+  10029:23 simulate_goldfish_game, if, never true (false 205316): ping_engine is not None and add_commander_mana()
+  10029:23 simulate_goldfish_game, operand, never true (false 205316): ping_engine is not None
+  10038:15 simulate_goldfish_game, if, never true (false 300571): ping_engine is not None
+  10057:24 simulate_goldfish_game, for, never empty (exhausted 6024, left 294547): candidates
+  10063:19 simulate_goldfish_game, if, never true (false 311352): ping_engine is not None and name in ping_engine["finishers"]
+  10063:19 simulate_goldfish_game, operand, never true (false 311352): ping_engine is not None
+  10079:19 simulate_goldfish_game, if, never true (false 311352): profile["manaCost"]["X"] and name not in line_members
+  10079:19 simulate_goldfish_game, operand, never true (false 311352): profile["manaCost"]["X"]
+  10095:34 simulate_goldfish_game, operand, never false (true 6024): free_pick is None
+  10099:19 simulate_goldfish_game, if, never false (true 6024): free_pick is None
+  10101:23 simulate_goldfish_game, if, never true (false 6024): ping_engine is not None and add_commander_mana()
+  10101:23 simulate_goldfish_game, operand, never true (false 6024): ping_engine is not None
+  10104:15 simulate_goldfish_game, if, never true (false 294547): free_pick is not None
+  10107:15 simulate_goldfish_game, if, never true (false 294547): chosen_x is not None
+  10115:31 simulate_goldfish_game, choice, never true (false 294547): life_gain is not None and paid is not None
+  10115:31 simulate_goldfish_game, operand, never true (false 294547): life_gain is not None
+  10121:15 simulate_goldfish_game, if, never false (true 294547): free_pick is None
+  10140:15 simulate_goldfish_game, if, never true (false 294547): life_gain is not None
+  10145:15 simulate_goldfish_game, if, never true (false 294547): ping_engine is not None
+  10154:16 simulate_goldfish_game, operand, never true (false 294547): cascade is not None
+  10173:19 simulate_goldfish_game, if, never true (false 23802): engine_copies and copy_engine["mode"] == "tap_gate"
+  10173:37 simulate_goldfish_game, operand, never true (false 10256): copy_engine["mode"] == "tap_gate"
+  10181:15 simulate_goldfish_game, if, never true (false 294547): land_engine is not None
+  10187:15 simulate_goldfish_game, if, never true (false 294547): life_gain is not None and chosen_profile["isPermanent"]
+  10187:15 simulate_goldfish_game, operand, never true (false 294547): life_gain is not None
+  10195:15 simulate_goldfish_game, if, never true (false 294547): ping_engine is not None
+  10209:15 simulate_goldfish_game, if, never true (false 294547): amass_engine is not None
+  10226:16 simulate_goldfish_game, if, never true (false 294547): token_engine is not None and commander_in_play and chosen != commander_name and not (token_engine["n
+  10226:16 simulate_goldfish_game, operand, never true (false 294547): token_engine is not None
+  10235:15 simulate_goldfish_game, if, never true (false 294547): token_makers is not None
+  10257:15 simulate_goldfish_game, if, never true (false 294547): cascade_fires
+  10273:11 simulate_goldfish_game, if, never true (false 211340): land_engine is not None
+  10283:12 simulate_goldfish_game, if, never true (false 211340): deploy_engine is not None and commander_in_play and not commander_transformed
+  10283:12 simulate_goldfish_game, operand, never true (false 211340): deploy_engine is not None
+  10299:11 simulate_goldfish_game, if, never true (false 211340): deploy_engine is not None and commander_transformed
+  10299:11 simulate_goldfish_game, operand, never true (false 211340): deploy_engine is not None
+  10334:11 simulate_goldfish_game, if, never true (false 211340): amass_engine is not None
+  10379:51 simulate_goldfish_game, operand, never false (true 2437): hatch_engine["untapperName"] in board
+  10390:33 simulate_goldfish_game, operand, never false (true 1150): hatch_engine["untapperName"] in board
+  10395:42 simulate_goldfish_game, operand, never false (true 1964): thornbite
+  10470:19 simulate_goldfish_game, operand, never true (false 13425): record is None
+  10482:25 simulate_goldfish_game, operand, never false (true 10184): hatch_engine["instantOutletNames"] & board or hatch_engine["limitedOutletNames"] & board
+  10483:28 simulate_goldfish_game, operand, never false (true 1045): hatch_engine["limitedOutletNames"] & board
+  10506:11 simulate_goldfish_game, if, never true (false 211340): combat_modifiers is not None and celebrant_exert_turn == turn - 1
+  10506:44 simulate_goldfish_game, operand, never true (false 66025): celebrant_exert_turn == turn - 1
+  10554:24 simulate_goldfish_game, operand, never true (false 1227198): search
+  10559:74 simulate_goldfish_game, filter, never true (false 1227198): fetches_instead(p)
+  10565:68 simulate_goldfish_game, filter, never true (false 1227198): id(p) in fetch_home
+  10567:35 simulate_goldfish_game, filter, never false (true 1178777): permanent["name"] not in excluded_attackers and id(permanent) not in fetch_home
+  10567:35 simulate_goldfish_game, operand, never false (true 1178777): permanent["name"] not in excluded_attackers
+  10567:83 simulate_goldfish_game, operand, never false (true 1178777): id(permanent) not in fetch_home
+  10572:29 simulate_goldfish_game, for, never empty (exhausted 909): sorted(candidates_to_attack, key=lambda p: (-p["combat"], p["name"]))
+  10581:14 simulate_goldfish_game, while, never false (true 246453): True
+  10586:59 simulate_goldfish_game, filter, never false (true 1177276): p["name"] not in excluded_attackers
+  10597:32 simulate_goldfish_game, operand, never false (true 1049622): p["name"] not in excluded_attackers
+  10598:33 simulate_goldfish_game, operand, never false (true 1048241): id(p) not in fetch_home
+  10611:15 simulate_goldfish_game, if, never true (false 246453): life_gain is not None
+  10629:19 simulate_goldfish_game, if, never true (false 66025): celebrant
+  10653:11 simulate_goldfish_game, if, never true (false 211340): token_makers is not None
+  10668:39 simulate_goldfish_game, choice, never true (false 211340): token_engine is not None
+  10669:11 simulate_goldfish_game, if, never true (false 211340): swarm_config is not None and swarm_tokens_ready > 0
+  10669:11 simulate_goldfish_game, operand, never true (false 211340): swarm_config is not None
+  10718:11 simulate_goldfish_game, if, never true (false 211340): token_makers is not None
+  10747:11 simulate_goldfish_game, if, never true (false 211340): land_engine is not None
+  10767:33 simulate_goldfish_game, choice, never false (true 211340): ping_state is None
+Exit code: 0
+Wed Dec 30 23:06:52 UTC 2026
+23:06  up 13 days, 14:07, 12 users, load averages: 58.89 69.73 75.57

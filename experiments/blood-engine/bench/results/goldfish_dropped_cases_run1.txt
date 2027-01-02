@@ -1,0 +1,43 @@
+The refusal cases of round 1 (277 tests) that the later rounds dropped, put to the encoder as it is by a throwaway driver
+Settings: decks as at commit 6bc140d2
+Tue Dec 29 18:14:10 UTC 2026
+18:14  up 12 days,  9:14, 14 users, load averages: 30.00 25.13 21.92
+test_refused: 127 cases in round 1, 99 now; 32 by a name that is gone, 4 by a new name
+new names: a 0 for a slot that the commander does not fill, a 1 for a key that may be missing, a card's reducer for which there is no card, an entry rule with no types
+gone; what refuses each now; the wrong values that the schema test puts there (n)
+  a name that is no text | the set-up: context: profiles: Sol Ring: name=None is not a text of 1 or more letters | .context.profiles.*.name (12)
+  a type line that is no text | the set-up: context: profiles: Sol Ring: typeLine=['Artifact'] is not a text | .context.profiles.*.typeLine (11)
+  one text for a set of words | the set-up: context: profiles: Sol Ring: typeWords='Artifact' is not a frozenset of (a text of 1 or more letters) | .context.profiles.*.typeWords (18)
+  a word that is no text | the set-up: context: profiles: Sol Ring: typeWords: 0=1 is not a text of 1 or more letters | .context.profiles.*.typeWords.* (10)
+  a dict for a set of colours | the set-up: context: profiles: Stoic Farmer: colors={'W': 7} is not a frozenset of ('W' or 'U' or 'B' or 'R' or 'G' or 'C') | .context.profiles.*.colors (18)
+  a list for a set of colours | the set-up: context: profiles: Stoic Farmer: colors=['W'] is not a frozenset of ('W' or 'U' or 'B' or 'R' or 'G' or 'C') | .context.profiles.*.colors (18)
+  a colour that is no text | the set-up: context: profiles: Stoic Farmer: colors: 0=1 is not 'W' or 'U' or 'B' or 'R' or 'G' or 'C' | .context.profiles.*.colors.* (11)
+  mana that is no list | the set-up: context: profiles: Sol Ring: manaAtoms=(frozenset({'C'}),) is not a list of (a frozenset of 1 or more ('W' or 'U' or 'B' or 'R' or 'G' or  | .context.profiles.*.manaAtoms (17)
+  a mana that is a text | the set-up: context: profiles: Sol Ring: manaAtoms: 0='C' is not a frozenset of 1 or more ('W' or 'U' or 'B' or 'R' or 'G' or 'C') | .context.profiles.*.manaAtoms.* (19)
+  a delay that is a flag | the set-up: context: profiles: Sol Ring: manaSourceDelay=False is not None or a whole number from 0 to 2147483647 | .context.profiles.*.manaSourceDelay (10)
+  land types in a list | the set-up: context: profiles: Plains: landTypes=['Plains'] is not a frozenset of ('Plains' or 'Island' or 'Swamp' or 'Mountain' or 'Forest') | .context.profiles.*.landTypes (18)
+  library types in a frozenset | the set-up: context: profiles: Plains: librarySubtypes=frozenset({'Plains'}) is not a set of ('Plains' or 'Island' or 'Swamp' or 'Mountain' or 'Forest | .context.profiles.*.librarySubtypes (18)
+  a text for a flag | the set-up: context: profiles: Sol Ring: isColorless='yes' is not True or False | .context.profiles.*.isColorless (12)
+  a 1 for tapUsed | the set-up: context: profiles: Sol Ring: tapUsed=1 is not True or False | .context.profiles.* (79)
+  a profile that is no dict | the set-up: context: profiles: Sol Ring=1 is not a dict of the keys name, typeLine, typeWords, colors, manaCost, manaAtoms, manaSourceDelay, landEntry | .context.profiles.* (79)
+  profiles by number | the set-up: context: profiles={1: {}} is not a dict by name of (a dict of the keys name, typeLine, typeWords, colors, manaCost, manaAtoms, manaSourceD | .context.profiles (19)
+  a commander that is no text | the set-up: context: commanderName=7 is not a text of 1 or more letters | .context.commanderName (12)
+  one text for the commander's colours | the set-up: context: commanderColors='W' is not a list of ('W' or 'U' or 'B' or 'R' or 'G' or 'C'), none twice | .context.commanderColors (18)
+  one text for mulliganKeep | the set-up: context: mulliganKeep='Sol Ring' is not a frozenset of (a text of 1 or more letters) | .context.mulliganKeep (18)
+  one text for reservedPieces | the set-up: context: reservedPieces='Sol Ring' is not a frozenset of (a text of 1 or more letters) | .context.reservedPieces (18)
+  one text for lineMembers | the set-up: context: lineMembers='Sol Ring' is not a frozenset of (a text of 1 or more letters) | .context.lineMembers (18)
+  one text for earlyCasts | the set-up: context: earlyCasts='Sol Ring' is not a frozenset of (a text of 1 or more letters) | .context.earlyCasts (18)
+  lines that are no list | the set-up: context: assemblyLines={} is not a list of (a dict of the keys slots, fetches, name, pieces, requiresCommander, description, xRefused) | .context.assemblyLines (14)
+  a line that is no dict | the set-up: context: assemblyLines: 0=1 is not a dict of the keys slots, fetches, name, pieces, requiresCommander, description, xRefused | .context.assemblyLines.* (25)
+  reducers that are no dict | the set-up: context: spellCostReducers=[] is not None or a dict of the keys reducers, allCreatureTypes, notModeled | .context.spellCostReducers (18)
+  slots that are no list | the set-up: context: assemblyLines: 0: slots=() is not a list of 1 or more (a dict of the keys members, isCommander, noPriority) | .context.assemblyLines.*.slots (15)
+  tutors that are no list | the set-up: context: assemblyLines: 0: fetches: 0=() is not [] | .context.assemblyLines.*.fetches.* (17)
+  one text for a slot's members | the set-up: context: assemblyLines: 0: slots: 0: members='Sol Ring' is not a list of (a text of 1 or more letters) | .context.assemblyLines.*.slots.*.members (18)
+  a member that is no text | the set-up: context: assemblyLines: 0: slots: 0: members: 0=1 is not a text of 1 or more letters | .context.assemblyLines.*.slots.*.members.* (12)
+  a 0 for a slot's flag | the set-up: context: assemblyLines: 0: slots: 0: isCommander=0 is not False | .context.assemblyLines.*.slots.*.isCommander (13)
+  a reducer that is no dict | the set-up: context: spellCostReducers: reducers: Herald's Horn=1 is not a dict of the keys amount, spells, creatureType or a dict of the keys amount, | .context.spellCostReducers|1.reducers.* (21)
+  one text for the every-type cards | the set-up: context: spellCostReducers: allCreatureTypes="Herald's Horn" is not a tuple of (a text of 1 or more letters) | .context.spellCostReducers|1.allCreatureTypes (18)
+test_no_carried_key_takes_a_value_of_any_type: 48 keys in round 1, each given a complex number; the schema test gives one to every declared path. Of the 48, tried there and refused:
+  48; not: []
+  .context.profiles.*.tapUsed, 1 for a bool: tried and refused
+  .context.assemblyLines.*.slots.*.isCommander, 0 for a bool: tried and refused

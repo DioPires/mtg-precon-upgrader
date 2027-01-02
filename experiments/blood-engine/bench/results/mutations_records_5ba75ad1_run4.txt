@@ -1,0 +1,328 @@
+Command, from the repository root, the three scripts below in one scratch folder: uv run python FOLDER/mutate9.py . width:before-python-s-faults width:before-python-s-faults:in-per_game-alone width:before-the-names width:before-the-names:in-per_game-alone width:not-refused:a-cost-is-read width:not-asked-for-no-games width:asked-before-the-first-chunk width:asked-before-the-first-chunk:its-timer-line timer:not-written-for-a-chunk-of-no-games timer:every-line-says-chunk-1
+Settings: run 3's. The mutations about where a decklist of too much mana is refused, on the cases that the second review round added; three of them are new, the rest are run 3's.
+--- b.sh
+#!/bin/zsh
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+exec $HOME/.blood/bin/blood "$@"
+--- mutplug.py
+import os, sys, hashlib
+from pathlib import Path
+sys.path.insert(0, os.environ["MUT_EXP"] + "/adapter")
+import run
+b = Path(os.environ["MUT_BIN"])
+src = run.STAGES["records"]
+run.STAGES.clear()
+run.STAGES["stage1"] = run.Stage(commit="f7ee7534", folder=Path(os.environ["MUT_EXP"]) / "engine", flags=(),
+                                 binary=Path(os.environ["MUT_EXP"]) / "engine" / "mana-engine", sha1="0914dc2b4ec2a3483313b11c9c8d7ba7c621e138")
+run.STAGES["mutant"] = run.Stage("scratch", src.folder, src.flags, b, hashlib.sha1(b.read_bytes()).hexdigest())
+--- mutate9.py
+"""python mutate9.py REPO NAME... (mutate8.py of run 3 with four entries more, three mutations): each mutation in a scratch copy of engine-1b/ (no check of the engine's touched), against
+the test named and then against the whole of test_record_arrays.py; every case is run (no -x), with pytest's own tracebacks. For
+each case of the test named that fails: the line at which it failed, with the line's text and what it said.
+Last: for each `assert` of test_record_arrays.py, how many mutations make a case stop at it, and which."""
+import ast, os, re, shutil, subprocess, sys
+from pathlib import Path
+S = Path(__file__).parent; REPO = Path(sys.argv[1]).resolve(); EXP = REPO / "experiments/blood-engine"; SRC = EXP / "engine-1b"
+T = "experiments/blood-engine/tests/"; MINE = T + "test_record_arrays.py"
+R, E, B, A = "record.blood", "engine.blood", "tables.blood", "main.blood"
+BYTES, ORDER, NONE = "an_answer_has_stage_1_s_bytes", "numbers_counted_stand_in_the_order_met", "a_chunk_of_no_games_has_every_key"
+TEN, READY, MISSING = "what_comes_on_turn_10_stands_there_alone", "the_last_payoff_on_turn_10_is_counted_there", "a_colour_is_missing_until_the_turn_that_makes_it"
+TAPPED, CURVE, HANDS = "a_tapped_land_drop_is_counted_on_turns_1_and_2", "a_game_curves_out_on_turns_1_to_4", "a_hand_of_lands_alone_or_of_none_is_counted"
+FIGURES, HIGHEST, KEPT = "a_deck_s_own_figures_stand_last_as_declared", "the_total_and_a_colour_are_highest_at_points_of_their_own", "a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s"
+MANY, HUGE = "more_games_than_the_list_is_made_for_are_played", "a_chunk_that_says_more_games_than_memory_holds_ends_with_its_deals"
+MOST, MORE, OTHERS = "as_much_mana_as_two_bytes_count_is_counted", "more_mana_than_two_bytes_count_is_refused", "mana_of_a_card_that_the_decklist_does_not_hold_does_not_count"
+LESS, NOTHING = "a_turn_that_ends_with_less_mana_has_its_first_point_s", "a_turn_whose_first_point_has_no_mana_has_its_highest"
+WHERE, NOWHERE = "too_much_mana_is_refused_where_the_first_record_starts", "too_much_mana_is_not_refused_where_no_record_starts"
+FIRST, NAMES, COST = "a_fault_that_python_finds_before_the_first_game_is_named_first", "too_many_names_are_named_first", "too_much_mana_is_named_before_a_cost_that_a_game_reads"
+HIGH, OF = "                highest = std.num.max(highest, point.pool.len())\n", "                    most = std.num.max(most, of_colour)\n"
+NEW = "        let row = Row.new()\n"
+EARLY = """    let early: u64 = 0
+    for name in decklist {
+        engine.makes.for_each { key, makes => if key == name { early += makes.len() } }
+    }
+    if early > 65_535 {
+        fail Refusal { message: "the decklist's cards make $early mana: this engine counts 65535 a turn at most" }
+    }
+    let sorted = land_set.items()
+"""
+PER_GAME = "                records.push(engine.run_simulation(request.decklist, metadata, mut dealer, 1)?)\n"
+TIMER = "        std.sys.Stdio.eprintln(\"chunk $index loop_ns $loop_ns\")\n"
+EARLY_THERE = EARLY.rpartition("    let sorted")[0].replace("in decklist", "in request.decklist")
+RECORDS = "        let records: Vec<Record> = []\n"
+# One place of the source changed; "two-places:" where no one place does the same.
+M = {
+ # A slot not reset between turns, games or chunks.
+ "reset:commander-turn-of-the-game-before": ([(E, NEW, NEW + "        if record.rows.len() > 0 { row.commander_turn = record.rows[record.rows.len() - 1].commander_turn }\n")], KEPT),
+ "reset:curve-out-of-the-game-before": ([(E, "        let curve_out = true\n", "        let curve_out = record.curve_out_games == record.rows.len()\n")], CURVE),
+ "reset:highest-of-the-game-before": ([(E, "            let highest: u64 = 0\n", "            let highest: u64 = if record.rows.len() > 0 { record.rows[record.rows.len() - 1].mana[turn].to_u64() } else { 0 }\n")], KEPT),
+ "reset:highest-of-a-colour-of-the-game-before": ([(E, "                let most: u64 = 0\n", "                let most: u64 = if record.rows.len() > 0 { record.rows[record.rows.len() - 1].of_colours[place][turn].to_u64() } else { 0 }\n")], KEPT),
+ "reset:highest-of-the-colour-before": ([(E, "                let most: u64 = 0\n", "                let most: u64 = if place > 0 { row.of_colours[place - 1][turn].to_u64() } else { 0 }\n")], BYTES),
+ "reset:list-not-cleared-between-turns": ([(R, "        list.clear()\n        for row in rows {\n", "        for row in rows {\n")], KEPT),
+ "reset:list-not-cleared-before-the-commander-s": ([(R, "    list.clear()\n    for row in record.rows {\n", "    for row in record.rows {\n")], KEPT),
+ "two-places:reset:records-of-the-chunk-before": ([(A, RECORDS, ""), (A, "    for index in 0..request.chunks.len() {\n", "    let records: Vec<Record> = []\n    for index in 0..request.chunks.len() {\n")], KEPT),
+ # A place off by one, at turn 1 or 10.
+ "place:turn-10-at-0": ([(E, "            let turn = t - 1\n", "            let turn = t % NUM_TURNS\n")], TEN),
+ "place:turn-past-the-array": ([(E, "            let turn = t - 1\n", "            let turn = t\n")], TEN),
+ "place:mana": ([(E, "row.mana[turn] =", "row.mana[t % NUM_TURNS] =")], TEN),
+ "place:a-colour": ([(E, "row.of_colours[place][turn] =", "row.of_colours[place][t % NUM_TURNS] =")], TEN),
+ "place:without": ([(E, "record.without[place][turn] +=", "record.without[place][t % NUM_TURNS] +=")], MISSING),
+ "place:commander": ([(E, "record.commander_by_turn[turn] +=", "record.commander_by_turn[t % NUM_TURNS] +=")], TEN),
+ "place:commander-s-turn": ([(E, "row.commander_turn = t.to_u16()", "row.commander_turn = turn.to_u16()")], TEN),
+ "place:castable": ([(E, "record.castable_spell_by_turn[turn] +=", "record.castable_spell_by_turn[t % NUM_TURNS] +=")], READY),
+ "place:figure": ([(E, "figure.by_turn[turn] +=", "figure.by_turn[t % NUM_TURNS] +=")], READY),
+ "place:tapped": ([(E, "record.tapped_land_turns[turn] +=", "record.tapped_land_turns[1 - turn] +=")], TAPPED),
+ "place:tapped-turn-1-alone": ([(E, "if turn < record.tapped_land_turns.len() {", "if t < record.tapped_land_turns.len() {")], TAPPED),
+ "place:tapped-turn-3-too": ([(E, "if turn < record.tapped_land_turns.len() {", "if turn <= record.tapped_land_turns.len() {")], TAPPED),
+ "two-places:place:tapped-turn-3-in-turn-2-s": ([(E, "record.tapped_land_turns[turn] +=", "record.tapped_land_turns[std.num.min(turn, 1)] +="), (E, "if turn < record.tapped_land_turns.len() {", "if turn < 3 {")], TAPPED),
+ "place:curve-to-turn-5": ([(E, "(castable || t > 4)", "(castable || t > 5)")], CURVE),
+ "place:curve-to-turn-3": ([(E, "(castable || t > 4)", "(castable || t > 3)")], CURVE),
+ "place:key-from-0:lists": ([(R, "        out.field(\"${turn + 1}\", list)\n", "        out.field(\"$turn\", list)\n")], NONE),
+ "place:key-from-0:counts": ([(R, "        out.field_u64(\"${turn + 1}\", by_turn[turn])\n", "        out.field_u64(\"$turn\", by_turn[turn])\n")], NONE),
+ "place:turn-1-not-written": ([(R, "    for turn in 0..NUM_TURNS {\n", "    for turn in 1..NUM_TURNS {\n")], NONE),
+ "place:turn-10-not-written": ([(R, "    for turn in 0..NUM_TURNS {\n", "    for turn in 0..NUM_TURNS - 1 {\n")], NONE),
+ "place:seven-lands-in-six-s": ([(E, "hand_land_counts.count(count_lands(tables, game.hand))", "hand_land_counts.count(std.num.min(count_lands(tables, game.hand), 6))")], HANDS),
+ "place:no-land-in-one-s": ([(E, "hand_land_counts.count(count_lands(tables, game.hand))", "hand_land_counts.count(std.num.max(count_lands(tables, game.hand), 1))")], HANDS),
+ "place:two-mulligans-in-one-s": ([(E, "mulligan_attempts.count(game.mulligan_attempt)", "mulligan_attempts.count(std.num.min(game.mulligan_attempt, 1))")], HANDS),
+ # A colour's place.
+ "colour:counted-at-the-first-s": ([(E, "row.of_colours[place][turn] =", "row.of_colours[0][turn] =")], BYTES),
+ "colour:missing-at-the-first-s": ([(E, "record.without[place][turn] +=", "record.without[0][turn] +=")], BYTES),
+ "colour:missing-of-the-first-written": ([(R, "record.without[place])", "record.without[0])")], BYTES),
+ "colour:places-past-the-deck-s-written": ([(R, "    for place in 0..record.colours.len() {\n", "    for place in 0..record.without.len() {\n")], NONE),
+ "colour:none-missing": ([(E, "one_if(most == 0)", "one_if(most > 0)")], MISSING),
+ # A figure that a deck does not have, or has among others.
+ "figure:one-the-deck-lacks": ([(R, "    let figures: Vec<Figure> = []\n", "    let figures: Vec<Figure> = [Figure { key: \"one_by_turn\", least: 1, by_turn: [0; 10] }]\n")], FIGURES),
+ "figure:the-first-alone": ([(R, "figures.push(Figure { key: key.clone(), least, by_turn: [0; 10] })", "{ if figures.is_empty() { figures.push(Figure { key: key.clone(), least, by_turn: [0; 10] }) } }")], FIGURES),
+ "figure:more-than-the-least": ([(E, "game.payoffs.len() >= figure.least", "game.payoffs.len() > figure.least")], READY),
+ # A highest, or a first, that went by order.
+ "highest:the-last-point-s": ([(E, HIGH, "                highest = point.pool.len()\n")], HIGHEST),
+ "highest:the-first-point-with-mana-s": ([(E, HIGH, "                if highest == 0 { highest = point.pool.len() }\n")], NOTHING),
+ "highest:the-first-point-s": ([(E, "            for point in game.points.now() {\n" + HIGH + "            }\n", "            highest = game.points.now()[0].pool.len()\n")], NOTHING),
+ "highest:the-last-point-s-where-it-has-less": ([(E, HIGH, "                highest = point.pool.len()\n")], LESS),
+ "highest:of-a-colour-the-last-point-s": ([(E, OF, "                    most = of_colour\n")], HIGHEST),
+ "highest:of-a-colour-the-first-point-with-any-s": ([(E, OF, "                    if most == 0 { most = of_colour }\n")], NOTHING),
+ "two-places:highest:of-a-colour-the-first-point-s": ([(E, "                let most: u64 = 0\n", "                let most: u64 = 0\n                let first = true\n"), (E, OF, "                    if first { most = of_colour }\n                    first = false\n")], NOTHING),
+ "highest:of-a-colour-the-last-point-s-where-it-has-less": ([(E, OF, "                    most = of_colour\n")], LESS),
+ "first:commander-s-last-turn": ([(E, "            if row.commander_turn == 0 {\n", "            if true {\n")], KEPT),
+ "first:commander-counted-on-its-first-turn-alone": ([(E, "one_if(row.commander_turn != 0)", "one_if(row.commander_turn.to_u64() == t)")], KEPT),
+ "first:no-turn-written-as-0": ([(R, "        if row.commander_turn != 0 {\n", "        if true {\n")], KEPT),
+ # The order of the keys.
+ "order:met-last-first": ([(R, "        let number = counter.met[place]\n", "        let number = counter.met[counter.distinct - 1 - place]\n")], ORDER),
+ "two-places:order:ascending": ([(R, "    for place in 0..counter.distinct {\n", "    for number in 0..counter.games.len() {\n"), (R, "        let number = counter.met[place]\n", "        if counter.games[number] == 0 { continue }\n")], ORDER),
+ "order:place-for-the-number-met": ([(R, "        let number = counter.met[place]\n", "        let number = place\n")], ORDER),
+ "order:figures-last-first": ([(R, "figures.push(Figure { key: key.clone(), least, by_turn: [0; 10] })", "{ let _ = figures.insert(0, Figure { key: key.clone(), least, by_turn: [0; 10] }) catch { _ => () } }")], FIGURES),
+ "order:figures-by-name": ([(R, "    let record = Record {\n", "    figures.sort_by { a, b => a.key.cmp(b.key) }\n    let record = Record {\n")], FIGURES),
+ # A count too large for its type; a list too long to be made at once.
+ "width:one-byte-for-the-total": ([(E, "highest.to_u16()", "highest.to_u8().to_u16()")], MOST),
+ "width:one-byte-for-a-colour": ([(E, "most.to_u16()", "most.to_u8().to_u16()")], MOST),
+ "width:not-refused": ([(R, "    if most_mana > MOST_MANA {\n", "    if false {\n")], MORE),
+ "width:one-more-let-through": ([(R, "    if most_mana > MOST_MANA {\n", "    if most_mana > MOST_MANA + 1 {\n")], MORE),
+ "width:the-most-refused-too": ([(R, "    if most_mana > MOST_MANA {\n", "    if most_mana >= MOST_MANA {\n")], MOST),
+ "width:asked-before-the-first-chunk": ([(A, "    for index in 0..request.chunks.len() {\n", "    let early = Dealer.new(request.chunks[0].deals)\n    let _ = engine.run_simulation(request.decklist, metadata, mut early, 0)?\n    for index in 0..request.chunks.len() {\n")], NOWHERE),
+ "width:asked-before-the-first-chunk:its-timer-line": ([(A, "    for index in 0..request.chunks.len() {\n", "    let early = Dealer.new(request.chunks[0].deals)\n    let _ = engine.run_simulation(request.decklist, metadata, mut early, 0)?\n    for index in 0..request.chunks.len() {\n")], WHERE),
+ "width:not-asked-for-no-games": ([(R, "    if most_mana > MOST_MANA {\n", "    if num_games > 0 && most_mana > MOST_MANA {\n")], WHERE),
+ "width:before-python-s-faults": ([(E, "    let sorted = land_set.items()\n", EARLY)], FIRST),
+ "width:before-the-names": ([(E, "    let sorted = land_set.items()\n", EARLY)], NAMES),
+ "width:not-refused:a-cost-is-read": ([(R, "    if most_mana > MOST_MANA {\n", "    if false {\n")], COST),
+ "width:before-python-s-faults:in-per_game-alone": ([(A, PER_GAME, EARLY_THERE + PER_GAME)], FIRST),
+ "width:before-the-names:in-per_game-alone": ([(A, PER_GAME, EARLY_THERE + PER_GAME)], NAMES),
+ "timer:not-written-for-a-chunk-of-no-games": ([(A, TIMER, "        if chunk.games > 0 { std.sys.Stdio.eprintln(\"chunk $index loop_ns $loop_ns\") }\n")], NOWHERE),
+ "timer:every-line-says-chunk-1": ([(A, TIMER, "        std.sys.Stdio.eprintln(\"chunk 1 loop_ns $loop_ns\")\n")], WHERE),
+ "width:one-card-s-mana-for-all": ([(B, "            most += makes.len()\n", "            most = std.num.max(most, makes.len())\n")], MORE),
+ "width:cards-that-the-decklist-lacks-too": ([(E, "    let record = Record.new(engine.deck, tables.most_mana(numbered), num_games)?\n",
+    "    let all: u64 = 0\n    engine.makes.for_each { _, makes => all += makes.len() }\n    let record = Record.new(engine.deck, all, num_games)?\n")], OTHERS),
+ "games:room-for-as-many-as-the-request-says": ([(R, "Vec.with_capacity(std.num.min(num_games, ROOM))", "Vec.with_capacity(num_games)")], HUGE),
+ "games:none-kept-past-the-room": ([(E, "        record.rows.push(row)\n", "        if record.rows.len() < 10_000 { record.rows.push(row) }\n")], MANY),
+}
+# No game tells these: in this port no permanent leaves the battlefield, so a turn's first point has all the mana that any point of
+# the turn before had, and the highest never falls.
+UNTOLD = {
+ "reset:highest-of-the-turn-before": ([(E, "            let highest: u64 = 0\n", "            let highest: u64 = if turn > 0 { row.mana[turn - 1].to_u64() } else { 0 }\n")], None),
+ "reset:highest-of-a-colour-of-the-turn-before": ([(E, "                let most: u64 = 0\n", "                let most: u64 = if turn > 0 { row.of_colours[place][turn - 1].to_u64() } else { 0 }\n")], None),
+}
+# No edit of record.blood's three assertions' lengths builds: an array of another length is another type.
+def pytest(env, *arguments):
+    return subprocess.run(["uv", "run", "--with", "pytest", "python", "-m", "pytest", "-q", "-rfp", "-k", "mutant", "-p", "mutplug",
+                           "-p", "no:cacheprovider", *arguments], cwd=REPO, capture_output=True, text=True, env=env, timeout=600)
+TESTS = (REPO / MINE).read_text(); LINES = TESTS.splitlines()
+def stops(out):
+    """Of each case that failed: its name and the lines, innermost last, at which pytest says it stood; and what it said."""
+    parts = re.split(r"^_{3,} (test_\S+) _{3,}$", out.partition("short test summary info")[0], flags=re.M)
+    for case, text in zip(parts[1::2], parts[2::2]):
+        yield case, re.findall(r"^(\S+\.py):(\d+): (\w*)", text, re.M), [l for l in text.splitlines() if l.startswith("E  ")]
+def text_at(file, line): return LINES[int(line) - 1].strip()[:110] if file.endswith("test_record_arrays.py") else ""
+asserts = {node.lineno: [] for node in ast.walk(ast.parse(TESTS)) if isinstance(node, ast.Assert)}
+caught, elsewhere = 0, []
+names = sys.argv[2:] or [*M, *UNTOLD]
+for name in names:
+    edits, test = {**M, **UNTOLD}[name]
+    d = S/"mut"/re.sub(r"[^a-z0-9-]", "_", name); shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(SRC, d, ignore=shutil.ignore_patterns("build"))
+    for file, old, new in edits:
+        t = (d/file).read_text(); assert t.count(old) == 1, (name, old, t.count(old)); (d/file).write_text(t.replace(old, new))
+    b = subprocess.run(["zsh", str(S/"b.sh"), "build", "--lto", "thin", "-o", str(d/"mana-engine")], cwd=d, capture_output=True, text=True)
+    if b.returncode: print(name, "BUILD FAILED", b.stdout[-900:], b.stderr[-900:]); continue
+    env = {**os.environ, "MUT_EXP": str(EXP), "MUT_BIN": str(d/"mana-engine"), "PYTHONPATH": str(S), "COLUMNS": "300"}
+    for case, at, _ in stops(pytest(env, MINE).stdout):
+        file, line, _ = at[-1]
+        if file.endswith("test_record_arrays.py") and int(line) in asserts: asserts[int(line)].append((name, case))
+        else: elsewhere.append((name, case, at[-1]))
+    r = pytest(env, MINE + ("::test_" + test if test else "")); lines = r.stdout.splitlines()
+    caught += r.returncode == 1
+    print(f"{name}: {test or 'every test of the file, expected: none fails'}: {lines[-1] if lines else r.stderr[-200:]}")
+    for case, at, said in stops(r.stdout):
+        print(f"    {case}: " + " < ".join(f"{Path(file).name}:{line} {text_at(file, line)}" for file, line, _ in reversed(at)))
+        print("\n".join("        " + line[:200] for line in said[:4]))
+    sys.stdout.flush()
+print(f"{caught} of {len(names)} caught; expected: {len([n for n in names if n in M])}")
+print("Each assert of test_record_arrays.py at which a case stops under one of these mutations: its line, those mutations, the cases")
+for line, by in sorted(asserts.items()):
+    if by: print(f"{line}: {LINES[line - 1].strip()[:110]}")
+    for name in dict.fromkeys(name for name, _ in by): print(f"    {name}: " + ", ".join(case.partition("[")[0] + "[" + case.partition("[")[2] for n, case in by if n == name))
+print(f"Stopped anywhere else: {len(elsewhere)}")
+for name, case, (file, line, kind) in elsewhere: print(f"    {name}: {case}: {file}:{line} {kind}")
+--- output
+Tue Dec 29 16:31:32 UTC 2026
+16:31  up 12 days,  7:32, 14 users, load averages: 44.20 43.27 38.81
+width:before-python-s-faults: a_fault_that_python_finds_before_the_first_game_is_named_first: 4 failed, 4 deselected in 0.36s
+    test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-land-with-no-entry-chunk]: test_record_arrays.py:379 assert (done.returncode, done.stdout, named(done.stderr, dealt)) == (run.REFUSED, "", {beside})
+        E       AssertionError: assert (2, '', set()) == (2, '', {'Command Tower'})
+        E         
+        E         At index 2 diff: set() != {'Command Tower'}
+        E         Use -v to get more diff
+    test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-land-with-no-entry-per_game]: test_record_arrays.py:379 assert (done.returncode, done.stdout, named(done.stderr, dealt)) == (run.REFUSED, "", {beside})
+        E       AssertionError: assert (2, '', set()) == (2, '', {'Command Tower'})
+        E         
+        E         At index 2 diff: set() != {'Command Tower'}
+        E         Use -v to get more diff
+    test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-card-with-no-type-line-chunk]: test_record_arrays.py:379 assert (done.returncode, done.stdout, named(done.stderr, dealt)) == (run.REFUSED, "", {beside})
+        E       AssertionError: assert (2, '', set()) == (2, '', {'Swo... Plowshares'})
+        E         
+        E         At index 2 diff: set() != {'Swords to Plowshares'}
+        E         Use -v to get more diff
+    test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-card-with-no-type-line-per_game]: test_record_arrays.py:379 assert (done.returncode, done.stdout, named(done.stderr, dealt)) == (run.REFUSED, "", {beside})
+        E       AssertionError: assert (2, '', set()) == (2, '', {'Swo... Plowshares'})
+        E         
+        E         At index 2 diff: set() != {'Swords to Plowshares'}
+        E         Use -v to get more diff
+width:before-python-s-faults:in-per_game-alone: a_fault_that_python_finds_before_the_first_game_is_named_first: 2 failed, 2 passed, 4 deselected in 0.43s
+    test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-land-with-no-entry-per_game]: test_record_arrays.py:379 assert (done.returncode, done.stdout, named(done.stderr, dealt)) == (run.REFUSED, "", {beside})
+        E       AssertionError: assert (2, '', set()) == (2, '', {'Command Tower'})
+        E         
+        E         At index 2 diff: set() != {'Command Tower'}
+        E         Use -v to get more diff
+    test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-card-with-no-type-line-per_game]: test_record_arrays.py:379 assert (done.returncode, done.stdout, named(done.stderr, dealt)) == (run.REFUSED, "", {beside})
+        E       AssertionError: assert (2, '', set()) == (2, '', {'Swo... Plowshares'})
+        E         
+        E         At index 2 diff: set() != {'Swords to Plowshares'}
+        E         Use -v to get more diff
+width:before-the-names: too_many_names_are_named_first: 2 failed, 2 deselected in 0.48s
+    test_too_many_names_are_named_first[mutant-chunk]: test_record_arrays.py:391 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (2, '', "the ...rn at most\n") == (2, '', 'the ...ards apart\n')
+        E         
+        E         At index 2 diff: "the decklist's cards make 65539 mana: this engine counts 65535 a turn at most\n" != 'the decklist holds 257 different names: this engine tells 256 cards apart\n'
+        E         Use -v to get more diff
+    test_too_many_names_are_named_first[mutant-per_game]: test_record_arrays.py:391 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (2, '', "the ...rn at most\n") == (2, '', 'the ...ards apart\n')
+        E         
+        E         At index 2 diff: "the decklist's cards make 65539 mana: this engine counts 65535 a turn at most\n" != 'the decklist holds 257 different names: this engine tells 256 cards apart\n'
+        E         Use -v to get more diff
+width:before-the-names:in-per_game-alone: too_many_names_are_named_first: 1 failed, 1 passed, 2 deselected in 0.22s
+    test_too_many_names_are_named_first[mutant-per_game]: test_record_arrays.py:391 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (2, '', "the ...rn at most\n") == (2, '', 'the ...ards apart\n')
+        E         
+        E         At index 2 diff: "the decklist's cards make 65539 mana: this engine counts 65535 a turn at most\n" != 'the decklist holds 257 different names: this engine tells 256 cards apart\n'
+        E         Use -v to get more diff
+width:not-refused:a-cost-is-read: too_much_mana_is_named_before_a_cost_that_a_game_reads: 2 failed, 2 deselected in 0.14s
+    test_too_much_mana_is_named_before_a_cost_that_a_game_reads[mutant-chunk]: test_record_arrays.py:404 assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", too_much(65_539))
+        E       assert (2, '', 'mana...s (2 life)\n') == (2, '', "the ...rn at most\n")
+        E         
+        E         At index 2 diff: 'mana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 life)\n' != "the decklist
+        E         Use -v to get more diff
+    test_too_much_mana_is_named_before_a_cost_that_a_game_reads[mutant-per_game]: test_record_arrays.py:404 assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", too_much(65_539))
+        E       assert (2, '', 'mana...s (2 life)\n') == (2, '', "the ...rn at most\n")
+        E         
+        E         At index 2 diff: 'mana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 life)\n' != "the decklist
+        E         Use -v to get more diff
+width:not-asked-for-no-games: too_much_mana_is_refused_where_the_first_record_starts: 2 failed, 2 passed, 4 deselected in 0.17s
+    test_too_much_mana_is_refused_where_the_first_record_starts[mutant-a-chunk-of-no-games-in-one-record]: test_record_arrays.py:350 assert (done.returncode, done.stdout, timed(done)) == (
+        E       assert (0, '{"chunks...nk 0 timed\n') == (2, '', "the ...rn at most\n")
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+    test_too_much_mana_is_refused_where_the_first_record_starts[mutant-a-chunk-of-no-games-in-one-record-before-another]: test_record_arrays.py:350 assert (done.returncode, done.stdout, timed(done)) == (
+        E       assert (2, '', 'chun...rn at most\n') == (2, '', "the ...rn at most\n")
+        E         
+        E         At index 2 diff: "chunk 0 timed\nthe decklist's cards make 65536 mana: this engine counts 65535 a turn at most\n" != "the decklist's cards make 65536 mana: this engine counts 65535 a turn at
+        E         Use -v to get more diff
+width:asked-before-the-first-chunk: too_much_mana_is_not_refused_where_no_record_starts: 1 failed, 1 deselected in 0.20s
+    test_too_much_mana_is_not_refused_where_no_record_starts[mutant]: test_record_arrays.py:358 assert (done.returncode, done.stdout, timed(done)) == (0, '{"chunks":[[]]}', "chunk 0 timed\n")
+        E       assert (2, '', "the ...rn at most\n") == (0, '{"chunks...nk 0 timed\n')
+        E         
+        E         At index 0 diff: 2 != 0
+        E         Use -v to get more diff
+width:asked-before-the-first-chunk:its-timer-line: too_much_mana_is_refused_where_the_first_record_starts: 1 failed, 3 passed, 4 deselected in 0.16s
+    test_too_much_mana_is_refused_where_the_first_record_starts[mutant-the-second-chunk-is-the-first-to-play]: test_record_arrays.py:350 assert (done.returncode, done.stdout, timed(done)) == (
+        E       assert (2, '', "the ...rn at most\n") == (2, '', 'chun...rn at most\n')
+        E         
+        E         At index 2 diff: "the decklist's cards make 65536 mana: this engine counts 65535 a turn at most\n" != "chunk 0 timed\nthe decklist's cards make 65536 mana: this engine counts 65535 a turn at
+        E         Use -v to get more diff
+timer:not-written-for-a-chunk-of-no-games: too_much_mana_is_not_refused_where_no_record_starts: 1 failed, 1 deselected in 0.11s
+    test_too_much_mana_is_not_refused_where_no_record_starts[mutant]: test_record_arrays.py:358 assert (done.returncode, done.stdout, timed(done)) == (0, '{"chunks":[[]]}', "chunk 0 timed\n")
+        E       assert (0, '{"chunks":[[]]}', '') == (0, '{"chunks...nk 0 timed\n')
+        E         
+        E         At index 2 diff: '' != 'chunk 0 timed\n'
+        E         Use -v to get more diff
+timer:every-line-says-chunk-1: too_much_mana_is_refused_where_the_first_record_starts: 1 failed, 3 passed, 4 deselected in 0.21s
+    test_too_much_mana_is_refused_where_the_first_record_starts[mutant-the-second-chunk-is-the-first-to-play]: test_record_arrays.py:350 assert (done.returncode, done.stdout, timed(done)) == (
+        E       assert (2, '', 'chun...rn at most\n') == (2, '', 'chun...rn at most\n')
+        E         
+        E         At index 2 diff: "chunk 1 timed\nthe decklist's cards make 65536 mana: this engine counts 65535 a turn at most\n" != "chunk 0 timed\nthe decklist's cards make 65536 mana: this engine counts 
+        E         Use -v to get more diff
+10 of 10 caught; expected: 10
+Each assert of test_record_arrays.py at which a case stops under one of these mutations: its line, those mutations, the cases
+321: assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", too_much(mana))
+    width:not-refused:a-cost-is-read: test_more_mana_than_two_bytes_count_is_refused[mutant-one-more], test_more_mana_than_two_bytes_count_is_refused[mutant-every-copy-counts]
+350: assert (done.returncode, done.stdout, timed(done)) == (
+    width:not-refused:a-cost-is-read: test_too_much_mana_is_refused_where_the_first_record_starts[mutant-a-chunk-of-no-games-in-one-record], test_too_much_mana_is_refused_where_the_first_record_starts[mutant-a-chunk-of-no-games-in-one-record-before-another], test_too_much_mana_is_refused_where_the_first_record_starts[mutant-the-first-chunk-plays], test_too_much_mana_is_refused_where_the_first_record_starts[mutant-the-second-chunk-is-the-first-to-play]
+    width:not-asked-for-no-games: test_too_much_mana_is_refused_where_the_first_record_starts[mutant-a-chunk-of-no-games-in-one-record], test_too_much_mana_is_refused_where_the_first_record_starts[mutant-a-chunk-of-no-games-in-one-record-before-another]
+    width:asked-before-the-first-chunk: test_too_much_mana_is_refused_where_the_first_record_starts[mutant-the-second-chunk-is-the-first-to-play]
+    width:asked-before-the-first-chunk:its-timer-line: test_too_much_mana_is_refused_where_the_first_record_starts[mutant-the-second-chunk-is-the-first-to-play]
+    timer:not-written-for-a-chunk-of-no-games: test_too_much_mana_is_refused_where_the_first_record_starts[mutant-the-second-chunk-is-the-first-to-play]
+    timer:every-line-says-chunk-1: test_too_much_mana_is_refused_where_the_first_record_starts[mutant-the-second-chunk-is-the-first-to-play]
+358: assert (done.returncode, done.stdout, timed(done)) == (0, '{"chunks":[[]]}', "chunk 0 timed\n")
+    width:asked-before-the-first-chunk: test_too_much_mana_is_not_refused_where_no_record_starts[mutant]
+    width:asked-before-the-first-chunk:its-timer-line: test_too_much_mana_is_not_refused_where_no_record_starts[mutant]
+    timer:not-written-for-a-chunk-of-no-games: test_too_much_mana_is_not_refused_where_no_record_starts[mutant]
+    timer:every-line-says-chunk-1: test_too_much_mana_is_not_refused_where_no_record_starts[mutant]
+379: assert (done.returncode, done.stdout, named(done.stderr, dealt)) == (run.REFUSED, "", {beside})
+    width:before-python-s-faults: test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-land-with-no-entry-chunk], test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-land-with-no-entry-per_game], test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-card-with-no-type-line-chunk], test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-card-with-no-type-line-per_game]
+    width:before-python-s-faults:in-per_game-alone: test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-land-with-no-entry-per_game], test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-card-with-no-type-line-per_game]
+    width:before-the-names: test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-land-with-no-entry-chunk], test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-land-with-no-entry-per_game], test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-card-with-no-type-line-chunk], test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-card-with-no-type-line-per_game]
+    width:before-the-names:in-per_game-alone: test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-land-with-no-entry-per_game], test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-card-with-no-type-line-per_game]
+391: assert (done.returncode, done.stdout, done.stderr) == (
+    width:before-python-s-faults: test_too_many_names_are_named_first[mutant-chunk], test_too_many_names_are_named_first[mutant-per_game]
+    width:before-python-s-faults:in-per_game-alone: test_too_many_names_are_named_first[mutant-per_game]
+    width:before-the-names: test_too_many_names_are_named_first[mutant-chunk], test_too_many_names_are_named_first[mutant-per_game]
+    width:before-the-names:in-per_game-alone: test_too_many_names_are_named_first[mutant-per_game]
+404: assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", too_much(65_539))
+    width:not-refused:a-cost-is-read: test_too_much_mana_is_named_before_a_cost_that_a_game_reads[mutant-chunk], test_too_much_mana_is_named_before_a_cost_that_a_game_reads[mutant-per_game]
+Stopped anywhere else: 16
+    timer:every-line-says-chunk-1: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_what_comes_on_turn_10_stands_there_alone[mutant]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_a_colour_is_missing_until_the_turn_that_makes_it[mutant]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-no-land]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_the_total_and_a_colour_are_highest_at_points_of_their_own[mutant]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_a_turn_that_ends_with_less_mana_has_its_first_point_s[mutant]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s[mutant]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_as_much_mana_as_two_bytes_count_is_counted[mutant]: experiments/blood-engine/adapter/run.py:142 ValueError
+    timer:every-line-says-chunk-1: test_mana_of_a_card_that_the_decklist_does_not_hold_does_not_count[mutant]: experiments/blood-engine/adapter/run.py:142 ValueError
+exit 0
+Tue Dec 29 16:32:51 UTC 2026
+16:32  up 12 days,  7:33, 14 users, load averages: 38.11 41.79 38.66

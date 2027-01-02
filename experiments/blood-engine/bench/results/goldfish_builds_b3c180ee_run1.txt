@@ -1,0 +1,37 @@
+Command, zsh, from the repository root: in each case, in the source's folder, BLOOD_CACHE_DIR=... BLOOD_TOOLCHAIN_AUTO=0 ~/.blood/bin/blood build --lto thin -o OUT; shasum OUT
+Settings: Blood 0.0.26, one build a case; the source is goldfish/ of the working tree, step 3 on commit 2a119942
+Thu Dec 31 02:04:26 UTC 2026
+ 2:04  up 13 days, 17:05, 12 users, load averages: 32.26 21.38 21.80
+exit 0 b3c180ee7284ba12450292627904bee97ebc2d31  from the source's own folder, into another, the usual cache
+exit 0 b3c180ee7284ba12450292627904bee97ebc2d31  from a copy of the source in another folder, into another folder, the usual cache
+exit 0 b3c180ee7284ba12450292627904bee97ebc2d31  the same, with an empty cache
+846229 bytes; b3c180ee7284ba12450292627904bee97ebc2d31  build/broodfire-1/goldfish, the listed one
+blood check and blood lint, in the source's folder:
+ok: check
+ok: 0 lint findings
+exit 0
+Thu Dec 31 02:04:32 UTC 2026
+ 2:04  up 13 days, 17:05, 12 users, load averages: 33.36 21.79 21.94
+--- the script
+# From the repository root. $1: the raw file.
+set -o noclobber
+R=experiments/blood-engine; T=$(mktemp -d)
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+b() { ( cd "$1" && ~/.blood/bin/blood build --lto thin -o "$2" >/dev/null 2>&1 ); echo "exit $? $(shasum < "$2" | cut -c1-40)  $3"; }
+{
+echo "Command, zsh, from the repository root: in each case, in the source's folder, BLOOD_CACHE_DIR=... BLOOD_TOOLCHAIN_AUTO=0 ~/.blood/bin/blood build --lto thin -o OUT; shasum OUT"
+echo "Settings: Blood 0.0.26, one build a case; the source is goldfish/ of the working tree, step 3 on commit 2a119942"
+date -u; uptime
+mkdir -p $T/a $T/out $T/other
+cp $R/goldfish/*.blood $R/goldfish/blood-lint.json $T/a/
+b $R/goldfish $T/other/goldfish "from the source's own folder, into another, the usual cache"
+b $T/a $T/out/goldfish "from a copy of the source in another folder, into another folder, the usual cache"
+BLOOD_CACHE_DIR=$T/cache
+b $T/a $T/out/goldfish "the same, with an empty cache"
+echo "$(stat -f %z $R/goldfish/build/broodfire-1/goldfish) bytes; $(shasum < $R/goldfish/build/broodfire-1/goldfish | cut -c1-40)  build/broodfire-1/goldfish, the listed one"
+BLOOD_CACHE_DIR=$HOME/.blood/cache
+echo "blood check and blood lint, in the source's folder:"
+( cd $R/goldfish && ~/.blood/bin/blood check; ~/.blood/bin/blood lint; echo "exit $?" ) 2>&1
+date -u; uptime
+} > $1
+{ echo "--- the script"; cat $0 } >> $1

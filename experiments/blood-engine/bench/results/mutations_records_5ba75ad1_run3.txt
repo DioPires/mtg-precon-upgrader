@@ -1,0 +1,823 @@
+Command, from the repository root, the three scripts below in one scratch folder: uv run python FOLDER/mutate8.py .
+Settings: each mutant a copy of engine-1b/ (the source of 5ba75ad1) with one place changed, built with --lto thin, played by the tests as the label "mutant".
+--- b.sh
+#!/bin/zsh
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+exec $HOME/.blood/bin/blood "$@"
+--- mutplug.py
+import os, sys, hashlib
+from pathlib import Path
+sys.path.insert(0, os.environ["MUT_EXP"] + "/adapter")
+import run
+b = Path(os.environ["MUT_BIN"])
+src = run.STAGES["records"]
+run.STAGES.clear()
+run.STAGES["stage1"] = run.Stage(commit="f7ee7534", folder=Path(os.environ["MUT_EXP"]) / "engine", flags=(),
+                                 binary=Path(os.environ["MUT_EXP"]) / "engine" / "mana-engine", sha1="0914dc2b4ec2a3483313b11c9c8d7ba7c621e138")
+run.STAGES["mutant"] = run.Stage("scratch", src.folder, src.flags, b, hashlib.sha1(b.read_bytes()).hexdigest())
+--- mutate8.py
+"""python mutate8.py REPO [NAME...]: each mutation in a scratch copy of engine-1b/ (no check of the engine's touched), against
+the test named and then against the whole of test_record_arrays.py; every case is run (no -x), with pytest's own tracebacks. For
+each case of the test named that fails: the line at which it failed, with the line's text and what it said.
+Last: for each `assert` of test_record_arrays.py, how many mutations make a case stop at it, and which."""
+import ast, os, re, shutil, subprocess, sys
+from pathlib import Path
+S = Path(__file__).parent; REPO = Path(sys.argv[1]).resolve(); EXP = REPO / "experiments/blood-engine"; SRC = EXP / "engine-1b"
+T = "experiments/blood-engine/tests/"; MINE = T + "test_record_arrays.py"
+R, E, B, A = "record.blood", "engine.blood", "tables.blood", "main.blood"
+BYTES, ORDER, NONE = "an_answer_has_stage_1_s_bytes", "numbers_counted_stand_in_the_order_met", "a_chunk_of_no_games_has_every_key"
+TEN, READY, MISSING = "what_comes_on_turn_10_stands_there_alone", "the_last_payoff_on_turn_10_is_counted_there", "a_colour_is_missing_until_the_turn_that_makes_it"
+TAPPED, CURVE, HANDS = "a_tapped_land_drop_is_counted_on_turns_1_and_2", "a_game_curves_out_on_turns_1_to_4", "a_hand_of_lands_alone_or_of_none_is_counted"
+FIGURES, HIGHEST, KEPT = "a_deck_s_own_figures_stand_last_as_declared", "the_total_and_a_colour_are_highest_at_points_of_their_own", "a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s"
+MANY, HUGE = "more_games_than_the_list_is_made_for_are_played", "a_chunk_that_says_more_games_than_memory_holds_ends_with_its_deals"
+MOST, MORE, OTHERS = "as_much_mana_as_two_bytes_count_is_counted", "more_mana_than_two_bytes_count_is_refused", "mana_of_a_card_that_the_decklist_does_not_hold_does_not_count"
+LESS, NOTHING = "a_turn_that_ends_with_less_mana_has_its_first_point_s", "a_turn_whose_first_point_has_no_mana_has_its_highest"
+WHERE, NOWHERE = "too_much_mana_is_refused_where_the_first_record_starts", "too_much_mana_is_not_refused_where_no_record_starts"
+FIRST, NAMES, COST = "a_fault_that_python_finds_before_the_first_game_is_named_first", "too_many_names_are_named_first", "too_much_mana_is_named_before_a_cost_that_a_game_reads"
+HIGH, OF = "                highest = std.num.max(highest, point.pool.len())\n", "                    most = std.num.max(most, of_colour)\n"
+NEW = "        let row = Row.new()\n"
+EARLY = """    let early: u64 = 0
+    for name in decklist {
+        engine.makes.for_each { key, makes => if key == name { early += makes.len() } }
+    }
+    if early > 65_535 {
+        fail Refusal { message: "the decklist's cards make $early mana: this engine counts 65535 a turn at most" }
+    }
+    let sorted = land_set.items()
+"""
+RECORDS = "        let records: Vec<Record> = []\n"
+# One place of the source changed; "two-places:" where no one place does the same.
+M = {
+ # A slot not reset between turns, games or chunks.
+ "reset:commander-turn-of-the-game-before": ([(E, NEW, NEW + "        if record.rows.len() > 0 { row.commander_turn = record.rows[record.rows.len() - 1].commander_turn }\n")], KEPT),
+ "reset:curve-out-of-the-game-before": ([(E, "        let curve_out = true\n", "        let curve_out = record.curve_out_games == record.rows.len()\n")], CURVE),
+ "reset:highest-of-the-game-before": ([(E, "            let highest: u64 = 0\n", "            let highest: u64 = if record.rows.len() > 0 { record.rows[record.rows.len() - 1].mana[turn].to_u64() } else { 0 }\n")], KEPT),
+ "reset:highest-of-a-colour-of-the-game-before": ([(E, "                let most: u64 = 0\n", "                let most: u64 = if record.rows.len() > 0 { record.rows[record.rows.len() - 1].of_colours[place][turn].to_u64() } else { 0 }\n")], KEPT),
+ "reset:highest-of-the-colour-before": ([(E, "                let most: u64 = 0\n", "                let most: u64 = if place > 0 { row.of_colours[place - 1][turn].to_u64() } else { 0 }\n")], BYTES),
+ "reset:list-not-cleared-between-turns": ([(R, "        list.clear()\n        for row in rows {\n", "        for row in rows {\n")], KEPT),
+ "reset:list-not-cleared-before-the-commander-s": ([(R, "    list.clear()\n    for row in record.rows {\n", "    for row in record.rows {\n")], KEPT),
+ "two-places:reset:records-of-the-chunk-before": ([(A, RECORDS, ""), (A, "    for index in 0..request.chunks.len() {\n", "    let records: Vec<Record> = []\n    for index in 0..request.chunks.len() {\n")], KEPT),
+ # A place off by one, at turn 1 or 10.
+ "place:turn-10-at-0": ([(E, "            let turn = t - 1\n", "            let turn = t % NUM_TURNS\n")], TEN),
+ "place:turn-past-the-array": ([(E, "            let turn = t - 1\n", "            let turn = t\n")], TEN),
+ "place:mana": ([(E, "row.mana[turn] =", "row.mana[t % NUM_TURNS] =")], TEN),
+ "place:a-colour": ([(E, "row.of_colours[place][turn] =", "row.of_colours[place][t % NUM_TURNS] =")], TEN),
+ "place:without": ([(E, "record.without[place][turn] +=", "record.without[place][t % NUM_TURNS] +=")], MISSING),
+ "place:commander": ([(E, "record.commander_by_turn[turn] +=", "record.commander_by_turn[t % NUM_TURNS] +=")], TEN),
+ "place:commander-s-turn": ([(E, "row.commander_turn = t.to_u16()", "row.commander_turn = turn.to_u16()")], TEN),
+ "place:castable": ([(E, "record.castable_spell_by_turn[turn] +=", "record.castable_spell_by_turn[t % NUM_TURNS] +=")], READY),
+ "place:figure": ([(E, "figure.by_turn[turn] +=", "figure.by_turn[t % NUM_TURNS] +=")], READY),
+ "place:tapped": ([(E, "record.tapped_land_turns[turn] +=", "record.tapped_land_turns[1 - turn] +=")], TAPPED),
+ "place:tapped-turn-1-alone": ([(E, "if turn < record.tapped_land_turns.len() {", "if t < record.tapped_land_turns.len() {")], TAPPED),
+ "place:tapped-turn-3-too": ([(E, "if turn < record.tapped_land_turns.len() {", "if turn <= record.tapped_land_turns.len() {")], TAPPED),
+ "two-places:place:tapped-turn-3-in-turn-2-s": ([(E, "record.tapped_land_turns[turn] +=", "record.tapped_land_turns[std.num.min(turn, 1)] +="), (E, "if turn < record.tapped_land_turns.len() {", "if turn < 3 {")], TAPPED),
+ "place:curve-to-turn-5": ([(E, "(castable || t > 4)", "(castable || t > 5)")], CURVE),
+ "place:curve-to-turn-3": ([(E, "(castable || t > 4)", "(castable || t > 3)")], CURVE),
+ "place:key-from-0:lists": ([(R, "        out.field(\"${turn + 1}\", list)\n", "        out.field(\"$turn\", list)\n")], NONE),
+ "place:key-from-0:counts": ([(R, "        out.field_u64(\"${turn + 1}\", by_turn[turn])\n", "        out.field_u64(\"$turn\", by_turn[turn])\n")], NONE),
+ "place:turn-1-not-written": ([(R, "    for turn in 0..NUM_TURNS {\n", "    for turn in 1..NUM_TURNS {\n")], NONE),
+ "place:turn-10-not-written": ([(R, "    for turn in 0..NUM_TURNS {\n", "    for turn in 0..NUM_TURNS - 1 {\n")], NONE),
+ "place:seven-lands-in-six-s": ([(E, "hand_land_counts.count(count_lands(tables, game.hand))", "hand_land_counts.count(std.num.min(count_lands(tables, game.hand), 6))")], HANDS),
+ "place:no-land-in-one-s": ([(E, "hand_land_counts.count(count_lands(tables, game.hand))", "hand_land_counts.count(std.num.max(count_lands(tables, game.hand), 1))")], HANDS),
+ "place:two-mulligans-in-one-s": ([(E, "mulligan_attempts.count(game.mulligan_attempt)", "mulligan_attempts.count(std.num.min(game.mulligan_attempt, 1))")], HANDS),
+ # A colour's place.
+ "colour:counted-at-the-first-s": ([(E, "row.of_colours[place][turn] =", "row.of_colours[0][turn] =")], BYTES),
+ "colour:missing-at-the-first-s": ([(E, "record.without[place][turn] +=", "record.without[0][turn] +=")], BYTES),
+ "colour:missing-of-the-first-written": ([(R, "record.without[place])", "record.without[0])")], BYTES),
+ "colour:places-past-the-deck-s-written": ([(R, "    for place in 0..record.colours.len() {\n", "    for place in 0..record.without.len() {\n")], NONE),
+ "colour:none-missing": ([(E, "one_if(most == 0)", "one_if(most > 0)")], MISSING),
+ # A figure that a deck does not have, or has among others.
+ "figure:one-the-deck-lacks": ([(R, "    let figures: Vec<Figure> = []\n", "    let figures: Vec<Figure> = [Figure { key: \"one_by_turn\", least: 1, by_turn: [0; 10] }]\n")], FIGURES),
+ "figure:the-first-alone": ([(R, "figures.push(Figure { key: key.clone(), least, by_turn: [0; 10] })", "{ if figures.is_empty() { figures.push(Figure { key: key.clone(), least, by_turn: [0; 10] }) } }")], FIGURES),
+ "figure:more-than-the-least": ([(E, "game.payoffs.len() >= figure.least", "game.payoffs.len() > figure.least")], READY),
+ # A highest, or a first, that went by order.
+ "highest:the-last-point-s": ([(E, HIGH, "                highest = point.pool.len()\n")], HIGHEST),
+ "highest:the-first-point-with-mana-s": ([(E, HIGH, "                if highest == 0 { highest = point.pool.len() }\n")], NOTHING),
+ "highest:the-first-point-s": ([(E, "            for point in game.points.now() {\n" + HIGH + "            }\n", "            highest = game.points.now()[0].pool.len()\n")], NOTHING),
+ "highest:the-last-point-s-where-it-has-less": ([(E, HIGH, "                highest = point.pool.len()\n")], LESS),
+ "highest:of-a-colour-the-last-point-s": ([(E, OF, "                    most = of_colour\n")], HIGHEST),
+ "highest:of-a-colour-the-first-point-with-any-s": ([(E, OF, "                    if most == 0 { most = of_colour }\n")], NOTHING),
+ "two-places:highest:of-a-colour-the-first-point-s": ([(E, "                let most: u64 = 0\n", "                let most: u64 = 0\n                let first = true\n"), (E, OF, "                    if first { most = of_colour }\n                    first = false\n")], NOTHING),
+ "highest:of-a-colour-the-last-point-s-where-it-has-less": ([(E, OF, "                    most = of_colour\n")], LESS),
+ "first:commander-s-last-turn": ([(E, "            if row.commander_turn == 0 {\n", "            if true {\n")], KEPT),
+ "first:commander-counted-on-its-first-turn-alone": ([(E, "one_if(row.commander_turn != 0)", "one_if(row.commander_turn.to_u64() == t)")], KEPT),
+ "first:no-turn-written-as-0": ([(R, "        if row.commander_turn != 0 {\n", "        if true {\n")], KEPT),
+ # The order of the keys.
+ "order:met-last-first": ([(R, "        let number = counter.met[place]\n", "        let number = counter.met[counter.distinct - 1 - place]\n")], ORDER),
+ "two-places:order:ascending": ([(R, "    for place in 0..counter.distinct {\n", "    for number in 0..counter.games.len() {\n"), (R, "        let number = counter.met[place]\n", "        if counter.games[number] == 0 { continue }\n")], ORDER),
+ "order:place-for-the-number-met": ([(R, "        let number = counter.met[place]\n", "        let number = place\n")], ORDER),
+ "order:figures-last-first": ([(R, "figures.push(Figure { key: key.clone(), least, by_turn: [0; 10] })", "{ let _ = figures.insert(0, Figure { key: key.clone(), least, by_turn: [0; 10] }) catch { _ => () } }")], FIGURES),
+ "order:figures-by-name": ([(R, "    let record = Record {\n", "    figures.sort_by { a, b => a.key.cmp(b.key) }\n    let record = Record {\n")], FIGURES),
+ # A count too large for its type; a list too long to be made at once.
+ "width:one-byte-for-the-total": ([(E, "highest.to_u16()", "highest.to_u8().to_u16()")], MOST),
+ "width:one-byte-for-a-colour": ([(E, "most.to_u16()", "most.to_u8().to_u16()")], MOST),
+ "width:not-refused": ([(R, "    if most_mana > MOST_MANA {\n", "    if false {\n")], MORE),
+ "width:one-more-let-through": ([(R, "    if most_mana > MOST_MANA {\n", "    if most_mana > MOST_MANA + 1 {\n")], MORE),
+ "width:the-most-refused-too": ([(R, "    if most_mana > MOST_MANA {\n", "    if most_mana >= MOST_MANA {\n")], MOST),
+ "width:asked-before-the-first-chunk": ([(A, "    for index in 0..request.chunks.len() {\n", "    let early = Dealer.new(request.chunks[0].deals)\n    let _ = engine.run_simulation(request.decklist, metadata, mut early, 0)?\n    for index in 0..request.chunks.len() {\n")], NOWHERE),
+ "width:asked-before-the-first-chunk:its-timer-line": ([(A, "    for index in 0..request.chunks.len() {\n", "    let early = Dealer.new(request.chunks[0].deals)\n    let _ = engine.run_simulation(request.decklist, metadata, mut early, 0)?\n    for index in 0..request.chunks.len() {\n")], WHERE),
+ "width:not-asked-for-no-games": ([(R, "    if most_mana > MOST_MANA {\n", "    if num_games > 0 && most_mana > MOST_MANA {\n")], WHERE),
+ "width:before-python-s-faults": ([(E, "    let sorted = land_set.items()\n", EARLY)], FIRST),
+ "width:before-the-names": ([(E, "    let sorted = land_set.items()\n", EARLY)], NAMES),
+ "width:not-refused:a-cost-is-read": ([(R, "    if most_mana > MOST_MANA {\n", "    if false {\n")], COST),
+ "width:one-card-s-mana-for-all": ([(B, "            most += makes.len()\n", "            most = std.num.max(most, makes.len())\n")], MORE),
+ "width:cards-that-the-decklist-lacks-too": ([(E, "    let record = Record.new(engine.deck, tables.most_mana(numbered), num_games)?\n",
+    "    let all: u64 = 0\n    engine.makes.for_each { _, makes => all += makes.len() }\n    let record = Record.new(engine.deck, all, num_games)?\n")], OTHERS),
+ "games:room-for-as-many-as-the-request-says": ([(R, "Vec.with_capacity(std.num.min(num_games, ROOM))", "Vec.with_capacity(num_games)")], HUGE),
+ "games:none-kept-past-the-room": ([(E, "        record.rows.push(row)\n", "        if record.rows.len() < 10_000 { record.rows.push(row) }\n")], MANY),
+}
+# No game tells these: in this port no permanent leaves the battlefield, so a turn's first point has all the mana that any point of
+# the turn before had, and the highest never falls.
+UNTOLD = {
+ "reset:highest-of-the-turn-before": ([(E, "            let highest: u64 = 0\n", "            let highest: u64 = if turn > 0 { row.mana[turn - 1].to_u64() } else { 0 }\n")], None),
+ "reset:highest-of-a-colour-of-the-turn-before": ([(E, "                let most: u64 = 0\n", "                let most: u64 = if turn > 0 { row.of_colours[place][turn - 1].to_u64() } else { 0 }\n")], None),
+}
+# No edit of record.blood's three assertions' lengths builds: an array of another length is another type.
+def pytest(env, *arguments):
+    return subprocess.run(["uv", "run", "--with", "pytest", "python", "-m", "pytest", "-q", "-rfp", "-k", "mutant", "-p", "mutplug",
+                           "-p", "no:cacheprovider", *arguments], cwd=REPO, capture_output=True, text=True, env=env, timeout=600)
+TESTS = (REPO / MINE).read_text(); LINES = TESTS.splitlines()
+def stops(out):
+    """Of each case that failed: its name and the lines, innermost last, at which pytest says it stood; and what it said."""
+    parts = re.split(r"^_{3,} (test_\S+) _{3,}$", out.partition("short test summary info")[0], flags=re.M)
+    for case, text in zip(parts[1::2], parts[2::2]):
+        yield case, re.findall(r"^(\S+\.py):(\d+): (\w*)", text, re.M), [l for l in text.splitlines() if l.startswith("E  ")]
+def text_at(file, line): return LINES[int(line) - 1].strip()[:110] if file.endswith("test_record_arrays.py") else ""
+asserts = {node.lineno: [] for node in ast.walk(ast.parse(TESTS)) if isinstance(node, ast.Assert)}
+caught, elsewhere = 0, []
+names = sys.argv[2:] or [*M, *UNTOLD]
+for name in names:
+    edits, test = {**M, **UNTOLD}[name]
+    d = S/"mut"/re.sub(r"[^a-z0-9-]", "_", name); shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(SRC, d, ignore=shutil.ignore_patterns("build"))
+    for file, old, new in edits:
+        t = (d/file).read_text(); assert t.count(old) == 1, (name, old, t.count(old)); (d/file).write_text(t.replace(old, new))
+    b = subprocess.run(["zsh", str(S/"b.sh"), "build", "--lto", "thin", "-o", str(d/"mana-engine")], cwd=d, capture_output=True, text=True)
+    if b.returncode: print(name, "BUILD FAILED", b.stdout[-900:], b.stderr[-900:]); continue
+    env = {**os.environ, "MUT_EXP": str(EXP), "MUT_BIN": str(d/"mana-engine"), "PYTHONPATH": str(S), "COLUMNS": "300"}
+    for case, at, _ in stops(pytest(env, MINE).stdout):
+        file, line, _ = at[-1]
+        if file.endswith("test_record_arrays.py") and int(line) in asserts: asserts[int(line)].append((name, case))
+        else: elsewhere.append((name, case, at[-1]))
+    r = pytest(env, MINE + ("::test_" + test if test else "")); lines = r.stdout.splitlines()
+    caught += r.returncode == 1
+    print(f"{name}: {test or 'every test of the file, expected: none fails'}: {lines[-1] if lines else r.stderr[-200:]}")
+    for case, at, said in stops(r.stdout):
+        print(f"    {case}: " + " < ".join(f"{Path(file).name}:{line} {text_at(file, line)}" for file, line, _ in reversed(at)))
+        print("\n".join("        " + line[:200] for line in said[:4]))
+    sys.stdout.flush()
+print(f"{caught} of {len(names)} caught; expected: {len([n for n in names if n in M])}")
+print("Every assert of test_record_arrays.py: its line, the mutations under which a case stops at it, and the case under the first")
+for line, by in sorted(asserts.items()):
+    print(f"{line}: {len({name for name, _ in by})}" + (f", {by[0][0]} | {by[0][1]}" if by else ", NONE") + f" | {LINES[line - 1].strip()[:110]}")
+print(f"Stopped anywhere else: {len(elsewhere)}")
+for name, case, (file, line, kind) in elsewhere: print(f"    {name}: {case}: {file}:{line} {kind}")
+--- output
+Tue Dec 29 16:10:18 UTC 2026
+16:10  up 12 days,  7:11, 15 users, load averages: 42.45 36.63 31.70
+reset:commander-turn-of-the-game-before: a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s: 1 failed, 1 deselected in 0.03s
+    test_a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s[mutant]: test_record_arrays.py:247 assert first == [{
+        E       AssertionError: assert [{'mana_by_tu...'2': 1}, ...}] == [{'mana_by_tu...'2': 1}, ...}]
+        E         
+        E         At index 0 diff: {'mana_by_turn': {'1': [1, 1], '2': [2, 2], '3': [3, 2], '4': [4, 2], '5': [4, 2], '6': [4, 2], '7': [4, 2], '8': [4, 2], '9': [4, 2], '10': [4, 2]}, 'r_by_turn': {'1': [1, 
+        E         
+reset:curve-out-of-the-game-before: a_game_curves_out_on_turns_1_to_4: 1 failed, 1 deselected in 0.04s
+    test_a_game_curves_out_on_turns_1_to_4[mutant]: test_record_arrays.py:169 assert record["curve_out_games"] == 1
+        E       assert 0 == 1
+reset:highest-of-the-game-before: a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s: 1 failed, 1 deselected in 0.04s
+    test_a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s[mutant]: test_record_arrays.py:247 assert first == [{
+        E       AssertionError: assert [{'mana_by_tu...'2': 1}, ...}] == [{'mana_by_tu...'2': 1}, ...}]
+        E         
+        E         At index 0 diff: {'mana_by_turn': {'1': [1, 1], '2': [2, 2], '3': [3, 3], '4': [4, 4], '5': [4, 4], '6': [4, 4], '7': [4, 4], '8': [4, 4], '9': [4, 4], '10': [4, 4]}, 'r_by_turn': {'1': [1, 
+        E         
+reset:highest-of-a-colour-of-the-game-before: a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s: 1 failed, 1 deselected in 0.04s
+    test_a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s[mutant]: test_record_arrays.py:247 assert first == [{
+        E       AssertionError: assert [{'mana_by_tu...'2': 1}, ...}] == [{'mana_by_tu...'2': 1}, ...}]
+        E         
+        E         At index 0 diff: {'mana_by_turn': {'1': [1, 1], '2': [2, 2], '3': [3, 2], '4': [4, 2], '5': [4, 2], '6': [4, 2], '7': [4, 2], '8': [4, 2], '9': [4, 2], '10': [4, 2]}, 'r_by_turn': {'1': [1, 
+        E         
+reset:highest-of-the-colour-before: an_answer_has_stage_1_s_bytes: 2 failed, 4 passed, 6 deselected in 0.33s
+    test_an_answer_has_stage_1_s_bytes[mutant-broodfire-hatchery-chunk]: test_record_arrays.py:38 assert (theirs.returncode, theirs.stdout) == (0, ours.stdout) < test_record_arrays.py:78 same_text(label, wire.build_request(*run.load(deck_id), chunks, mode))
+        E       assert (0, '{"chunks...1,"2":5}}]]}') == (0, '{"chunks...1,"2":5}}]]}')
+        E         
+        E         At index 1 diff: '{"chunks":[[{"mana_by_turn":{"1":[1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,2,1,1,2,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+        E         
+    test_an_answer_has_stage_1_s_bytes[mutant-broodfire-hatchery-per_game]: test_record_arrays.py:38 assert (theirs.returncode, theirs.stdout) == (0, ours.stdout) < test_record_arrays.py:78 same_text(label, wire.build_request(*run.load(deck_id), chunks, mode))
+        E       assert (0, '{"chunks...0,"2":0}}]]}') == (0, '{"chunks...0,"2":0}}]]}')
+        E         
+        E         At index 1 diff: '{"chunks":[[{"mana_by_turn":{"1":[1],"2":[2],"3":[3],"4":[5],"5":[6],"6":[7],"7":[7],"8":[9],"9":[9],"10":[10]},"w_by_turn":{"1":[1],"2":[2],"3":[3],"4":[4],"5":[5],"6":[5]
+        E         
+reset:list-not-cleared-between-turns: a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s: 1 failed, 1 deselected in 0.06s
+    test_a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s[mutant]: test_record_arrays.py:247 assert first == [{
+        E       AssertionError: assert [{'mana_by_tu...'2': 1}, ...}] == [{'mana_by_tu...'2': 1}, ...}]
+        E         
+        E         At index 0 diff: {'mana_by_turn': {'1': [1, 1], '2': [1, 1, 2, 2], '3': [1, 1, 2, 2, 3, 2], '4': [1, 1, 2, 2, 3, 2, 4, 2], '5': [1, 1, 2, 2, 3, 2, 4, 2, 4, 2], '6': [1, 1, 2, 2, 3, 2, 4, 2, 
+        E         
+reset:list-not-cleared-before-the-commander-s: a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s: 1 failed, 1 deselected in 0.11s
+    test_a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s[mutant]: test_record_arrays.py:247 assert first == [{
+        E       AssertionError: assert [{'mana_by_tu...'2': 1}, ...}] == [{'mana_by_tu...'2': 1}, ...}]
+        E         
+        E         At index 0 diff: {'mana_by_turn': {'1': [1, 1], '2': [2, 2], '3': [3, 2], '4': [4, 2], '5': [4, 2], '6': [4, 2], '7': [4, 2], '8': [4, 2], '9': [4, 2], '10': [4, 2]}, 'r_by_turn': {'1': [1, 
+        E         
+two-places:reset:records-of-the-chunk-before: a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s: 1 failed, 1 deselected in 0.10s
+    test_a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s[mutant]: test_record_arrays.py:253 assert second == [{
+        E       AssertionError: assert [{'mana_by_tu...'2': 1}, ...}] == [{'mana_by_tu...'2': 1}, ...}]
+        E         
+        E         At index 0 diff: {'mana_by_turn': {'1': [1, 1], '2': [2, 2], '3': [3, 2], '4': [4, 2], '5': [4, 2], '6': [4, 2], '7': [4, 2], '8': [4, 2], '9': [4, 2], '10': [4, 2]}, 'r_by_turn': {'1': [1, 
+        E         
+place:turn-10-at-0: what_comes_on_turn_10_stands_there_alone: 1 failed, 1 deselected in 0.05s
+    test_what_comes_on_turn_10_stands_there_alone[mutant]: test_record_arrays.py:114 assert record["mana_by_turn"] == lists([1, 2, 3, 3, 3, 3, 3, 3, 3, 4])
+        E       AssertionError: assert {'1': [4], '2...'4': [3], ...} == {'1': [1], '2...'4': [3], ...}
+        E         
+        E         Omitting 6 identical items, use -vv to show
+        E         Differing items:
+place:turn-past-the-array: what_comes_on_turn_10_stands_there_alone: 1 failed, 1 deselected in 0.04s
+    test_what_comes_on_turn_10_stands_there_alone[mutant]: test_record_arrays.py:51 assert done.returncode == 0, done.stderr < test_record_arrays.py:57 return json.loads(text_of(label, engine, cards, *chunks, games=games))["chunks"] < test_record_arrays.py:113 [[record]] = answer(label, ZADA, ZADA_CARDS, [dealt])
+        E       AssertionError: blood trap: bounds_check in mana-engine:mana.ManaEngine.run_simulation at engine.blood:479: index 10 out of bounds for len 10
+        E         backtrace:
+        E           #0 0x100b2ee9c
+        E           #1 0x100b482b0
+place:mana: what_comes_on_turn_10_stands_there_alone: 1 failed, 1 deselected in 0.07s
+    test_what_comes_on_turn_10_stands_there_alone[mutant]: test_record_arrays.py:114 assert record["mana_by_turn"] == lists([1, 2, 3, 3, 3, 3, 3, 3, 3, 4])
+        E       AssertionError: assert {'1': [4], '2...'4': [3], ...} == {'1': [1], '2...'4': [3], ...}
+        E         
+        E         Omitting 6 identical items, use -vv to show
+        E         Differing items:
+place:a-colour: what_comes_on_turn_10_stands_there_alone: 1 failed, 1 deselected in 0.07s
+    test_what_comes_on_turn_10_stands_there_alone[mutant]: test_record_arrays.py:115 assert record["r_by_turn"] == lists([1, 2, 3, 3, 3, 3, 3, 3, 3, 4])
+        E       AssertionError: assert {'1': [4], '2...'4': [3], ...} == {'1': [1], '2...'4': [3], ...}
+        E         
+        E         Omitting 6 identical items, use -vv to show
+        E         Differing items:
+place:without: a_colour_is_missing_until_the_turn_that_makes_it: 1 failed, 1 deselected in 0.05s
+    test_a_colour_is_missing_until_the_turn_that_makes_it[mutant]: test_record_arrays.py:139 assert record["zero_w_by_turn"] == turns(1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+        E       AssertionError: assert {'1': 0, '2':..., '4': 1, ...} == {'1': 1, '2':..., '4': 1, ...}
+        E         
+        E         Omitting 8 identical items, use -vv to show
+        E         Differing items:
+place:commander: what_comes_on_turn_10_stands_there_alone: 1 failed, 1 deselected in 0.05s
+    test_what_comes_on_turn_10_stands_there_alone[mutant]: test_record_arrays.py:116 assert record["commander_by_turn"] == turns(0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+        E       AssertionError: assert {'1': 1, '2':..., '4': 0, ...} == {'1': 0, '2':..., '4': 0, ...}
+        E         
+        E         Omitting 8 identical items, use -vv to show
+        E         Differing items:
+place:commander-s-turn: what_comes_on_turn_10_stands_there_alone: 1 failed, 1 deselected in 0.04s
+    test_what_comes_on_turn_10_stands_there_alone[mutant]: test_record_arrays.py:117 assert record["commander_castable_turn"] == [10]
+        E       assert [9] == [10]
+        E         
+        E         At index 0 diff: 9 != 10
+        E         Use -v to get more diff
+place:castable: the_last_payoff_on_turn_10_is_counted_there: 1 failed, 1 deselected in 0.06s
+    test_the_last_payoff_on_turn_10_is_counted_there[mutant]: test_record_arrays.py:126 assert record["castable_spell_by_turn"] == turns(1, 1, 0, 0, 0, 0, 0, 0, 0, 1)
+        E       AssertionError: assert {'1': 1, '2':..., '4': 0, ...} == {'1': 1, '2':..., '4': 0, ...}
+        E         
+        E         Omitting 8 identical items, use -vv to show
+        E         Differing items:
+place:figure: the_last_payoff_on_turn_10_is_counted_there: 1 failed, 1 deselected in 0.05s
+    test_the_last_payoff_on_turn_10_is_counted_there[mutant]: test_record_arrays.py:125 assert record["engine_ready_by_turn"] == turns(0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+        E       AssertionError: assert {'1': 1, '2':..., '4': 0, ...} == {'1': 0, '2':..., '4': 0, ...}
+        E         
+        E         Omitting 8 identical items, use -vv to show
+        E         Differing items:
+place:tapped: a_tapped_land_drop_is_counted_on_turns_1_and_2: 1 failed, 1 deselected in 0.07s
+    test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: test_record_arrays.py:155 assert record["tapped_land_turns"] == {"1": 2, "2": 1}
+        E       AssertionError: assert {'1': 1, '2': 2} == {'1': 2, '2': 1}
+        E         
+        E         Differing items:
+        E         {'2': 2} != {'2': 1}
+place:tapped-turn-1-alone: a_tapped_land_drop_is_counted_on_turns_1_and_2: 1 failed, 1 deselected in 0.05s
+    test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: test_record_arrays.py:155 assert record["tapped_land_turns"] == {"1": 2, "2": 1}
+        E       AssertionError: assert {'1': 2, '2': 0} == {'1': 2, '2': 1}
+        E         
+        E         Omitting 1 identical items, use -vv to show
+        E         Differing items:
+place:tapped-turn-3-too: a_tapped_land_drop_is_counted_on_turns_1_and_2: 1 failed, 1 deselected in 0.04s
+    test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: test_record_arrays.py:51 assert done.returncode == 0, done.stderr < test_record_arrays.py:57 return json.loads(text_of(label, engine, cards, *chunks, games=games))["chunks"] < test_record_arrays.py:154 [[record]] = answer(label, ANVIL, ANVIL_CARDS, [first, second, third, first])
+        E       AssertionError: blood trap: bounds_check in mana-engine:mana.ManaEngine.run_simulation at engine.blood:513: index 2 out of bounds for len 2
+        E         backtrace:
+        E           #0 0x1020aef38
+        E           #1 0x1020c8370
+two-places:place:tapped-turn-3-in-turn-2-s: a_tapped_land_drop_is_counted_on_turns_1_and_2: 1 failed, 1 deselected in 0.04s
+    test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: test_record_arrays.py:155 assert record["tapped_land_turns"] == {"1": 2, "2": 1}
+        E       AssertionError: assert {'1': 2, '2': 4} == {'1': 2, '2': 1}
+        E         
+        E         Omitting 1 identical items, use -vv to show
+        E         Differing items:
+place:curve-to-turn-5: a_game_curves_out_on_turns_1_to_4: 1 failed, 1 deselected in 0.05s
+    test_a_game_curves_out_on_turns_1_to_4[mutant]: test_record_arrays.py:169 assert record["curve_out_games"] == 1
+        E       assert 0 == 1
+place:curve-to-turn-3: a_game_curves_out_on_turns_1_to_4: 1 failed, 1 deselected in 0.07s
+    test_a_game_curves_out_on_turns_1_to_4[mutant]: test_record_arrays.py:169 assert record["curve_out_games"] == 1
+        E       assert 2 == 1
+place:key-from-0:lists: a_chunk_of_no_games_has_every_key: 1 failed, 1 deselected in 0.05s
+    test_a_chunk_of_no_games_has_every_key[mutant]: test_record_arrays.py:100 assert (done.returncode, done.stdout) == (
+        E       assert (0, '{"chunks...0,"2":0}}]]}') == (0, '{"chunks...0,"2":0}}]]}')
+        E         
+        E         At index 1 diff: '{"chunks":[[{"mana_by_turn":{"0":[],"1":[],"2":[],"3":[],"4":[],"5":[],"6":[],"7":[],"8":[],"9":[]},"w_by_turn":{"0":[],"1":[],"2":[],"3":[],"4":[],"5":[],"6":[],"7":[],"8"
+        E         
+place:key-from-0:counts: a_chunk_of_no_games_has_every_key: 1 failed, 1 deselected in 0.04s
+    test_a_chunk_of_no_games_has_every_key[mutant]: test_record_arrays.py:100 assert (done.returncode, done.stdout) == (
+        E       assert (0, '{"chunks...0,"1":0}}]]}') == (0, '{"chunks...0,"2":0}}]]}')
+        E         
+        E         At index 1 diff: '{"chunks":[[{"mana_by_turn":{"1":[],"2":[],"3":[],"4":[],"5":[],"6":[],"7":[],"8":[],"9":[],"10":[]},"w_by_turn":{"1":[],"2":[],"3":[],"4":[],"5":[],"6":[],"7":[],"8":[],"9
+        E         
+place:turn-1-not-written: a_chunk_of_no_games_has_every_key: 1 failed, 1 deselected in 0.06s
+    test_a_chunk_of_no_games_has_every_key[mutant]: test_record_arrays.py:100 assert (done.returncode, done.stdout) == (
+        E       assert (0, '{"chunks...0,"2":0}}]]}') == (0, '{"chunks...0,"2":0}}]]}')
+        E         
+        E         At index 1 diff: '{"chunks":[[{"mana_by_turn":{"2":[],"3":[],"4":[],"5":[],"6":[],"7":[],"8":[],"9":[],"10":[]},"w_by_turn":{"2":[],"3":[],"4":[],"5":[],"6":[],"7":[],"8":[],"9":[],"10":[]},
+        E         
+place:turn-10-not-written: a_chunk_of_no_games_has_every_key: 1 failed, 1 deselected in 0.08s
+    test_a_chunk_of_no_games_has_every_key[mutant]: test_record_arrays.py:100 assert (done.returncode, done.stdout) == (
+        E       assert (0, '{"chunks...0,"2":0}}]]}') == (0, '{"chunks...0,"2":0}}]]}')
+        E         
+        E         At index 1 diff: '{"chunks":[[{"mana_by_turn":{"1":[],"2":[],"3":[],"4":[],"5":[],"6":[],"7":[],"8":[],"9":[]},"w_by_turn":{"1":[],"2":[],"3":[],"4":[],"5":[],"6":[],"7":[],"8":[],"9":[]},"z
+        E         
+place:seven-lands-in-six-s: a_hand_of_lands_alone_or_of_none_is_counted: 1 failed, 1 passed, 2 deselected in 0.07s
+    test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: test_record_arrays.py:182 assert record["hand_land_counts"] == {lands: 1}
+        E       AssertionError: assert {'6': 1} == {'7': 1}
+        E         
+        E         Left contains 1 more item:
+        E         {'6': 1}
+place:no-land-in-one-s: a_hand_of_lands_alone_or_of_none_is_counted: 1 failed, 1 passed, 2 deselected in 0.07s
+    test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-no-land]: test_record_arrays.py:182 assert record["hand_land_counts"] == {lands: 1}
+        E       AssertionError: assert {'1': 1} == {'0': 1}
+        E         
+        E         Left contains 1 more item:
+        E         {'1': 1}
+place:two-mulligans-in-one-s: a_hand_of_lands_alone_or_of_none_is_counted: 1 failed, 1 passed, 2 deselected in 0.13s
+    test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-no-land]: test_record_arrays.py:183 assert record["mulligan_attempts"] == {mulligans: 1}
+        E       AssertionError: assert {'1': 1} == {'2': 1}
+        E         
+        E         Left contains 1 more item:
+        E         {'1': 1}
+colour:counted-at-the-first-s: an_answer_has_stage_1_s_bytes: 2 failed, 4 passed, 6 deselected in 0.34s
+    test_an_answer_has_stage_1_s_bytes[mutant-broodfire-hatchery-chunk]: test_record_arrays.py:38 assert (theirs.returncode, theirs.stdout) == (0, ours.stdout) < test_record_arrays.py:78 same_text(label, wire.build_request(*run.load(deck_id), chunks, mode))
+        E       assert (0, '{"chunks...1,"2":5}}]]}') == (0, '{"chunks...1,"2":5}}]]}')
+        E         
+        E         At index 1 diff: '{"chunks":[[{"mana_by_turn":{"1":[1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,2,1,1,2,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+        E         
+    test_an_answer_has_stage_1_s_bytes[mutant-broodfire-hatchery-per_game]: test_record_arrays.py:38 assert (theirs.returncode, theirs.stdout) == (0, ours.stdout) < test_record_arrays.py:78 same_text(label, wire.build_request(*run.load(deck_id), chunks, mode))
+        E       assert (0, '{"chunks...0,"2":0}}]]}') == (0, '{"chunks...0,"2":0}}]]}')
+        E         
+        E         At index 1 diff: '{"chunks":[[{"mana_by_turn":{"1":[1],"2":[2],"3":[3],"4":[5],"5":[6],"6":[7],"7":[7],"8":[9],"9":[9],"10":[10]},"w_by_turn":{"1":[1],"2":[2],"3":[3],"4":[5],"5":[5],"6":[5]
+        E         
+colour:missing-at-the-first-s: an_answer_has_stage_1_s_bytes: 2 failed, 4 passed, 6 deselected in 0.38s
+    test_an_answer_has_stage_1_s_bytes[mutant-broodfire-hatchery-chunk]: test_record_arrays.py:38 assert (theirs.returncode, theirs.stdout) == (0, ours.stdout) < test_record_arrays.py:78 same_text(label, wire.build_request(*run.load(deck_id), chunks, mode))
+        E       assert (0, '{"chunks...1,"2":5}}]]}') == (0, '{"chunks...1,"2":5}}]]}')
+        E         
+        E         At index 1 diff: '{"chunks":[[{"mana_by_turn":{"1":[1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,2,1,1,2,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+        E         
+    test_an_answer_has_stage_1_s_bytes[mutant-broodfire-hatchery-per_game]: test_record_arrays.py:38 assert (theirs.returncode, theirs.stdout) == (0, ours.stdout) < test_record_arrays.py:78 same_text(label, wire.build_request(*run.load(deck_id), chunks, mode))
+        E       assert (0, '{"chunks...0,"2":0}}]]}') == (0, '{"chunks...0,"2":0}}]]}')
+        E         
+        E         At index 1 diff: '{"chunks":[[{"mana_by_turn":{"1":[1],"2":[2],"3":[3],"4":[5],"5":[6],"6":[7],"7":[7],"8":[9],"9":[9],"10":[10]},"w_by_turn":{"1":[1],"2":[2],"3":[3],"4":[4],"5":[5],"6":[5]
+        E         
+colour:missing-of-the-first-written: an_answer_has_stage_1_s_bytes: 2 failed, 4 passed, 6 deselected in 0.34s
+    test_an_answer_has_stage_1_s_bytes[mutant-broodfire-hatchery-chunk]: test_record_arrays.py:38 assert (theirs.returncode, theirs.stdout) == (0, ours.stdout) < test_record_arrays.py:78 same_text(label, wire.build_request(*run.load(deck_id), chunks, mode))
+        E       assert (0, '{"chunks...1,"2":5}}]]}') == (0, '{"chunks...1,"2":5}}]]}')
+        E         
+        E         At index 1 diff: '{"chunks":[[{"mana_by_turn":{"1":[1,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,1,2,1,1,2,1,1,1,1,1,1,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+        E         
+    test_an_answer_has_stage_1_s_bytes[mutant-broodfire-hatchery-per_game]: test_record_arrays.py:38 assert (theirs.returncode, theirs.stdout) == (0, ours.stdout) < test_record_arrays.py:78 same_text(label, wire.build_request(*run.load(deck_id), chunks, mode))
+        E       assert (0, '{"chunks...0,"2":0}}]]}') == (0, '{"chunks...0,"2":0}}]]}')
+        E         
+        E         At index 1 diff: '{"chunks":[[{"mana_by_turn":{"1":[1],"2":[2],"3":[3],"4":[5],"5":[6],"6":[7],"7":[7],"8":[9],"9":[9],"10":[10]},"w_by_turn":{"1":[1],"2":[2],"3":[3],"4":[4],"5":[5],"6":[5]
+        E         
+colour:places-past-the-deck-s-written: a_chunk_of_no_games_has_every_key: 1 failed, 1 deselected in 0.04s
+    test_a_chunk_of_no_games_has_every_key[mutant]: test_record_arrays.py:100 assert (done.returncode, done.stdout) == (
+        E       assert (101, '') == (0, '{"chunks...0,"2":0}}]]}')
+        E         
+        E         At index 0 diff: 101 != 0
+        E         Use -v to get more diff
+colour:none-missing: a_colour_is_missing_until_the_turn_that_makes_it: 1 failed, 1 deselected in 0.09s
+    test_a_colour_is_missing_until_the_turn_that_makes_it[mutant]: test_record_arrays.py:139 assert record["zero_w_by_turn"] == turns(1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+        E       AssertionError: assert {'1': 1, '2':..., '4': 1, ...} == {'1': 1, '2':..., '4': 1, ...}
+        E         
+        E         Omitting 9 identical items, use -vv to show
+        E         Differing items:
+figure:one-the-deck-lacks: a_deck_s_own_figures_stand_last_as_declared: 2 failed, 2 deselected in 0.08s
+    test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: test_record_arrays.py:199 assert text.partition(',"tapped_land_turns":')[2] == f'{{"1":0,"2":0}}{ends}}}]]}}'
+        E       assert '{"1":0,"2":0...1,"10":1}}]]}' == '{"1":0,"2":0}}]]}'
+        E         
+        E         - {"1":0,"2":0}}]]}
+        E         + {"1":0,"2":0},"one_by_turn":{"1":1,"2":1,"3":1,"4":1,"5":1,"6":1,"7":1,"8":1,"9":1,"10":1}}]]}
+    test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: test_record_arrays.py:199 assert text.partition(',"tapped_land_turns":')[2] == f'{{"1":0,"2":0}}{ends}}}]]}}'
+        E       assert '{"1":0,"2":0...1,"10":1}}]]}' == '{"1":0,"2":0...1,"10":1}}]]}'
+        E         
+        E         - {"1":0,"2":0},"three_by_turn":{"1":0,"2":0,"3":1,"4":1,"5":1,"6":1,"7":1,"8":1,"9":1,"10":1},"one_by_turn":{"1":1,"2":1,"3":1,"4":1,"5":1,"6":1,"7":1,"8":1,"9":1,"10":1}}]]}
+        E         ?                ^^^^                ^^^^^^^                                                    ^^
+figure:the-first-alone: a_deck_s_own_figures_stand_last_as_declared: 1 failed, 1 passed, 2 deselected in 0.06s
+    test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: test_record_arrays.py:199 assert text.partition(',"tapped_land_turns":')[2] == f'{{"1":0,"2":0}}{ends}}}]]}}'
+        E       assert '{"1":0,"2":0...1,"10":1}}]]}' == '{"1":0,"2":0...1,"10":1}}]]}'
+        E         
+        E         Skipping 82 identical leading characters in diff, use -v to show
+        E         - :1,"10":1},"one_by_turn":{"1":1,"2":1,"3":1,"4":1,"5":1,"6":1,"7":1,"8":1,"9":1,"10":1}}]]}
+figure:more-than-the-least: the_last_payoff_on_turn_10_is_counted_there: 1 failed, 1 deselected in 0.08s
+    test_the_last_payoff_on_turn_10_is_counted_there[mutant]: test_record_arrays.py:125 assert record["engine_ready_by_turn"] == turns(0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+        E       AssertionError: assert {'1': 0, '2':..., '4': 0, ...} == {'1': 0, '2':..., '4': 0, ...}
+        E         
+        E         Omitting 9 identical items, use -vv to show
+        E         Differing items:
+highest:the-last-point-s: the_total_and_a_colour_are_highest_at_points_of_their_own: 1 passed, 1 deselected in 0.06s
+highest:the-first-point-with-mana-s: a_turn_whose_first_point_has_no_mana_has_its_highest: 1 failed, 1 deselected in 0.04s
+    test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: test_record_arrays.py:231 assert record["mana_by_turn"] == lists([3] + [4] * 9)
+        E       AssertionError: assert {'1': [1], '2...'4': [4], ...} == {'1': [3], '2...'4': [4], ...}
+        E         
+        E         Omitting 9 identical items, use -vv to show
+        E         Differing items:
+highest:the-first-point-s: a_turn_whose_first_point_has_no_mana_has_its_highest: 1 failed, 1 deselected in 0.07s
+    test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: test_record_arrays.py:231 assert record["mana_by_turn"] == lists([3] + [4] * 9)
+        E       AssertionError: assert {'1': [0], '2...'4': [4], ...} == {'1': [3], '2...'4': [4], ...}
+        E         
+        E         Omitting 9 identical items, use -vv to show
+        E         Differing items:
+highest:the-last-point-s-where-it-has-less: a_turn_that_ends_with_less_mana_has_its_first_point_s: 1 failed, 1 deselected in 0.05s
+    test_a_turn_that_ends_with_less_mana_has_its_first_point_s[mutant]: test_record_arrays.py:220 assert record["mana_by_turn"] == lists([1] + [2] * 9)
+        E       AssertionError: assert {'1': [0], '2...'4': [2], ...} == {'1': [1], '2...'4': [2], ...}
+        E         
+        E         Omitting 9 identical items, use -vv to show
+        E         Differing items:
+highest:of-a-colour-the-last-point-s: the_total_and_a_colour_are_highest_at_points_of_their_own: 1 failed, 1 deselected in 0.05s
+    test_the_total_and_a_colour_are_highest_at_points_of_their_own[mutant]: test_record_arrays.py:211 assert record["w_by_turn"] == lists([1] * 10)
+        E       AssertionError: assert {'1': [0], '2...'4': [1], ...} == {'1': [1], '2...'4': [1], ...}
+        E         
+        E         Omitting 9 identical items, use -vv to show
+        E         Differing items:
+highest:of-a-colour-the-first-point-with-any-s: a_turn_whose_first_point_has_no_mana_has_its_highest: 1 failed, 1 deselected in 0.04s
+    test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: test_record_arrays.py:232 assert record["w_by_turn"] == lists([3] + [4] * 9)
+        E       AssertionError: assert {'1': [1], '2...'4': [4], ...} == {'1': [3], '2...'4': [4], ...}
+        E         
+        E         Omitting 9 identical items, use -vv to show
+        E         Differing items:
+two-places:highest:of-a-colour-the-first-point-s: a_turn_whose_first_point_has_no_mana_has_its_highest: 1 failed, 1 deselected in 0.09s
+    test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: test_record_arrays.py:232 assert record["w_by_turn"] == lists([3] + [4] * 9)
+        E       AssertionError: assert {'1': [0], '2...'4': [4], ...} == {'1': [3], '2...'4': [4], ...}
+        E         
+        E         Omitting 9 identical items, use -vv to show
+        E         Differing items:
+highest:of-a-colour-the-last-point-s-where-it-has-less: a_turn_that_ends_with_less_mana_has_its_first_point_s: 1 failed, 1 deselected in 0.05s
+    test_a_turn_that_ends_with_less_mana_has_its_first_point_s[mutant]: test_record_arrays.py:221 assert record["r_by_turn"] == lists([1] + [2] * 9)
+        E       AssertionError: assert {'1': [0], '2...'4': [2], ...} == {'1': [1], '2...'4': [2], ...}
+        E         
+        E         Omitting 9 identical items, use -vv to show
+        E         Differing items:
+first:commander-s-last-turn: a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s: 1 failed, 1 deselected in 0.05s
+    test_a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s[mutant]: test_record_arrays.py:247 assert first == [{
+        E       AssertionError: assert [{'mana_by_tu...'2': 1}, ...}] == [{'mana_by_tu...'2': 1}, ...}]
+        E         
+        E         At index 0 diff: {'mana_by_turn': {'1': [1, 1], '2': [2, 2], '3': [3, 2], '4': [4, 2], '5': [4, 2], '6': [4, 2], '7': [4, 2], '8': [4, 2], '9': [4, 2], '10': [4, 2]}, 'r_by_turn': {'1': [1, 
+        E         
+first:commander-counted-on-its-first-turn-alone: a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s: 1 failed, 1 deselected in 0.05s
+    test_a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s[mutant]: test_record_arrays.py:247 assert first == [{
+        E       AssertionError: assert [{'mana_by_tu...'2': 1}, ...}] == [{'mana_by_tu...'2': 1}, ...}]
+        E         
+        E         At index 0 diff: {'mana_by_turn': {'1': [1, 1], '2': [2, 2], '3': [3, 2], '4': [4, 2], '5': [4, 2], '6': [4, 2], '7': [4, 2], '8': [4, 2], '9': [4, 2], '10': [4, 2]}, 'r_by_turn': {'1': [1, 
+        E         
+first:no-turn-written-as-0: a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s: 1 failed, 1 deselected in 0.06s
+    test_a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s[mutant]: test_record_arrays.py:247 assert first == [{
+        E       AssertionError: assert [{'mana_by_tu...'2': 1}, ...}] == [{'mana_by_tu...'2': 1}, ...}]
+        E         
+        E         At index 0 diff: {'mana_by_turn': {'1': [1, 1], '2': [2, 2], '3': [3, 2], '4': [4, 2], '5': [4, 2], '6': [4, 2], '7': [4, 2], '8': [4, 2], '9': [4, 2], '10': [4, 2]}, 'r_by_turn': {'1': [1, 
+        E         
+order:met-last-first: numbers_counted_stand_in_the_order_met: 1 failed, 1 deselected in 0.07s
+    test_numbers_counted_stand_in_the_order_met[mutant]: test_record_arrays.py:89 assert ',"hand_land_counts":{"4":1,"2":2,"3":1},' in text
+        E       assert ',"hand_land_counts":{"4":1,"2":2,"3":1},' in '{"chunks":[[{"mana_by_turn":{"1":[1,1,1,1],"2":[2,2,2,2],"3":[3,2,3,2],"4":[4,2,3,2],"5":[4,2,3,2],"6":[4,2,3,2],"7":...1":0,"2":0,"3":0,"
+two-places:order:ascending: numbers_counted_stand_in_the_order_met: 1 failed, 1 deselected in 0.04s
+    test_numbers_counted_stand_in_the_order_met[mutant]: test_record_arrays.py:89 assert ',"hand_land_counts":{"4":1,"2":2,"3":1},' in text
+        E       assert ',"hand_land_counts":{"4":1,"2":2,"3":1},' in '{"chunks":[[{"mana_by_turn":{"1":[1,1,1,1],"2":[2,2,2,2],"3":[3,2,3,2],"4":[4,2,3,2],"5":[4,2,3,2],"6":[4,2,3,2],"7":...1":0,"2":0,"3":0,"
+order:place-for-the-number-met: numbers_counted_stand_in_the_order_met: 1 failed, 1 deselected in 0.04s
+    test_numbers_counted_stand_in_the_order_met[mutant]: test_record_arrays.py:89 assert ',"hand_land_counts":{"4":1,"2":2,"3":1},' in text
+        E       assert ',"hand_land_counts":{"4":1,"2":2,"3":1},' in '{"chunks":[[{"mana_by_turn":{"1":[1,1,1,1],"2":[2,2,2,2],"3":[3,2,3,2],"4":[4,2,3,2],"5":[4,2,3,2],"6":[4,2,3,2],"7":...1":0,"2":0,"3":0,"
+order:figures-last-first: a_deck_s_own_figures_stand_last_as_declared: 1 failed, 1 passed, 2 deselected in 0.08s
+    test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: test_record_arrays.py:199 assert text.partition(',"tapped_land_turns":')[2] == f'{{"1":0,"2":0}}{ends}}}]]}}'
+        E       assert '{"1":0,"2":0...1,"10":1}}]]}' == '{"1":0,"2":0...1,"10":1}}]]}'
+        E         
+        E         Skipping 45 identical trailing characters in diff, use -v to show
+        E         - {"1":0,"2":0},"three_by_turn":{"1":0,"2":0,"3":1,"4":1,"5":1,"6":1,"7":1,"8":1,"9":1,"10":1},"one_by_turn":{"1":1,"2":1,"3":1,"4
+order:figures-by-name: a_deck_s_own_figures_stand_last_as_declared: 1 failed, 1 passed, 2 deselected in 0.07s
+    test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: test_record_arrays.py:199 assert text.partition(',"tapped_land_turns":')[2] == f'{{"1":0,"2":0}}{ends}}}]]}}'
+        E       assert '{"1":0,"2":0...1,"10":1}}]]}' == '{"1":0,"2":0...1,"10":1}}]]}'
+        E         
+        E         Skipping 45 identical trailing characters in diff, use -v to show
+        E         - {"1":0,"2":0},"three_by_turn":{"1":0,"2":0,"3":1,"4":1,"5":1,"6":1,"7":1,"8":1,"9":1,"10":1},"one_by_turn":{"1":1,"2":1,"3":1,"4
+width:one-byte-for-the-total: as_much_mana_as_two_bytes_count_is_counted: 1 failed, 1 deselected in 0.11s
+    test_as_much_mana_as_two_bytes_count_is_counted[mutant]: test_record_arrays.py:296 assert record["mana_by_turn"] == lists([65_535] * 10)
+        E       AssertionError: assert {'1': [255], ...': [255], ...} == {'1': [65535]... [65535], ...}
+        E         
+        E         Differing items:
+        E         {'10': [255]} != {'10': [65535]}
+width:one-byte-for-a-colour: as_much_mana_as_two_bytes_count_is_counted: 1 failed, 1 deselected in 0.10s
+    test_as_much_mana_as_two_bytes_count_is_counted[mutant]: test_record_arrays.py:297 assert record["r_by_turn"] == lists([65_535] * 10)
+        E       AssertionError: assert {'1': [255], ...': [255], ...} == {'1': [65535]... [65535], ...}
+        E         
+        E         Differing items:
+        E         {'6': [255]} != {'6': [65535]}
+width:not-refused: more_mana_than_two_bytes_count_is_refused: 2 failed, 2 deselected in 0.14s
+    test_more_mana_than_two_bytes_count_is_refused[mutant-one-more]: test_record_arrays.py:316 assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", too_much(mana))
+        E       assert (0, '{"chunks...s 10212709\n') == (2, '', "the ...rn at most\n")
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+    test_more_mana_than_two_bytes_count_is_refused[mutant-every-copy-counts]: test_record_arrays.py:316 assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", too_much(mana))
+        E       assert (0, '{"chunks...ns 8705209\n') == (2, '', "the ...rn at most\n")
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+width:one-more-let-through: more_mana_than_two_bytes_count_is_refused: 1 failed, 1 passed, 2 deselected in 0.19s
+    test_more_mana_than_two_bytes_count_is_refused[mutant-one-more]: test_record_arrays.py:316 assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", too_much(mana))
+        E       assert (0, '{"chunks...s 10038958\n') == (2, '', "the ...rn at most\n")
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+width:the-most-refused-too: as_much_mana_as_two_bytes_count_is_counted: 1 failed, 1 deselected in 0.07s
+    test_as_much_mana_as_two_bytes_count_is_counted[mutant]: test_record_arrays.py:51 assert done.returncode == 0, done.stderr < test_record_arrays.py:57 return json.loads(text_of(label, engine, cards, *chunks, games=games))["chunks"] < test_record_arrays.py:295 [[record]] = answer(label, engine, ZADA_CARDS, [dealt])
+        E       AssertionError: the decklist's cards make 65535 mana: this engine counts 65535 a turn at most
+        E         
+        E       assert 2 == 0
+        E        +  where 2 = CompletedProcess(args=[PosixPath('FOLDER/mut/width_the-most-refused-too/mana-engine')], returncode=2, stdout='', stderr="the decklist's cards make 65535
+width:asked-before-the-first-chunk: too_much_mana_is_not_refused_where_no_record_starts: 1 failed, 1 deselected in 0.07s
+    test_too_much_mana_is_not_refused_where_no_record_starts[mutant]: test_record_arrays.py:353 assert (done.returncode, done.stdout) == (0, '{"chunks":[[]]}')
+        E       assert (2, '') == (0, '{"chunks":[[]]}')
+        E         
+        E         At index 0 diff: 2 != 0
+        E         Use -v to get more diff
+width:asked-before-the-first-chunk:its-timer-line: too_much_mana_is_refused_where_the_first_record_starts: 1 failed, 2 passed, 3 deselected in 0.31s
+    test_too_much_mana_is_refused_where_the_first_record_starts[mutant-the-second-chunk-is-the-first-to-play]: test_record_arrays.py:345 assert (done.returncode, done.stdout, said) == (
+        E       assert (2, '', "the ...rn at most\n") == (2, '', 'chun...rn at most\n')
+        E         
+        E         At index 2 diff: "the decklist's cards make 65536 mana: this engine counts 65535 a turn at most\n" != "chunk 0 timed\nthe decklist's cards make 65536 mana: this engine counts 65535 a turn at
+        E         Use -v to get more diff
+width:not-asked-for-no-games: too_much_mana_is_refused_where_the_first_record_starts: 1 failed, 2 passed, 3 deselected in 0.13s
+    test_too_much_mana_is_refused_where_the_first_record_starts[mutant-a-chunk-of-no-games-in-one-record]: test_record_arrays.py:345 assert (done.returncode, done.stdout, said) == (
+        E       assert (0, '{"chunks...nk 0 timed\n') == (2, '', "the ...rn at most\n")
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+width:before-python-s-faults: a_fault_that_python_finds_before_the_first_game_is_named_first: 2 failed, 2 deselected in 0.17s
+    test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-land-with-no-entry]: test_record_arrays.py:371 assert (done.returncode, done.stdout, named(done.stderr, dealt)) == (run.REFUSED, "", {beside})
+        E       AssertionError: assert (2, '', set()) == (2, '', {'Command Tower'})
+        E         
+        E         At index 2 diff: set() != {'Command Tower'}
+        E         Use -v to get more diff
+    test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-card-with-no-type-line]: test_record_arrays.py:371 assert (done.returncode, done.stdout, named(done.stderr, dealt)) == (run.REFUSED, "", {beside})
+        E       AssertionError: assert (2, '', set()) == (2, '', {'Swo... Plowshares'})
+        E         
+        E         At index 2 diff: set() != {'Swords to Plowshares'}
+        E         Use -v to get more diff
+width:before-the-names: too_many_names_are_named_first: 1 failed, 1 deselected in 0.09s
+    test_too_many_names_are_named_first[mutant]: test_record_arrays.py:383 assert (done.returncode, done.stdout, done.stderr) == (
+        E       assert (2, '', "the ...rn at most\n") == (2, '', 'the ...ards apart\n')
+        E         
+        E         At index 2 diff: "the decklist's cards make 65539 mana: this engine counts 65535 a turn at most\n" != 'the decklist holds 257 different names: this engine tells 256 cards apart\n'
+        E         Use -v to get more diff
+width:not-refused:a-cost-is-read: too_much_mana_is_named_before_a_cost_that_a_game_reads: 1 failed, 1 deselected in 0.13s
+    test_too_much_mana_is_named_before_a_cost_that_a_game_reads[mutant]: test_record_arrays.py:394 assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", too_much(65_539))
+        E       assert (2, '', 'mana...s (2 life)\n') == (2, '', "the ...rn at most\n")
+        E         
+        E         At index 2 diff: 'mana_simulation_anvil_chorus: {S} in {S} is not priced here: this module reads numbers, {X}, W, two-colour hybrid symbols and Phyrexian symbols (2 life)\n' != "the decklist
+        E         Use -v to get more diff
+width:one-card-s-mana-for-all: more_mana_than_two_bytes_count_is_refused: 2 failed, 2 deselected in 0.11s
+    test_more_mana_than_two_bytes_count_is_refused[mutant-one-more]: test_record_arrays.py:316 assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", too_much(mana))
+        E       assert (0, '{"chunks...s 10249375\n') == (2, '', "the ...rn at most\n")
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+    test_more_mana_than_two_bytes_count_is_refused[mutant-every-copy-counts]: test_record_arrays.py:316 assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", too_much(mana))
+        E       assert (0, '{"chunks...s 10504250\n') == (2, '', "the ...rn at most\n")
+        E         
+        E         At index 0 diff: 0 != 2
+        E         Use -v to get more diff
+width:cards-that-the-decklist-lacks-too: mana_of_a_card_that_the_decklist_does_not_hold_does_not_count: 1 failed, 1 deselected in 0.07s
+    test_mana_of_a_card_that_the_decklist_does_not_hold_does_not_count[mutant]: test_record_arrays.py:51 assert done.returncode == 0, done.stderr < test_record_arrays.py:57 return json.loads(text_of(label, engine, cards, *chunks, games=games))["chunks"] < test_record_arrays.py:322 [[record]] = answer(label, engine, ZADA_CARDS, [dealt])
+        E       AssertionError: the decklist's cards make 65546 mana: this engine counts 65535 a turn at most
+        E         
+        E       assert 2 == 0
+        E        +  where 2 = CompletedProcess(args=[PosixPath('FOLDER/mut/width_cards-that-the-decklist-lacks-too/mana-en...')], returncode=2, stdout='', stderr="the decklist's card
+games:room-for-as-many-as-the-request-says: a_chunk_that_says_more_games_than_memory_holds_ends_with_its_deals: 1 failed, 1 deselected in 0.08s
+    test_a_chunk_that_says_more_games_than_memory_holds_ends_with_its_deals[mutant]: test_record_arrays.py:278 assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", "no deal is left for a game: 1 are giv
+        E       AssertionError: assert (101, '', 'bl...x189954f8c\n') == (2, '', 'no d... are given\n')
+        E         
+        E         At index 0 diff: 101 != 2
+        E         Use -v to get more diff
+games:none-kept-past-the-room: more_games_than_the_list_is_made_for_are_played: 1 failed, 1 deselected in 0.15s
+    test_more_games_than_the_list_is_made_for_are_played[mutant]: test_record_arrays.py:270 assert [len(made) for made in record["mana_by_turn"].values()] == [10_001] * 10
+        E       assert [10000, 10000...0, 10000, ...] == [10001, 10001...1, 10001, ...]
+        E         
+        E         At index 0 diff: 10000 != 10001
+        E         Use -v to get more diff
+reset:highest-of-the-turn-before: every test of the file, expected: none fails: 35 passed, 35 deselected in 2.01s
+reset:highest-of-a-colour-of-the-turn-before: every test of the file, expected: none fails: 35 passed, 35 deselected in 1.98s
+68 of 71 caught; expected: 69
+Every assert of test_record_arrays.py: its line, the mutations under which a case stops at it, and the case under the first
+38: 49, reset:commander-turn-of-the-game-before | test_an_answer_has_stage_1_s_bytes[mutant-anvil-chorus-chunk] | assert (theirs.returncode, theirs.stdout) == (0, ours.stdout)
+51: 5, place:turn-past-the-array | test_numbers_counted_stand_in_the_order_met[mutant] | assert done.returncode == 0, done.stderr
+89: 3, order:met-last-first | test_numbers_counted_stand_in_the_order_met[mutant] | assert ',"hand_land_counts":{"4":1,"2":2,"3":1},' in text
+90: 1, place:two-mulligans-in-one-s | test_numbers_counted_stand_in_the_order_met[mutant] | assert ',"mulligan_attempts":{"1":1,"0":2,"2":1},' in text
+100: 6, place:key-from-0:lists | test_a_chunk_of_no_games_has_every_key[mutant] | assert (done.returncode, done.stdout) == (
+114: 8, reset:list-not-cleared-between-turns | test_what_comes_on_turn_10_stands_there_alone[mutant] | assert record["mana_by_turn"] == lists([1, 2, 3, 3, 3, 3, 3, 3, 3, 4])
+115: 3, place:a-colour | test_what_comes_on_turn_10_stands_there_alone[mutant] | assert record["r_by_turn"] == lists([1, 2, 3, 3, 3, 3, 3, 3, 3, 4])
+116: 2, place:commander | test_what_comes_on_turn_10_stands_there_alone[mutant] | assert record["commander_by_turn"] == turns(0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+117: 2, reset:list-not-cleared-before-the-commander-s | test_what_comes_on_turn_10_stands_there_alone[mutant] | assert record["commander_castable_turn"] == [10]
+125: 4, place:turn-10-at-0 | test_the_last_payoff_on_turn_10_is_counted_there[mutant] | assert record["engine_ready_by_turn"] == turns(0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+126: 1, place:castable | test_the_last_payoff_on_turn_10_is_counted_there[mutant] | assert record["castable_spell_by_turn"] == turns(1, 1, 0, 0, 0, 0, 0, 0, 0, 1)
+138: 6, reset:list-not-cleared-between-turns | test_a_colour_is_missing_until_the_turn_that_makes_it[mutant] | assert record["w_by_turn"] == lists([0] * 9 + [1], [1] + [2] * 9)
+139: 3, place:without | test_a_colour_is_missing_until_the_turn_that_makes_it[mutant] | assert record["zero_w_by_turn"] == turns(1, 1, 1, 1, 1, 1, 1, 1, 1, 0)
+155: 5, place:turn-10-at-0 | test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant] | assert record["tapped_land_turns"] == {"1": 2, "2": 1}
+156: 3, reset:highest-of-a-colour-of-the-game-before | test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant] | assert record["zero_w_by_turn"] == turns(2, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+168: 3, place:turn-10-at-0 | test_a_game_curves_out_on_turns_1_to_4[mutant] | assert record["castable_spell_by_turn"] == turns(2, 2, 2, 1, 1, 0, 0, 0, 0, 0)
+169: 3, reset:curve-out-of-the-game-before | test_a_game_curves_out_on_turns_1_to_4[mutant] | assert record["curve_out_games"] == 1
+182: 3, place:seven-lands-in-six-s | test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone] | assert record["hand_land_counts"] == {lands: 1}
+183: 2, place:two-mulligans-in-one-s | test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-no-land] | assert record["mulligan_attempts"] == {mulligans: 1}
+199: 8, place:turn-10-at-0 | test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name] | assert text.partition(',"tapped_land_turns":')[2] == f'{{"1":0,"2":0}}{ends}}}]]}}'
+210: 8, reset:list-not-cleared-between-turns | test_the_total_and_a_colour_are_highest_at_points_of_their_own[mutant] | assert record["mana_by_turn"] == lists([2] + [3] * 9)
+211: 2, highest:of-a-colour-the-last-point-s | test_the_total_and_a_colour_are_highest_at_points_of_their_own[mutant] | assert record["w_by_turn"] == lists([1] * 10)
+212: 2, place:key-from-0:counts | test_the_total_and_a_colour_are_highest_at_points_of_their_own[mutant] | assert record["zero_w_by_turn"] == turns(*[0] * 10)
+220: 8, reset:list-not-cleared-between-turns | test_a_turn_that_ends_with_less_mana_has_its_first_point_s[mutant] | assert record["mana_by_turn"] == lists([1] + [2] * 9)
+221: 3, place:a-colour | test_a_turn_that_ends_with_less_mana_has_its_first_point_s[mutant] | assert record["r_by_turn"] == lists([1] + [2] * 9)
+231: 8, reset:list-not-cleared-between-turns | test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant] | assert record["mana_by_turn"] == lists([3] + [4] * 9)
+232: 3, place:a-colour | test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant] | assert record["w_by_turn"] == lists([3] + [4] * 9)
+247: 25, reset:commander-turn-of-the-game-before | test_a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s[mutant] | assert first == [{
+253: 1, two-places:reset:records-of-the-chunk-before | test_a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s[mutant] | assert second == [{
+270: 4, reset:list-not-cleared-between-turns | test_more_games_than_the_list_is_made_for_are_played[mutant] | assert [len(made) for made in record["mana_by_turn"].values()] == [10_001] * 10
+278: 3, place:turn-past-the-array | test_a_chunk_that_says_more_games_than_memory_holds_ends_with_its_deals[mutant] | assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", "no deal is left for a game: 1 are giv
+296: 9, reset:list-not-cleared-between-turns | test_as_much_mana_as_two_bytes_count_is_counted[mutant] | assert record["mana_by_turn"] == lists([65_535] * 10)
+297: 5, highest:of-a-colour-the-last-point-s | test_as_much_mana_as_two_bytes_count_is_counted[mutant] | assert record["r_by_turn"] == lists([65_535] * 10)
+316: 5, width:not-refused | test_more_mana_than_two_bytes_count_is_refused[mutant-one-more] | assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", too_much(mana))
+323: 6, reset:list-not-cleared-between-turns | test_mana_of_a_card_that_the_decklist_does_not_hold_does_not_count[mutant] | assert record["mana_by_turn"] == lists([1] + [2] * 9)
+345: 8, width:not-refused | test_too_much_mana_is_refused_where_the_first_record_starts[mutant-a-chunk-of-no-games-in-one-record] | assert (done.returncode, done.stdout, said) == (
+353: 2, width:asked-before-the-first-chunk | test_too_much_mana_is_not_refused_where_no_record_starts[mutant] | assert (done.returncode, done.stdout) == (0, '{"chunks":[[]]}')
+371: 2, width:before-python-s-faults | test_a_fault_that_python_finds_before_the_first_game_is_named_first[mutant-a-land-with-no-entry] | assert (done.returncode, done.stdout, named(done.stderr, dealt)) == (run.REFUSED, "", {beside})
+383: 2, width:before-python-s-faults | test_too_many_names_are_named_first[mutant] | assert (done.returncode, done.stdout, done.stderr) == (
+394: 4, width:not-refused | test_too_much_mana_is_named_before_a_cost_that_a_game_reads[mutant] | assert (done.returncode, done.stdout, done.stderr) == (run.REFUSED, "", too_much(65_539))
+Stopped anywhere else: 167
+    reset:commander-turn-of-the-game-before: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    reset:highest-of-the-game-before: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    reset:highest-of-the-game-before: test_a_colour_is_missing_until_the_turn_that_makes_it[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    reset:highest-of-the-game-before: test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    reset:highest-of-a-colour-of-the-game-before: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    reset:list-not-cleared-between-turns: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    reset:list-not-cleared-between-turns: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    reset:list-not-cleared-between-turns: test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    reset:list-not-cleared-between-turns: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    reset:list-not-cleared-between-turns: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:270 ValueError
+    reset:list-not-cleared-between-turns: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-no-land]: experiments/blood-engine/adapter/run.py:270 ValueError
+    reset:list-not-cleared-between-turns: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/adapter/run.py:270 ValueError
+    reset:list-not-cleared-between-turns: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/adapter/run.py:270 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_a_colour_is_missing_until_the_turn_that_makes_it[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:270 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-no-land]: experiments/blood-engine/adapter/run.py:270 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/adapter/run.py:275 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/adapter/run.py:275 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_the_total_and_a_colour_are_highest_at_points_of_their_own[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_a_turn_that_ends_with_less_mana_has_its_first_point_s[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_as_much_mana_as_two_bytes_count_is_counted[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    reset:list-not-cleared-before-the-commander-s: test_mana_of_a_card_that_the_decklist_does_not_hold_does_not_count[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:turn-10-at-0: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:turn-10-at-0: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:turn-10-at-0: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:turn-past-the-array: test_more_games_than_the_list_is_made_for_are_played[mutant]: ~/.local/share/uv/python/cpython-3.13.13-macos-aarch64-none/lib/python3.13/json/decoder.py:363 JSONDecodeError
+    place:mana: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:mana: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:mana: test_a_colour_is_missing_until_the_turn_that_makes_it[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:mana: test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:mana: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:mana: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:mana: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:mana: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:a-colour: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:a-colour: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:a-colour: test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:a-colour: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:a-colour: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:a-colour: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:a-colour: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:a-colour: test_mana_of_a_card_that_the_decklist_does_not_hold_does_not_count[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:commander: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:commander: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:commander: test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:commander-s-turn: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:commander-s-turn: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:commander-s-turn: test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:commander-s-turn: test_as_much_mana_as_two_bytes_count_is_counted[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:castable: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:castable: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:castable: test_a_turn_that_ends_with_less_mana_has_its_first_point_s[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:figure: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:tapped: test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    place:tapped-turn-3-too: test_more_games_than_the_list_is_made_for_are_played[mutant]: ~/.local/share/uv/python/cpython-3.13.13-macos-aarch64-none/lib/python3.13/json/decoder.py:363 JSONDecodeError
+    place:curve-to-turn-3: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:curve-to-turn-3: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/adapter/run.py:275 ValueError
+    place:key-from-0:lists: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:lists: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:lists: test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:lists: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:lists: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:lists: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-no-land]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:lists: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:lists: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:counts: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:counts: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:counts: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-no-land]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:counts: test_a_turn_that_ends_with_less_mana_has_its_first_point_s[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:counts: test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:counts: test_as_much_mana_as_two_bytes_count_is_counted[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:key-from-0:counts: test_mana_of_a_card_that_the_decklist_does_not_hold_does_not_count[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-1-not-written: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-1-not-written: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-1-not-written: test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-1-not-written: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-1-not-written: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-1-not-written: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-no-land]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-1-not-written: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-1-not-written: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-10-not-written: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-10-not-written: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-10-not-written: test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-10-not-written: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-10-not-written: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-10-not-written: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-no-land]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-10-not-written: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/adapter/run.py:270 ValueError
+    place:turn-10-not-written: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/adapter/run.py:270 ValueError
+    colour:places-past-the-deck-s-written: test_more_games_than_the_list_is_made_for_are_played[mutant]: ~/.local/share/uv/python/cpython-3.13.13-macos-aarch64-none/lib/python3.13/json/decoder.py:363 JSONDecodeError
+    colour:none-missing: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    colour:none-missing: test_what_comes_on_turn_10_stands_there_alone[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    colour:none-missing: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    colour:none-missing: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    colour:none-missing: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:275 ValueError
+    colour:none-missing: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-no-land]: experiments/blood-engine/adapter/run.py:275 ValueError
+    colour:none-missing: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/adapter/run.py:275 ValueError
+    colour:none-missing: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/adapter/run.py:275 ValueError
+    colour:none-missing: test_a_turn_that_ends_with_less_mana_has_its_first_point_s[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    colour:none-missing: test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    colour:none-missing: test_as_much_mana_as_two_bytes_count_is_counted[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    colour:none-missing: test_mana_of_a_card_that_the_decklist_does_not_hold_does_not_count[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    figure:one-the-deck-lacks: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:265 ValueError
+    figure:one-the-deck-lacks: test_what_comes_on_turn_10_stands_there_alone[mutant]: experiments/blood-engine/adapter/run.py:265 ValueError
+    figure:one-the-deck-lacks: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/adapter/run.py:265 ValueError
+    figure:one-the-deck-lacks: test_a_colour_is_missing_until_the_turn_that_makes_it[mutant]: experiments/blood-engine/adapter/run.py:265 ValueError
+    figure:one-the-deck-lacks: test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: experiments/blood-engine/adapter/run.py:265 ValueError
+    figure:one-the-deck-lacks: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/adapter/run.py:265 ValueError
+    figure:one-the-deck-lacks: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:265 ValueError
+    figure:one-the-deck-lacks: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-no-land]: experiments/blood-engine/adapter/run.py:265 ValueError
+    figure:one-the-deck-lacks: test_the_total_and_a_colour_are_highest_at_points_of_their_own[mutant]: experiments/blood-engine/adapter/run.py:265 ValueError
+    figure:one-the-deck-lacks: test_a_turn_that_ends_with_less_mana_has_its_first_point_s[mutant]: experiments/blood-engine/adapter/run.py:265 ValueError
+    figure:one-the-deck-lacks: test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: experiments/blood-engine/adapter/run.py:265 ValueError
+    figure:one-the-deck-lacks: test_as_much_mana_as_two_bytes_count_is_counted[mutant]: experiments/blood-engine/adapter/run.py:265 ValueError
+    figure:one-the-deck-lacks: test_mana_of_a_card_that_the_decklist_does_not_hold_does_not_count[mutant]: experiments/blood-engine/adapter/run.py:265 ValueError
+    figure:more-than-the-least: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:the-last-point-s: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:the-last-point-s: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:the-last-point-s: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:the-last-point-s: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:the-last-point-s-where-it-has-less: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:the-last-point-s-where-it-has-less: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:the-last-point-s-where-it-has-less: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:the-last-point-s-where-it-has-less: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:of-a-colour-the-last-point-s: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:of-a-colour-the-last-point-s: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:of-a-colour-the-last-point-s: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:of-a-colour-the-last-point-s: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:of-a-colour-the-last-point-s-where-it-has-less: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:of-a-colour-the-last-point-s-where-it-has-less: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:of-a-colour-the-last-point-s-where-it-has-less: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    highest:of-a-colour-the-last-point-s-where-it-has-less: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/tests/test_refusals.py:93 AssertionError
+    first:commander-s-last-turn: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    first:commander-s-last-turn: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:275 ValueError
+    first:commander-s-last-turn: test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    first:commander-s-last-turn: test_as_much_mana_as_two_bytes_count_is_counted[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    first:commander-counted-on-its-first-turn-alone: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    first:commander-counted-on-its-first-turn-alone: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-lands-alone]: experiments/blood-engine/adapter/run.py:275 ValueError
+    first:commander-counted-on-its-first-turn-alone: test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    first:commander-counted-on-its-first-turn-alone: test_as_much_mana_as_two_bytes_count_is_counted[mutant]: experiments/blood-engine/adapter/run.py:275 ValueError
+    first:no-turn-written-as-0: test_numbers_counted_stand_in_the_order_met[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    first:no-turn-written-as-0: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    first:no-turn-written-as-0: test_a_colour_is_missing_until_the_turn_that_makes_it[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    first:no-turn-written-as-0: test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    first:no-turn-written-as-0: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    first:no-turn-written-as-0: test_a_hand_of_lands_alone_or_of_none_is_counted[mutant-no-land]: experiments/blood-engine/adapter/run.py:270 ValueError
+    first:no-turn-written-as-0: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/adapter/run.py:270 ValueError
+    first:no-turn-written-as-0: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/adapter/run.py:270 ValueError
+    first:no-turn-written-as-0: test_the_total_and_a_colour_are_highest_at_points_of_their_own[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    first:no-turn-written-as-0: test_a_turn_that_ends_with_less_mana_has_its_first_point_s[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    first:no-turn-written-as-0: test_mana_of_a_card_that_the_decklist_does_not_hold_does_not_count[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    order:place-for-the-number-met: test_what_comes_on_turn_10_stands_there_alone[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    order:place-for-the-number-met: test_the_last_payoff_on_turn_10_is_counted_there[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    order:place-for-the-number-met: test_a_colour_is_missing_until_the_turn_that_makes_it[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    order:place-for-the-number-met: test_a_tapped_land_drop_is_counted_on_turns_1_and_2[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    order:place-for-the-number-met: test_a_game_curves_out_on_turns_1_to_4[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    order:place-for-the-number-met: test_a_deck_s_own_figures_stand_last_as_declared[mutant-none]: experiments/blood-engine/adapter/run.py:270 ValueError
+    order:place-for-the-number-met: test_a_deck_s_own_figures_stand_last_as_declared[mutant-two-the-second-first-by-name]: experiments/blood-engine/adapter/run.py:270 ValueError
+    order:place-for-the-number-met: test_the_total_and_a_colour_are_highest_at_points_of_their_own[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    order:place-for-the-number-met: test_a_turn_that_ends_with_less_mana_has_its_first_point_s[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    order:place-for-the-number-met: test_a_turn_whose_first_point_has_no_mana_has_its_highest[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    order:place-for-the-number-met: test_as_much_mana_as_two_bytes_count_is_counted[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+    order:place-for-the-number-met: test_mana_of_a_card_that_the_decklist_does_not_hold_does_not_count[mutant]: experiments/blood-engine/adapter/run.py:270 ValueError
+exit 0
+Tue Dec 29 16:16:23 UTC 2026
+16:16  up 12 days,  7:17, 14 users, load averages: 47.50 48.03 39.38

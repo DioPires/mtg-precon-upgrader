@@ -1,0 +1,12 @@
+Command, zsh, from the repository root: ONLY=the_figures_of_the_one_before_it uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_label.py strict-1 'no edit' "a figure is given under another's name"
+Settings: 320 games; untimed; the new test of equal figures alone
+Fri Jan  1 02:07:05 UTC 2027
+ 2:07  up 14 days, 17:07, 12 users, load averages: 13.43 24.26 20.63
+no edit: SURVIVES
+      3 passed, 2287 deselected in 1.82s
+a figure is given under another's name: fails at an assertion
+      1 failed, 2287 deselected in 1.18s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_same_answers.py::test_a_binary_sends_the_figures_of_the_one_before_it[figures-1-strict-1-anvil-chorus]: AssertionError: figures, audit None: strict-1 answers otherwise than figures-1 assert False
+Exit code: 0
+Fri Jan  1 02:07:13 UTC 2027
+ 2:07  up 14 days, 17:07, 12 users, load averages: 13.47 24.09 20.59

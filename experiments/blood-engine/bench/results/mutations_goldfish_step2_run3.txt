@@ -1,0 +1,120 @@
+Command, zsh, from the repository root: python3 -B experiments/blood-engine/bench/results/goldfish_step2_scripts/python_edits.py $W/py
+Settings: $W/py: a new folder
+Wed Dec 30 12:48:00 UTC 2026
+12:48  up 13 days,  3:48, 12 users, load averages: 19.65 25.28 32.91
+0
+    PASSES:
+    no edit
+    301 passed, 33 deselected in 74.58s (0:01:14)
+1
+    fails:
+    adapter/goldfish_tables.py: 'raise refused(cost, "a cost whose total is the sum of its mana", *path)' -> 'pass'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_refused[a total that is not the sum] - Failed: DID NOT RAISE Refused
+2
+    fails:
+    adapter/goldfish_tables.py: 'for cost in costs) for kind in ("generic", *COLOURS)' -> 'for cost in costs[:1]) for kind in ("generic", *COLOURS)'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_zadas_lines_read_by_hand - AssertionError: assert ComboLine(pie..., G=0, C=0))]) == ComboLine(pie..., G=0, C=0))])
+3
+    fails:
+    adapter/goldfish_tables.py: 'return OtherLandsAtMost(lands=lands)' -> 'return OtherLandsAtMost(lands=lands + 1)'
+    ERROR experiments/blood-engine/tests/test_goldfish_schema.py - goldfish_schema.Refused: the set-up's tables: cards: 18: entry: lands=2 is not as its set-up is encoded, 3
+4
+    fails:
+    adapter/goldfish_tables.py: 'if fetch["card"] in members and not fetch["use"]["frontPermanent"]:' -> 'if False:'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[a tutor used up that its line needs] - Failed: DID NOT RAISE Refused
+5
+    fails:
+    adapter/goldfish_tables.py: 'fetches=fetches if any(fetches) else []' -> 'fetches=fetches'
+    FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_what_says_nothing_is_not_sent - AssertionError: assert {'fetches'} == set()
+6
+    fails:
+    adapter/goldfish_tables.py: 'if len(line["costs"]) != len(pieces):' -> 'if False:'
+    FAILED experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up] - assert [(Spot(path='... of range')")] == []
+7
+    fails:
+    adapter/goldfish_tables.py: 'if len(line["deliveries"]) != len(pieces):' -> 'if False:'
+    FAILED experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up] - assert [(Spot(path='... deliveries')] == []
+8
+    fails:
+    adapter/goldfish_tables.py: 'if piece not in line["deliveries"]:' -> 'if False:'
+    FAILED experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up] - assert [(Spot(path='...of the line')] == []
+9
+    fails:
+    adapter/goldfish_tables.py: '            if card not in pieces:\n' -> '            if False:\n'
+    FAILED experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up] - assert [(Spot(path='...let through')] == []
+10
+    fails:
+    adapter/goldfish_tables.py: 'if delivery["card"] in pieces:' -> 'if False:'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[a way by a piece of the line] - Failed: DID NOT RAISE Refused
+11
+    fails:
+    adapter/goldfish_tables.py: 'cost=sum_of(cost_of(delivery["use"]["useCost"], *path, "use", "useCost"), *parts)' -> 'cost=cost_of(delivery["use"]["useCost"], *path, "use", "useCost")'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_zadas_lines_read_by_hand - AssertionError: assert ComboLine(pie..., G=0, C=0))]) == ComboLine(pie..., G=0, C=0))])
+12
+    fails:
+    adapter/goldfish_tables.py: 'cast_from_hand=piece in line["castFromHand"]' -> 'cast_from_hand=False'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_zadas_lines_read_by_hand - AssertionError: assert ComboLine(pie..., G=0, C=0))]) == ComboLine(pie..., G=0, C=0))])
+13
+    fails:
+    adapter/goldfish_tables.py: 'if not card["isPermanent"] and card["targetsOnlyCreature"]' -> 'if card["targetsOnlyCreature"]'
+    FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[a permanent that is copied] - Failed: DID NOT RAISE Refused
+14
+    fails:
+    adapter/goldfish_tables.py: 'if "Creature" in card["typeLine"]]' -> 'if card["isPermanent"]]'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_zadas_lines_read_by_hand - AssertionError: assert {'Mountain'} == set()
+15
+    fails:
+    adapter/goldfish_tables.py: 'if lands := sorted(name for name in context["handOnlyPieces"]' -> 'if lands := sorted(name for name in frozenset()'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_refused[a land kept in the hand] - Failed: DID NOT RAISE Refused
+16
+    fails:
+    adapter/goldfish_tables.py: 'len(each.makes) * copies[each.card] for each in' -> 'len(each.makes) for each in'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_the_mana_of_a_decks_casts_is_bounded - Failed: DID NOT RAISE Refused
+17
+    fails:
+    adapter/goldfish_tables.py: 'sum(total([piece.cost]) + total(' -> 'sum(max(total([piece.cost]), 0) + 0 * total('
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[a line past 2^31 - 1] - Failed: DID NOT RAISE Refused
+18 PASSES: adapter/goldfish_tables.py: '+ len(line.ready) * total(' -> '+ total(' 301 passed, 33 deselected in 153.05s (0:02:33)
+19
+    fails:
+    adapter/goldfish_tables.py: 'return total(card.cost for card in tables.cards) + max(' -> 'return max('
+    FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_tables_that_no_set_up_gives[a line past 32 bits] - Failed: DID NOT RAISE Refused
+20
+    fails:
+    adapter/goldfish_tables.py: 'most += most * tokens.get(card, 0)' -> 'most += tokens.get(card, 0)'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_what_a_deck_with_combo_lines_is_refused_for[copies past 2^31 - 1] - Failed: DID NOT RAISE Refused
+21
+    fails:
+    adapter/goldfish_tables.py: 'if value or field not in silent}' -> '}'
+    FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_what_says_nothing_is_not_sent - AssertionError: assert {'combo_lines...mana_on_cast'} == set()
+22 PASSES: adapter/goldfish_schema.py: 'return all(same(keys[key], key) and same(found[key], each) for' -> 'return all(same(keys[key], key) for' 301 passed, 33 deselected in 95.60s (0:01:35)
+23
+    fails:
+    adapter/goldfish_schema.py: 'refusal.path[0] if isinstance(each, Items) and refusal.path else 0, refusal' -> '0, refusal'
+    FAILED experiments/blood-engine/tests/test_goldfish_schema.py::test_every_declared_path_refuses_every_wrong_value[the set-up] - assert [(Spot(path='...yType'"), ...] == []
+24
+    fails:
+    adapter/goldfish_wire.py: 'min(turn["comboLethal"], int(bool(tables.combo_lines)))' -> 'turn["comboLethal"]'
+    FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_an_answer_that_no_game_gives_is_refused[a combo of a deck with none] - Failed: DID NOT RAISE ValueError
+25
+    fails:
+    adapter/goldfish_wire.py: 'max(before["comboLethal"], ' -> 'max(0, '
+    FAILED experiments/blood-engine/tests/test_goldfish_wire.py::test_a_combo_that_is_ready_stays_so - Failed: DID NOT RAISE ValueError
+26
+    fails:
+    bench/goldfish_test_inventory.py: 'compare("combo line", line, COMBO_LINE)' -> 'pass'
+    FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_what_of_a_context_is_beyond_the_schema - AssertionError: assert {'combo line ...iece feeders'} == {'combo line ...iece feeders'}
+27
+    fails:
+    bench/goldfish_test_inventory.py: 'compare("tutor of an assembly line", fetch, FETCH)' -> 'pass'
+    FAILED experiments/blood-engine/tests/test_goldfish_bench.py::test_what_of_a_context_is_beyond_the_schema - AssertionError: assert {'combo line ...iece feeders'} == {'combo line ...iece feeders'}
+28
+    fails:
+    bench/goldfish_fields.py: '**of_copies(profile, context["copyEngine"])' -> '**{}'
+    FAILED experiments/blood-engine/tests/test_goldfish_tables.py::test_the_tables_alone_give_the_same_games[zada-hedron-grinder] - AssertionError: a game reads 'targetsOnlyCreature', which the tables do not hold
+29 PASSES: bench/goldfish_fields.py: 'use=closed(USE, each["use"])) for each in tutors]' -> 'use=each["use"]) for each in tutors]' 301 passed, 33 deselected in 89.46s (0:01:29)
+30 PASSES: bench/goldfish_fields.py: 'if tables.combo_lines:\n' -> 'if False:\n' 301 passed, 33 deselected in 51.76s
+30 edits, 4 of them survive
+Exit code: 0
+Wed Dec 30 13:26:01 UTC 2026
+13:26  up 13 days,  4:26, 11 users, load averages: 13.87 24.05 26.87

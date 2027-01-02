@@ -1,0 +1,222 @@
+Command, zsh, from the repository root: uv run --with pytest python -m pytest --no-header -v -s -k '[records' experiments/blood-engine/tests/{test_refusals.py,test_numbered_cards.py,test_storage_between_games.py,test_paying.py,test_record_arrays.py,test_shadow.py,test_seeded.py,test_wire.py,test_stages.py}
+Settings: BLOOD_PARITY_GAMES is not set (100,000 games a deck); binary records sha1 5ba75ad1986f2f221e198b71cdb1a279a6668eba
+Tue Dec 29 15:35:04 UTC 2026
+15:35  up 12 days,  6:35, 14 users, load averages: 33.00 20.04 18.92
+============================= test session starts ==============================
+collecting ... collected 1355 items / 1151 deselected / 204 selected
+
+experiments/blood-engine/tests/test_refusals.py::test_a_card_that_no_game_draws_refuses_nothing[records-an-unpriced-spell] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_card_that_no_game_draws_refuses_nothing[records-a-blank-mana-card] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_an_unpriced_card_only_in_a_later_point_s_hand_refuses_nothing_once_the_first_pays[records] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_card[records-] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_card[records-  ] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_card[records-None] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_of_a_spell_is_passed_over[records-] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_of_a_spell_is_passed_over[records-  ] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_of_a_spell_is_passed_over[records-None] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_creature_and_a_payoff[records-a-mana-creature] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_cost_refuses_a_mana_creature_and_a_payoff[records-a-payoff] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_search_passed_over_as_a_spell_is_refused_once_it_is_to_be_cast[records] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_an_unpriced_cost_on_an_ordinary_land_is_not_read[records] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_an_unpriced_cost_on_a_castable_land_is_read_once_a_game_holds_it[records] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_rock_s_cost_in_the_card_data_is_not_read[records] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_rock_s_unpriced_cost_in_the_declaration_is_refused_before_any_chunk[records] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_unpriced_cards_in_a_hand_the_first_drawn_is_named[records-Swords to Plowshares-Path to Exile-{2/W}] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_unpriced_cards_in_a_hand_the_first_drawn_is_named[records-Path to Exile-Swords to Plowshares-{S}] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_blank_mana_card_is_named_before_an_unpriced_spell[records] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_faults_found_before_the_first_game[records-two-lands-with-no-entry-the-first-by-name] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_faults_found_before_the_first_game[records-two-cards-with-no-type-line-the-first-in-the-decklist] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_of_two_faults_found_before_the_first_game[records-a-land-with-no-entry-before-a-card-with-no-type-line] PASSED
+experiments/blood-engine/tests/test_refusals.py::test_a_refusal_in_the_second_chunk_leaves_no_output[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_lands_of_one_rank_the_last_by_name_is_played[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_lands_of_one_rank_the_first_by_name_is_bottomed[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_mana_creatures_of_one_cost_the_first_by_name_is_cast[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_lands_as_good_a_search_finds_the_nearest_to_the_bottom[records-the-last-by-name] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_lands_as_good_a_search_finds_the_nearest_to_the_bottom[records-the-first-by-name] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_spells_of_one_mana_value_the_first_in_the_hand_is_bottomed[records-held0-castable0] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_of_two_spells_of_one_mana_value_the_first_in_the_hand_is_bottomed[records-held1-castable1] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_rocks_are_cast_in_the_declaration_s_order[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_searches_are_cast_in_the_declaration_s_order[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_payoffs_are_cast_as_they_stand_in_the_hand[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_a_mana_card_whose_cost_was_read_is_still_no_spell[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_a_search_takes_the_copy_nearest_to_the_bottom[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_the_land_drop_takes_the_first_copy_in_the_hand[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_two_copies_are_one_card[records-Expedite-ready0] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_two_copies_are_one_card[records-Crimson Wisps-ready1] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_a_card_that_the_decklist_does_not_hold_changes_nothing[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_a_decklist_of_as_many_names_as_a_byte_has_values_is_played[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_a_name_that_only_the_card_data_hold_does_not_count[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_a_decklist_of_one_name_more_is_refused[records] PASSED
+experiments/blood-engine/tests/test_numbered_cards.py::test_too_many_names_are_refused_after_every_fault_that_python_names[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_the_lands_rocks_and_hand_of_a_game_do_not_stay[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_the_mana_creatures_of_a_game_do_not_stay[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_the_payoffs_and_the_commander_cast_in_a_game_do_not_stay[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_search_finds_nothing_in_the_library_of_the_game_before[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_search_weighs_the_lands_out_in_its_own_game[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_search_finds_a_land_of_its_own_library[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_search_adds_its_own_lands_mana_alone[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_search_adds_the_mana_of_each_land_it_puts_out[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_the_land_drop_is_a_land_still_in_the_hand[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_payoff_is_cast_from_the_hand_of_its_own_game[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_turn_is_read_at_its_own_points[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_turn_pays_from_its_own_last_point[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_point_holds_what_is_left_and_then_what_was_made[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_land_found_tapped_adds_no_mana_that_turn[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven[records-spells] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven[records-lands] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven[records-lands-before-a-rock] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_mulligan_bottoms_a_card_of_its_own_seven[records-other-sources] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_a_mulliganed_seven_does_not_stay_in_the_hand[records] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_long_games_and_short_ones_in_turn[records-anvil-chorus] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_long_games_and_short_ones_in_turn[records-zada-hedron-grinder] PASSED
+experiments/blood-engine/tests/test_storage_between_games.py::test_long_games_and_short_ones_in_turn[records-broodfire-hatchery] PASSED
+experiments/blood-engine/tests/test_paying.py::test_coloured_symbols_are_paid_scarcest_first[records-from-the-source-of-the-fewest-colours] PASSED
+experiments/blood-engine/tests/test_paying.py::test_coloured_symbols_are_paid_scarcest_first[records-the-scarcest-colour-first] PASSED
+experiments/blood-engine/tests/test_paying.py::test_coloured_symbols_are_paid_scarcest_first[records-scarce-for-what-it-needs] PASSED
+experiments/blood-engine/tests/test_paying.py::test_coloured_symbols_are_paid_scarcest_first[records-scarce-for-what-it-still-needs] PASSED
+experiments/blood-engine/tests/test_paying.py::test_coloured_symbols_are_paid_scarcest_first[records-too-few-mana] PASSED
+experiments/blood-engine/tests/test_paying.py::test_coloured_symbols_are_paid_scarcest_first[records-too-few-of-a-colour] PASSED
+experiments/blood-engine/tests/test_paying.py::test_of_two_colours_as_scarce_the_first_is_paid_first[records] PASSED
+experiments/blood-engine/tests/test_paying.py::test_of_two_sources_as_good_the_first_pays[records] PASSED
+experiments/blood-engine/tests/test_paying.py::test_the_mana_that_pays_leaves_the_others_as_they_stood[records] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[records-its-second-colour] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[records-neither-colour] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[records-in-the-order-printed] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[records-in-the-order-printed-a-known-limit] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[records-from-the-source-of-the-fewest-colours] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[records-after-the-coloured-symbols] PASSED
+experiments/blood-engine/tests/test_paying.py::test_hybrid_symbols_are_paid_after_the_coloured_ones[records-counted-in-what-a-cost-takes] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[records-colourless-first] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[records-one-colour-before-two] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[records-two-colours-before-three] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[records-of-one-colour-in-the-order-of-the-colours] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[records-among-equals-as-they-stand] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[records-among-equals-in-a-long-pool] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[records-as-many-as-the-cost-says] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[records-after-the-symbols] PASSED
+experiments/blood-engine/tests/test_paying.py::test_generic_takes_the_mana_that_does_least[records-none] PASSED
+experiments/blood-engine/tests/test_paying.py::test_what_is_left_stands_in_the_order_generic_takes_it[records] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_rock_s_mana_stands_after_what_its_cost_leaves[records] PASSED
+experiments/blood-engine/tests/test_paying.py::test_what_a_search_leaves_is_kept_while_it_finds_its_land[records] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_cost_of_no_mana_is_paid_from_an_empty_pool[records] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_phyrexian_symbol_takes_no_mana[records] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next[records-nothing-taken] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_spell_that_cannot_be_paid_leaves_the_pool_to_the_next[records-nothing-left-over] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_card_that_cannot_be_paid_leaves_the_pool_to_the_next[records-{W}{R}-1] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_card_that_cannot_be_paid_leaves_the_pool_to_the_next[records-{R}{R}-0] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells[records-{W}{R}-1] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_commander_that_cannot_be_paid_leaves_the_pool_to_the_spells[records-{R}{R}-0] PASSED
+experiments/blood-engine/tests/test_paying.py::test_a_hand_is_priced_whole_before_its_first_spell_is_paid[records] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_an_answer_has_stage_1_s_bytes[records-anvil-chorus-chunk] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_an_answer_has_stage_1_s_bytes[records-anvil-chorus-per_game] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_an_answer_has_stage_1_s_bytes[records-zada-hedron-grinder-chunk] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_an_answer_has_stage_1_s_bytes[records-zada-hedron-grinder-per_game] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_an_answer_has_stage_1_s_bytes[records-broodfire-hatchery-chunk] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_an_answer_has_stage_1_s_bytes[records-broodfire-hatchery-per_game] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_numbers_counted_stand_in_the_order_met[records] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_a_chunk_of_no_games_has_every_key[records] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_what_comes_on_turn_10_stands_there_alone[records] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_the_last_payoff_on_turn_10_is_counted_there[records] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_a_colour_is_missing_until_the_turn_that_makes_it[records] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_a_tapped_land_drop_is_counted_on_turns_1_and_2[records] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_a_game_curves_out_on_turns_1_to_4[records] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_a_hand_of_lands_alone_or_of_none_is_counted[records-hand0-7-0] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_a_hand_of_lands_alone_or_of_none_is_counted[records-hand1-0-2] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_a_deck_s_own_figures_stand_last_as_declared[records-none] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_a_deck_s_own_figures_stand_last_as_declared[records-two-the-second-first-by-name] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_the_total_and_a_colour_are_highest_at_points_of_their_own[records] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_a_game_s_figures_do_not_stay_for_the_next_nor_a_chunk_s[records] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_more_games_than_the_list_is_made_for_are_played[records] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_a_chunk_that_says_more_games_than_memory_holds_ends_with_its_deals[records] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_as_much_mana_as_two_bytes_count_is_counted[records] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_more_mana_than_two_bytes_count_is_refused[records-one-more] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_more_mana_than_two_bytes_count_is_refused[records-every-copy-counts] PASSED
+experiments/blood-engine/tests/test_record_arrays.py::test_mana_of_a_card_that_the_decklist_does_not_hold_does_not_count[records] PASSED
+experiments/blood-engine/tests/test_shadow.py::test_blood_agrees_with_every_run_of_the_deck_s_tests[records-anvil-chorus] 
+records, anvil-chorus: 38 tests, 47 runs replayed: 41 records, 6 refusals
+PASSED
+experiments/blood-engine/tests/test_shadow.py::test_blood_agrees_with_every_run_of_the_deck_s_tests[records-zada-hedron-grinder] 
+records, zada-hedron-grinder: 26 tests, 104 runs replayed: 103 records, 1 refusals
+PASSED
+experiments/blood-engine/tests/test_shadow.py::test_blood_agrees_with_every_run_of_the_deck_s_tests[records-broodfire-hatchery] 
+records, broodfire-hatchery: 25 tests, 31 runs replayed: 30 records, 1 refusals
+PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_s_answer_is_read_in_python_s_shape[records] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[records-unknown-field] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[records-unknown-field-of-a-land] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[records-unknown-field-of-an-entry-rule] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[records-unknown-field-of-a-card] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[records-missing-field] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[records-missing-field-of-a-land] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[records-card-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[records-position-out-of-range] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[records-position-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[records-position-left-out] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[records-deal-left-unused] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[records-deal-missing] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses[records-card-without-an-entry] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-lands-colourless-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-lands-white-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-lands-in-the-second-mana] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-lands-colourless-or-white] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-lands-red-or-colourless] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-lands-a-colour-outside-the-deck-s] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-lands-one-of-two-outside-the-deck-s] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-lands-nothing] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-lands-blanks] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-rocks-colourless-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-rocks-white-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-rocks-in-the-second-mana] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-rocks-colourless-or-white] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-rocks-red-or-colourless] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-rocks-a-colour-outside-the-deck-s] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-rocks-one-of-two-outside-the-deck-s] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-rocks-nothing] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-rocks-blanks] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-creatures-colourless-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-creatures-white-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-creatures-in-the-second-mana] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-creatures-colourless-or-white] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-creatures-red-or-colourless] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-creatures-a-colour-outside-the-deck-s] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-creatures-one-of-two-outside-the-deck-s] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-creatures-nothing] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_what_is_no_mana_of_the_deck[records-creatures-blanks] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_land_of_more_than_one_mana[records-W R] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_land_of_more_than_one_mana[records-C C C] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[records-white-twice] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[records-red-twice-in-a-row] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[records-in-another-order] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_colours_that_are_no_list_in_order[records-none] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-commander-nothing] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-commander-no-braces] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-commander-a-blank-between] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-commander-a-brace-left-open] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-commander-two-halves] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-commander-two-halves-in-a-symbol] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-commander-x] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-commander-a-hybrid-of-other-colours] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-rock-nothing] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-rock-no-braces] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-rock-a-blank-between] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-rock-a-brace-left-open] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-rock-two-halves] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-rock-two-halves-in-a-symbol] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-rock-x] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_declared_cost_that_is_none_of_the_deck_s[records-rock-a-hybrid-of-other-colours] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[records-w_by_turn] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[records-zero_r_by_turn] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[records-mana_by_turn] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[records-hand_land_counts] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[records-mulligan_attempts] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[records-commander_castable_turn] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[records-commander_by_turn] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[records-castable_spell_by_turn] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[records-curve_out_games] PASSED
+experiments/blood-engine/tests/test_wire.py::test_the_binary_refuses_a_figure_named_as_a_key_of_every_record[records-tapped_land_turns] PASSED
+experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[records] PASSED
+
+===================== 204 passed, 1151 deselected in 4.46s =====================
+exit 0
+Tue Dec 29 15:35:09 UTC 2026
+15:35  up 12 days,  6:35, 14 users, load averages: 31.16 19.87 18.87

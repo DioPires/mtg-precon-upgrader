@@ -1,0 +1,11 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step3_scripts/mutate.py 1 484
+Settings: the one that run 3 could not build, in today's words; machine paths masked
+Thu Dec 31 06:10:05 UTC 2026
+ 6:10  up 13 days, 21:10, 12 users, load averages: 3.53 3.76 4.55
+239 edits of the steps before, 245 of this one
+484 fails at an assertion: game.blood: '    game.draw()\n    game.play_land(tables, turn)?\n' -> '    game.play_land(tables, turn)?\n    game.draw()\n'
+    ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[broodfire-2-anvil-chorus]: AssertionError: chunk 0, game 0 assert Game(shuffles..._compared=0))) == Game(shuffles..._compared=0))) Omitting 2 identical items, use -vv to show Differing attributes: ['turns', 'work'] Drill down into differing at
+{'fails': 1, 'HARNESS': 0, 'RAISES': 0, 'INVALID': 0, 'SURVIVES': 0} of 1 with the control, where it ran
+Exit code: 0
+Thu Dec 31 06:10:12 UTC 2026
+ 6:10  up 13 days, 21:10, 12 users, load averages: 3.57 3.77 4.55

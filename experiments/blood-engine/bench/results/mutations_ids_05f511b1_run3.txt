@@ -1,0 +1,103 @@
+Command, from the repository root, the three scripts below in one scratch folder: uv run python FOLDER/mutate.py . tables-number-the-card-data-too count-names-of-the-card-data card-beside-the-decklist-refused land-drop-takes-last-copy search-takes-last-copy
+Settings: each mutant is a copy of engine-1b/ (the source of 05f511b1) with the change that the script lists, listed under a label of its own in the test process alone; one named test, -x, parity at 320 games a deck (BLOOD_PARITY_GAMES=320). One new edit, the first, and the four of run 2 whose tests changed since.
+--- b.sh
+#!/bin/zsh
+# b.sh check|lint|build ...
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+exec $HOME/.blood/bin/blood "$@"
+--- mutplug.py
+import os, sys, hashlib
+from pathlib import Path
+sys.path.insert(0, os.environ["MUT_EXP"] + "/adapter")
+import run
+b = Path(os.environ["MUT_BIN"])
+src = run.STAGES["ids"]
+run.STAGES.clear()
+run.STAGES["mutant"] = run.Stage("scratch", src.folder, src.flags, b, hashlib.sha1(b.read_bytes()).hexdigest())
+--- mutate.py
+"""python mutate.py REPO [name...]: each mutation in a scratch copy, one named test."""
+import json, os, re, shutil, subprocess, sys
+from pathlib import Path
+S = Path(__file__).parent; REPO = Path(sys.argv[1]).resolve(); EXP = REPO / "experiments/blood-engine"; SRC = EXP / "engine-1b"
+T = "experiments/blood-engine/tests/"
+IDS, PAR, REF, WIRE = T+"test_numbered_cards.py", T+"test_parity.py::test_blood_plays_the_same_games", T+"test_refusals.py", T+"test_wire.py"
+TABLES = ["land_set", "mulligan_sources", "payoffs", "lands", "rocks", "searches", "creatures", "entry_types", "finds", "makes", "rock_costs", "cmc", "mana_cost"]
+SHIFT = '''
+pub fn Names.shifted<T>(names: Names, read: str -> T) -> Table<T> {
+    let all: Vec<str> = [n.clone() for n in names.names.values_view()]
+    let rows: Vec<T> = []
+    for i in 0..all.len() { rows.push(read(all[(i + 1) % all.len()])) }
+    Table { rows: std.arena.Arena.from_vec(move rows) }
+}
+'''
+# The order sites and the tables of engine-1b/. Left out: `found.contains(card)` in `find` dropped gives the same
+# records, since the first of the best is taken; it only makes the search shorter.
+M = {
+ "land-tie-first-by-name": ("game.blood", "if (rank, in_hand[place]) > (highest, land)", "if rank > highest || rank == highest && in_hand[place] < land", IDS+"::test_of_two_lands_of_one_rank_the_last_by_name_is_played"),
+ "land-tie-by-hand": ("game.blood", "if (rank, in_hand[place]) > (highest, land)", "if rank > highest", IDS+"::test_of_two_lands_of_one_rank_the_last_by_name_is_played"),
+ "creature-tie-by-hand": ("game.blood", "    keyed.sort()\n", "    keyed.sort_by { a, b => a.0.cmp(b.0) }\n", IDS+"::test_of_two_mana_creatures_of_one_cost_the_first_by_name_is_cast"),
+ "bottom-tie-by-hand": ("engine.blood", "        ranked.sort()\n", "        ranked.sort_by { a, b => a.0.cmp(b.0) }\n", IDS+"::test_of_two_lands_of_one_rank_the_first_by_name_is_bottomed"),
+ "ids-in-decklist-order:land": ("ids.blood", "    sorted.sort()\n", "", IDS+"::test_of_two_lands_of_one_rank_the_last_by_name_is_played"),
+ "ids-in-decklist-order:bottom": ("ids.blood", "    sorted.sort()\n", "", IDS+"::test_of_two_lands_of_one_rank_the_first_by_name_is_bottomed"),
+ "ids-in-decklist-order:creature": ("ids.blood", "    sorted.sort()\n", "", IDS+"::test_of_two_mana_creatures_of_one_cost_the_first_by_name_is_cast"),
+ "ids-in-decklist-order:parity": ("ids.blood", "    sorted.sort()\n", "", PAR),
+ "rocks-by-id": ("tables.blood", "    cards\n}\n", "    cards.sort()\n    cards\n}\n", IDS+"::test_rocks_are_cast_in_the_declaration_s_order"),
+ "searches-by-id": ("tables.blood", "    cards\n}\n", "    cards.sort()\n    cards\n}\n", IDS+"::test_searches_are_cast_in_the_declaration_s_order"),
+ "find-by-id": ("game.blood", "    let out: u64 = 0\n    for mana in game.mana_out", "    found.sort()\n    let out: u64 = 0\n    for mana in game.mana_out", IDS+"::test_of_two_lands_as_good_a_search_finds_the_nearest_to_the_bottom"),
+ "find-last-of-highest": ("game.blood", "if worth > most {", "if worth >= most {", IDS+"::test_of_two_lands_as_good_a_search_finds_the_nearest_to_the_bottom"),
+ "bottom-spells-tie-by-id": ("engine.blood", "    keyed.sort_by { a, b => b.0.cmp(a.0) }\n", "    keyed.sort_by { a, b => if b.0 == a.0 { a.1.cmp(b.1) } else { b.0.cmp(a.0) } }\n", IDS+"::test_of_two_spells_of_one_mana_value_the_first_in_the_hand_is_bottomed"),
+ "castable-by-id": ("engine.blood", "        for card in point.hand {\n", "        let sorted_hand = point.hand.clone()\n        sorted_hand.sort()\n        for card in sorted_hand {\n", REF+"::test_of_two_unpriced_cards_in_a_hand_the_first_drawn_is_named"),
+ "payoffs-by-id": ("game.blood", "    for card in game.hand.clone() {\n", "    let by_id = game.hand.clone()\n    by_id.sort()\n    for card in by_id {\n", IDS+"::test_payoffs_are_cast_as_they_stand_in_the_hand"),
+ "ids-before-type-lines": ("engine.blood", "    check_type_lines(decklist, metadata)?\n    let names = mana.ids.Names.of(decklist)?\n", "    let names = mana.ids.Names.of(decklist)?\n    check_type_lines(decklist, metadata)?\n", IDS+"::test_too_many_names_are_refused_after_every_fault_that_python_names"),
+ "most-255": ("ids.blood", "const MOST: u64 = 256", "const MOST: u64 = 255", IDS+"::test_a_decklist_of_as_many_names_as_a_byte_has_values_is_played"),
+ "most-257": ("ids.blood", "const MOST: u64 = 256", "const MOST: u64 = 257", IDS+"::test_a_decklist_of_one_name_more_is_refused"),
+ "count-copies": ("ids.blood", "if distinct.len() > MOST", "if decklist.len() > MOST", IDS+"::test_a_decklist_of_as_many_names_as_a_byte_has_values_is_played"),
+ "a-copy-its-own-id": ("ids.blood", [("    let sorted = distinct.items()\n", "    let sorted = decklist.clone()\n"),
+     ("    [mana.at(names.ids, name).to_owned() for name in decklist]\n",
+      "    let out: Vec<CardId> = []\n    let used: Set<CardId> = Set.new()\n    for name in decklist {\n        for id in names.names.ids() {\n            if names.names.at_view(id) == name && !used.contains(id) {\n                used.insert(id)\n                out.push(id)\n                break\n            }\n        }\n    }\n    out\n")],
+      None, IDS+"::test_two_copies_are_one_card"),
+ "one-memo": ("cards.blood", None, None, REF+"::test_a_search_passed_over_as_a_spell_is_refused_once_it_is_to_be_cast"),
+ "one-memo-of-the-mana-card": ("cards.blood", "    if cards.spells.at(card).is_none() {\n", "    if cards.printed.at(card) is .Some(cost) {\n        let known = cost.clone()\n        cards.spells.set(card, .Some(.Some(known)))\n    }\n    if cards.spells.at(card).is_none() {\n", IDS+"::test_a_mana_card_whose_cost_was_read_is_still_no_spell"),
+ "search-takes-last-copy": ("game.blood", "    let place = cards.index_of(card) ?? cards.len()\n    assert place < cards.len()\n", "    let place = cards.len()\n    for i in 0..cards.len() { if cards[i] == card { place = i } }\n    assert place < cards.len()\n", IDS+"::test_a_search_takes_the_copy_nearest_to_the_bottom"),
+ "land-drop-takes-last-copy": ("game.blood", "    .Some(game.hand.index_of(land) ?? game.hand.len())\n", "    let last: u64 = 0\n    for i in 0..game.hand.len() { if game.hand[i] == land { last = i } }\n    .Some(last)\n", IDS+"::test_the_land_drop_takes_the_first_copy_in_the_hand"),
+ "count-names-of-the-card-data": ("engine.blood", "    let names = mana.ids.Names.of(decklist)?\n", "    let counted = decklist.clone()\n    for name in metadata.keys_view() { counted.push(name.clone()) }\n    let names = mana.ids.Names.of(counted)?\n", IDS+"::test_a_name_that_only_the_card_data_hold_does_not_count"),
+ "card-beside-the-decklist-refused": ("engine.blood", "    let names = mana.ids.Names.of(decklist)?\n", "    for name in metadata.keys_view() {\n        if !decklist.contains(name) { fail Refusal { message: \"$name: not in the decklist\" } }\n    }\n    let names = mana.ids.Names.of(decklist)?\n", IDS+"::test_a_card_that_the_decklist_does_not_hold_changes_nothing"),
+ "tables-number-the-card-data-too": ("engine.blood", [("    let names = mana.ids.Names.of(decklist)?\n", "    let counted = decklist.clone()\n    for name in metadata.keys_view() { counted.push(name.clone()) }\n    let names = mana.ids.Names.of(counted)?\n"),
+     ("    let numbered = tables.names.numbered(decklist)\n", "    let numbered = mana.ids.Names.of(decklist)?.numbered(decklist)\n")],
+      None, IDS+"::test_a_card_that_the_decklist_does_not_hold_changes_nothing"),
+ "numbered-off-by-one": ("ids.blood", "    [mana.at(names.ids, name).to_owned() for name in decklist]\n", "    let all = names.names.ids()\n    [all[(std.arena.Ordinal.index(mana.at(names.ids, name).to_owned()) + 1) % all.len()] for name in decklist]\n", PAR),
+}
+for t in TABLES: M["shift:"+t] = ("tables.blood", f"        {t}: names.table {{", f"        {t}: names.shifted {{", PAR)
+names = sys.argv[2:] or list(M)
+for name in names:
+    file, old, new, test = M[name]
+    d = S/"mut"/re.sub(r"[^a-z0-9-]", "_", name); shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(SRC, d, ignore=shutil.ignore_patterns("build"))
+    t = (d/file).read_text()
+    if name == "one-memo":
+        # a cost read as a spell is what the mana card's reader then takes for its own
+        pairs = [("    if cards.printed.at(card).is_none() {\n", "    if cards.spells.at(card) is .Some(_) {\n        cards.printed.set(card, .Some(cost_of(deck.parse_mana_cost(tables.mana_cost.at(card))?)))\n    }\n    if cards.printed.at(card).is_none() {\n")]
+    else: pairs = old if isinstance(old, list) else [(old, new)]
+    for a, b in pairs:
+        assert t.count(a) == 1, (name, t.count(a)); t = t.replace(a, b)
+    (d/file).write_text(t)
+    if name.startswith("shift:"): (d/"ids.blood").write_text((d/"ids.blood").read_text()+SHIFT)
+    b = subprocess.run([str(S/"b.sh"), "build", "-o", str(d/"mana-engine")], cwd=d, capture_output=True, text=True)
+    if b.returncode: print(name, "BUILD FAILED", b.stdout[-900:], b.stderr[-900:]); continue
+    env = {**os.environ, "MUT_EXP": str(EXP), "MUT_BIN": str(d/"mana-engine"), "PYTHONPATH": str(S), "BLOOD_PARITY_GAMES": "320"}
+    try: r = subprocess.run(["uv","run","--with","pytest","python","-m","pytest","-q","-x","-p","mutplug","-p","no:cacheprovider",test], cwd=REPO, capture_output=True, text=True, env=env, timeout=120)
+    except subprocess.TimeoutExpired: print(name, "TIMEOUT"); continue
+    lines = r.stdout.splitlines()
+    err = [l for l in lines if l.startswith("E ")][:2]
+    print(f"{name:32} {'SURVIVED' if r.returncode==0 else 'caught'} {test.rsplit('/',1)[1]} | {lines[-1] if lines else r.stderr[-200:]} | {' / '.join(e[:130] for e in err)}", flush=True)
+--- output
+Tue Dec 29 11:57:56 UTC 2026
+11:57  up 12 days,  2:58, 14 users, load averages: 21.80 21.96 29.62
+tables-number-the-card-data-too  caught test_numbered_cards.py::test_a_card_that_the_decklist_does_not_hold_changes_nothing | 1 failed in 0.22s | E           run.BloodError: exit 2: no deal is left for a game: 1 are given
+count-names-of-the-card-data     caught test_numbered_cards.py::test_a_name_that_only_the_card_data_hold_does_not_count | 1 failed in 0.19s | E           run.BloodError: exit 2: the decklist holds 257 different names: this engine tells 256 cards apart
+card-beside-the-decklist-refused caught test_numbered_cards.py::test_a_card_that_the_decklist_does_not_hold_changes_nothing | 1 failed in 0.18s | E           run.BloodError: exit 2: Archaeomancer's Map: not in the decklist
+land-drop-takes-last-copy        caught test_numbered_cards.py::test_the_land_drop_takes_the_first_copy_in_the_hand | 1 failed in 0.18s | E       AssertionError: assert {'{2/W}'} == {'{S}'} / E         
+search-takes-last-copy           caught test_numbered_cards.py::test_a_search_takes_the_copy_nearest_to_the_bottom | 1 failed in 0.18s | E               AssertionError: assert not {'mana_by_turn': ({1: [1], 2: [2], 3: [4], 4: [4], ...}, {1: [1], 2: [2], 3: [3], 4: [3 / E                +  where {'mana_by_turn': ({1: [1], 2: [2], 3: [4], 4: [4], ...}, {1: [1], 2: [2], 3: [3], 4: [3], ...}), 'g_by_t
+exit 0
+Tue Dec 29 11:58:03 UTC 2026
+11:58  up 12 days,  2:58, 14 users, load averages: 22.14 22.03 29.60

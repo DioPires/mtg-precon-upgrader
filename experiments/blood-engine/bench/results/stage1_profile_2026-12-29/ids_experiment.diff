@@ -1,0 +1,389 @@
+--- base/cards.blood	2026-12-29 01:14:51
++++ ids/cards.blood	2026-12-29 01:27:44
+@@ -11,10 +11,31 @@
+     priv may_be: Map<str, Map<u64, u64>>
+     priv printed: Map<str, Cost>
+     priv spells: Map<str, Option<Cost>>
++    /// The decklist's distinct names; a card in the library or the hand is its place here.
++    pub names: Vec<str>
++    pub ids: Map<str, u8>
++    /// By card: whether it is a land, and `spells` once read.
++    pub is_land: Vec<bool>
++    priv known: Vec<bool>
++    pub spell_of: Vec<Option<Cost>>
+ }
+ 
+-pub fn Cards.new(move land_set: Set<str>) -> Cards {
+-    Cards { land_set, may_be: Map.new(), printed: Map.new(), spells: Map.new() }
++pub fn Cards.new(move land_set: Set<str>, decklist: Vec<str>) -> Cards {
++    let names: Vec<str> = []
++    let ids: Map<str, u8> = Map.new()
++    let is_land: Vec<bool> = []
++    let known: Vec<bool> = []
++    let spell_of: Vec<Option<Cost>> = []
++    for name in decklist {
++        if !ids.contains(name) {
++            ids.insert(name.clone(), names.len().to_u8())
++            is_land.push(land_set.contains(name))
++            names.push(name.clone())
++            known.push(false)
++            spell_of.push(.None)
++        }
++    }
++    Cards { land_set, may_be: Map.new(), printed: Map.new(), spells: Map.new(), names, ids, is_land, known, spell_of }
+ }
+ 
+ /// What a card of this cost takes; no deck of this port has a discounted kind.
+@@ -67,6 +88,16 @@
+     at(cards.spells, name)
+ }
+ 
++/// Reads `spell` into `spell_of` the first time a hand holds the card.
++pub fn Cards.read_spell(mut cards: Cards, deck: ManaDeck, metadata: Map<str, mana.wire.Card>, card: u8) fails { Refusal } {
++    if !cards.known[card.to_u64()] {
++        let name = cards.names[card.to_u64()].clone()
++        let spell = cards.spell(deck, metadata, name)?.to_owned()
++        cards.spell_of[card.to_u64()] = spell
++        cards.known[card.to_u64()] = true
++    }
++}
++
+ /// The value under a name the table holds; a name it lacks stops the program.
+ pub fn at<V>(table: Map<str, V>, name: str) -> view V from { table } {
+     let values: [V] = table.values_view()
+--- base/deals.blood	2026-12-29 01:14:51
++++ ids/deals.blood	2026-12-29 01:27:44
+@@ -23,7 +23,7 @@
+ }
+ 
+ /// The next library: `Game.__init__`'s copy of the decklist, shuffled.
+-pub fn Dealer.deal(mut dealer: Dealer, decklist: Vec<str>) -> Vec<str> fails { Refusal } {
++pub fn Dealer.deal(mut dealer: Dealer, decklist: Vec<u8>) -> Vec<u8> fails { Refusal } {
+     let next = dealer.dealt
+     dealer.dealt += 1
+     if dealer.deals is .Given(orders) {
+@@ -31,7 +31,7 @@
+             fail Refusal { message: "no deal is left for a game: ${orders.len()} are given" }
+         }
+         check_order(order, next, decklist.len())?
+-        return [decklist[position].clone() for position in order]
++        return [decklist[position] for position in order]
+     }
+     let library = decklist.clone()
+     if dealer.deals is .Seeded(seeded) {
+--- base/engine.blood	2026-12-29 01:14:51
++++ ids/engine.blood	2026-12-29 01:27:44
+@@ -284,20 +284,20 @@
+ 
+ /// At most one mana source (lands, and the rocks and mana creatures that
+ /// `keeps` counts), or too many lands.
+-priv fn ManaEngine.should_mulligan(engine: ManaEngine, hand: Vec<str>, land_set: Set<str>) -> bool {
++priv fn ManaEngine.should_mulligan(engine: ManaEngine, hand: Vec<u8>, cards: Cards) -> bool {
+     let sources: u64 = 0
+     for card in hand {
+-        if land_set.contains(card) || engine.mulligan_sources.contains(card) {
++        if cards.is_land[card.to_u64()] || engine.mulligan_sources.contains(cards.names[card.to_u64()]) {
+             sources += 1
+         }
+     }
+-    sources <= 1 || count_lands(hand, land_set) > engine.deck.rules.most_lands
++    sources <= 1 || count_lands(hand, cards) > engine.deck.rules.most_lands
+ }
+ 
+-pub fn count_lands(hand: Vec<str>, land_set: Set<str>) -> u64 {
++pub fn count_lands(hand: Vec<u8>, cards: Cards) -> u64 {
+     let lands: u64 = 0
+     for card in hand {
+-        if land_set.contains(card) {
++        if cards.is_land[card.to_u64()] {
+             lands += 1
+         }
+     }
+@@ -311,7 +311,8 @@
+ /// lands.
+ priv fn ManaEngine.bottom_cards(engine: ManaEngine, game: Game, metadata: Map<str, mana.wire.Card>, cards: Cards, count: u64) -> Vec<str> fails { Refusal } {
+     let spells: Vec<str> = []
+-    for card in game.hand {
++    for held in game.hand {
++        let card = cards.names[held.to_u64()]
+         if !cards.land_set.contains(card) && !engine.mulligan_sources.contains(card) {
+             spells.push(card.clone())
+         }
+@@ -320,7 +321,8 @@
+     if bottom.len() < count {
+         let ranked: Vec<(i64, str)> = []
+         let sources: Vec<str> = []
+-        for card in game.hand {
++        for held in game.hand {
++            let card = cards.names[held.to_u64()]
+             if cards.land_set.contains(card) {
+                 ranked.push((game.land_rank(engine, card)?, card.clone()))
+             } else if engine.mulligan_sources.contains(card) {
+@@ -374,15 +376,15 @@
+     assert engine.faces.is_empty()
+     assert engine.deck.commander.is_empty()
+     check_type_lines(decklist, metadata)?
+-    Cards.new(move land_set)
++    Cards.new(move land_set, decklist)
+ }
+ 
+ /// Commander mulligan: the first is free, then London.
+-priv fn ManaEngine.deal(engine: ManaEngine, decklist: Vec<str>, metadata: Map<str, mana.wire.Card>, cards: Cards, mut dealer: Dealer) -> Game fails { Refusal } {
++priv fn ManaEngine.deal(engine: ManaEngine, decklist: Vec<u8>, metadata: Map<str, mana.wire.Card>, cards: Cards, mut dealer: Dealer) -> Game fails { Refusal } {
+     let game = Game.new(decklist, mut dealer)?
+     game.draw(7)
+     let attempt: u64 = 0
+-    while engine.should_mulligan(game.hand, cards.land_set) && attempt < MAX_MULLIGANS {
++    while engine.should_mulligan(game.hand, cards) && attempt < MAX_MULLIGANS {
+         attempt += 1
+         game = Game.new(decklist, mut dealer)?
+         game.draw(7)
+@@ -390,7 +392,7 @@
+     game.mulligan_attempt = attempt
+     if attempt > 1 {
+         for name in engine.bottom_cards(game, metadata, cards, attempt - 1)? {
+-            if remove(mut game.hand, name) is .Some(card) {
++            if remove(mut game.hand, id_of(cards, name)) is .Some(card) {
+                 // Place 0 is there in any library.
+                 game.library.insert(0, move card) ?? ()
+             }
+@@ -406,14 +408,12 @@
+ /// a card with no cost is passed over.
+ priv fn castable(engine: ManaEngine, game: Game, metadata: Map<str, mana.wire.Card>, mut cards: Cards) -> bool fails { Refusal } {
+     for point in game.points {
+-        let costs: Vec<(u64, Cost)> = []
+-        for place in 0..point.hand.len() {
+-            if cards.spell(engine.deck, metadata, point.hand[place])? is .Some(cost) {
+-                costs.push((place, price(engine.deck, point.hand[place], cost, point.offs).to_owned()))
+-            }
++        assert engine.deck.discounted.is_empty()
++        for card in point.hand {
++            cards.read_spell(engine.deck, metadata, card)?
+         }
+-        for (place, cost) in costs {
+-            if cards.pay(point.hand[place], point.pool, cost).is_some() {
++        for card in point.hand {
++            if cards.spell_of[card.to_u64()] is .Some(cost) && pay(point.pool, cost).is_some() {
+                 return true
+             }
+         }
+@@ -437,11 +437,12 @@
+         let _ = engine.land(name)?
+     }
+     let cards = engine.cards_of(decklist, metadata, move land_set)?
++    let dealt: Vec<u8> = [cards.ids.get_cloned(name) ?? 255 for name in decklist]
+     let record = Record.new(engine.deck)
+     for _ in 0..num_games {
+-        let game = engine.deal(decklist, metadata, cards, mut dealer)?
++        let game = engine.deal(dealt, metadata, cards, mut dealer)?
+         count(mut record.mulligan_attempts, game.mulligan_attempt)
+-        count(mut record.hand_land_counts, count_lands(game.hand, cards.land_set))
++        count(mut record.hand_land_counts, count_lands(game.hand, cards))
+         let commander_turn: Option<u64> = .None
+         let curve_out = true
+         for t in 1..=NUM_TURNS {
+--- base/game.blood	2026-12-29 01:14:51
++++ ids/game.blood	2026-12-29 01:27:58
+@@ -8,7 +8,7 @@
+ /// after each card paid for.
+ pub struct Point {
+     pub pool: Vec<u64>
+-    pub hand: Vec<str>
++    pub hand: Vec<u8>
+     /// What each cost reducer out takes off.
+     pub offs: Vec<Cost>
+     /// The cards of the deployed kind out.
+@@ -20,8 +20,8 @@
+ /// One game's zones, from a shuffled library.
+ pub struct Game {
+     /// Drawn from the end.
+-    pub library: Vec<str>
+-    pub hand: Vec<str>
++    pub library: Vec<u8>
++    pub hand: Vec<u8>
+     pub lands: Vec<str>
+     /// Indices into `lands`.
+     pub tapped: Set<u64>
+@@ -50,7 +50,7 @@
+     pub mulligan_attempt: u64
+ }
+ 
+-pub fn Game.new(decklist: Vec<str>, mut dealer: Dealer) -> Game fails { Refusal } {
++pub fn Game.new(decklist: Vec<u8>, mut dealer: Dealer) -> Game fails { Refusal } {
+     let library = dealer.deal(decklist)?
+     Game {
+         library,
+@@ -197,9 +197,9 @@
+     game.points = []
+     game.land_played = false
+     game.land_drop = .None
+-    if game.best_land(engine, cards.land_set)? is .Some(place) {
++    if game.best_land(engine, cards)? is .Some(place) {
+         if game.hand.try_remove(place) is .Some(land) {
+-            game.play_land(engine, move land)?
++            game.play_land(engine, cards.names[land.to_u64()].clone())?
+         }
+     }
+     let made = game.pool(engine, true)
+@@ -229,8 +229,9 @@
+         }
+     }
+     assert engine.deck.deploys.is_empty()
+-    for name in game.hand.clone() {
+-        if engine.deck.payoffs.contains(name) && !game.payoffs.contains(name) {
++    for card in game.hand.clone() {
++        if engine.deck.payoffs.contains(cards.names[card.to_u64()]) && !game.payoffs.contains(cards.names[card.to_u64()]) {
++            let name = cards.names[card.to_u64()].clone()
+             let cost = cards.printed_cost(engine.deck, metadata, name)?.to_owned()
+             if game.cast(engine, mut cards, name, cost) is .Some(left) {
+                 game.payoffs.push(name.clone())
+@@ -242,26 +243,18 @@
+ 
+ /// The place in the hand of the land the turn plays: the first of the highest
+ /// `land_rank`, ties broken by name.
+-priv fn Game.best_land(game: Game, engine: ManaEngine, land_set: Set<str>) -> Option<u64> fails { Refusal } {
+-    let in_hand: Vec<view str> = []
++priv fn Game.best_land(game: Game, engine: ManaEngine, cards: Cards) -> Option<u64> fails { Refusal } {
++    let best: Option<u8> = .None
++    let highest: i64 = 0
+     for card in game.hand {
+-        if land_set.contains(card) {
+-            let name: view str = card
+-            in_hand.push(name)
+-        }
+-    }
+-    if in_hand.is_empty() {
+-        return .None
+-    }
+-    let land = in_hand[0]
+-    let highest = game.land_rank(engine, land)?
+-    for place in 1..in_hand.len() {
+-        let rank = game.land_rank(engine, in_hand[place])?
+-        if (rank, in_hand[place]) > (highest, land) {
+-            land = in_hand[place]
++        if cards.is_land[card.to_u64()] {
++            let rank = game.land_rank(engine, cards.names[card.to_u64()])?
++            if best is .Some(land) && (rank < highest || rank == highest && cards.names[card.to_u64()] <= cards.names[land.to_u64()]) { continue }
++            best = .Some(card)
+             highest = rank
+         }
+     }
++    let .Some(land) = best else { return .None }
+     .Some(game.hand.index_of(land) ?? game.hand.len())
+ }
+ 
+@@ -270,8 +263,9 @@
+ /// searches are cast.
+ priv fn Game.mana_creatures(game: Game, engine: ManaEngine, metadata: Map<str, mana.wire.Card>, mut cards: Cards) -> Vec<(u64, str)> fails { Refusal } {
+     let keyed: Vec<(u64, str)> = []
+-    for name in game.hand {
+-        if engine.deck.creatures.contains(name) {
++    for card in game.hand {
++        if engine.deck.creatures.contains(cards.names[card.to_u64()]) {
++            let name = cards.names[card.to_u64()].clone()
+             keyed.push((cards.printed_cost(engine.deck, metadata, name)?.total(), name.clone()))
+         }
+     }
+@@ -281,7 +275,8 @@
+ 
+ /// One turn's step for a card that Python's `mana_cards` yields.
+ priv fn Game.cast_mana_card(mut game: Game, engine: ManaEngine, metadata: Map<str, mana.wire.Card>, mut cards: Cards, name: str, mut searched: u64) fails { Refusal } {
+-    if !game.hand.contains(name) {
++    let .Some(card) = cards.ids.get_cloned(name) else { return }
++    if !game.hand.contains(card) {
+         return
+     }
+     if engine.deck.rocks.contains(name) {
+@@ -329,7 +324,7 @@
+     let price = price(engine.deck, name, cost, game.offs)
+     let left = cards.pay(name, game.points[game.points.len() - 1].pool, price)
+     if left.is_some() {
+-        let _ = remove(mut game.hand, name)
++        let _ = remove(mut game.hand, id_of(cards, name))
+     }
+     left
+ }
+@@ -338,22 +333,22 @@
+ priv fn Game.cast_search(mut game: Game, engine: ManaEngine, metadata: Map<str, mana.wire.Card>, mut cards: Cards, name: str) -> bool fails { Refusal } {
+     let search = at(engine.deck.searches, name)
+     let cost = cards.printed_cost(engine.deck, metadata, name)?.to_owned()
+-    if !holds_any(game.library, at(engine.of_types, search.finds)) {
++    if !holds_any(game.library, cards, at(engine.of_types, search.finds)) {
+         return false
+     }
+     let .Some(left) = game.cast(engine, mut cards, name, cost) else { return false }
+     let pool = left
+-    pool.append_move(game.search(engine, search)?)
++    pool.append_move(game.search(engine, cards, search)?)
+     game.point(engine, move pool)
+     true
+ }
+ 
+ /// Resolve a land search; returns the mana of the lands it lets us play now.
+-priv fn Game.search(mut game: Game, engine: ManaEngine, search: LandSearch) -> Vec<u64> fails { Refusal } {
++priv fn Game.search(mut game: Game, engine: ManaEngine, cards: Cards, search: LandSearch) -> Vec<u64> fails { Refusal } {
+     let made: Vec<u64> = []
+     for goes in search.goes {
+         assert !search.has_choice
+-        let .Some(found) = game.find(engine, search.finds)? else { break }
++        let .Some(found) = game.find(engine, cards, search.finds)? else { break }
+         if goes is .Tapped {
+             made.append_move(game.put_land(engine, move found, true))
+         } else if goes is .Battlefield {
+@@ -362,7 +357,7 @@
+         } else if goes is .Hand && !game.land_played {
+             made.append_move(game.play_land(engine, move found)?)
+         } else {
+-            game.hand.push(move found)
++            game.hand.push(id_of(cards, found))
+         }
+     }
+     made
+@@ -372,9 +367,10 @@
+ /// before one that would not, then the most colours the lands and rocks out do
+ /// not make, then the most colours, then the nearest to the bottom. The library
+ /// is not shuffled afterwards.
+-priv fn Game.find(mut game: Game, engine: ManaEngine, types: str) -> Option<str> fails { Refusal } {
++priv fn Game.find(mut game: Game, engine: ManaEngine, cards: Cards, types: str) -> Option<str> fails { Refusal } {
+     let found: Set<str> = Set.new()
+-    for card in game.library {
++    for held in game.library {
++        let card = cards.names[held.to_u64()]
+         if at(engine.of_types, types).contains(card) {
+             found.insert(card.clone())
+         }
+@@ -396,7 +392,8 @@
+             most = worth
+         }
+     }
+-    remove(mut game.library, names[best])
++    let _ = remove(mut game.library, id_of(cards, names[best]))
++    .Some(names[best].clone())
+ }
+ 
+ /// A land's place in `find`: untapped, new colours, colours.
+@@ -420,15 +417,20 @@
+ 
+ /// Takes the first card of this name out: Python's `list.remove`, which stops
+ /// the program too where there is none.
+-pub fn remove(mut cards: Vec<str>, name: str) -> Option<str> {
+-    let place = cards.index_of(name) ?? cards.len()
++pub fn remove(mut cards: Vec<u8>, card: u8) -> Option<u8> {
++    let place = cards.index_of(card) ?? cards.len()
+     assert place < cards.len()
+     cards.try_remove(place)
+ }
+ 
+-priv fn holds_any(library: Vec<str>, names: Set<str>) -> bool {
++/// The card of a name in the decklist.
++pub fn id_of(cards: Cards, name: str) -> u8 {
++    at(cards.ids, name)
++}
++
++priv fn holds_any(library: Vec<u8>, cards: Cards, names: Set<str>) -> bool {
+     for card in library {
+-        if names.contains(card) { return true }
++        if names.contains(cards.names[card.to_u64()]) { return true }
+     }
+     false
+ }

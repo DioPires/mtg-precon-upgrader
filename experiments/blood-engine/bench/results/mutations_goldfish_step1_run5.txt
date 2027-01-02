@@ -1,0 +1,31 @@
+Command, from the repository root: uv run --with pytest python -m pytest -q experiments/blood-engine/tests/test_goldfish_blood.py -k a_number_becomes_an_id. One line added at the end of goldfish/casts.blood at a time, not built, and taken out again.
+Tue Dec 29 22:23:45 UTC 2026
+22:23  up 12 days, 13:24, 13 users, load averages: 70.02 60.06 42.67
+
+line: fn more() -> Entries { Entries.new() }
+E       AssertionError: assert {'board', 'casts', 'ids'} == {'board', 'ids'}
+E         
+E         Extra items in the left set:
+
+line: fn more(e: mut Entries) -> PermanentId { e.entries.enter() }
+E       AssertionError: assert {'board', 'casts', 'ids'} == {'board', 'ids'}
+E         
+E         Extra items in the left set:
+
+line: fn more(n: Numbers) -> Option<CardId> { n.numbers.card(3) }
+E       AssertionError: assert {'casts', 'deals', 'tables'} == {'deals', 'tables'}
+E         
+E         Extra items in the left set:
+
+line: fn more(id: PermanentId) -> u32 { id.raw }
+E       AssertionError: assert {'casts', 'ids'} == {'ids'}
+E         
+E         Extra items in the left set:
+
+line: @derive(Ordinal) struct More { n: u32 }
+E       AssertionError: assert {'casts'} == set()
+E         
+E         Extra items in the left set:
+
+line: 
+1 passed, 208 deselected in 0.51s

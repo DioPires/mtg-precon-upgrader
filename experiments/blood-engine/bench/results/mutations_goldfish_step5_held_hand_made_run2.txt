@@ -1,0 +1,17 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_held.py 'made by hand: a fixture of the test fails' 'made by hand: another case than the one meant fails'
+Settings: what the check has to refuse: a fixture of the test that fails, and the edit 'SIGTERM is not heard' with [INT] named as the case meant, where [TERM] fails; NOT AS IT SHOULD under each and exit 1 are what is wanted; untimed; host and temporary names masked
+Sat Jan  2 01:45:59 UTC 2027
+ 1:45  up  3:04, 14 users, load averages: 6.54 6.40 6.56
+made by hand: a fixture of the test fails:
+  exit code 1; 2 errors in 0.05s; NOT AS IT SHOULD
+      E   assert False
+      E   assert False
+      ERROR tests/test_goldfish_pairs.py::test_a_run_that_is_stopped_tells_the_samples_it_had[TERM] - assert False
+      ERROR tests/test_goldfish_pairs.py::test_a_run_that_is_stopped_tells_the_samples_it_had[INT] - assert False
+made by hand: another case than the one meant fails:
+  exit code 1; 1 failed, 1 passed in 0.87s; NOT AS IT SHOULD
+      E   Failed: nobody hears the signal
+      FAILED tests/test_goldfish_pairs.py::test_a_run_that_is_stopped_tells_the_samples_it_had[TERM] - Failed: nobody hears the signal
+Exit code: 1
+Sat Jan  2 01:46:00 UTC 2027
+ 1:46  up  3:04, 14 users, load averages: 6.54 6.40 6.56

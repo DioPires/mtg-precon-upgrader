@@ -1,0 +1,32 @@
+Command, from the repository root: uv run python experiments/blood-engine/bench/recompute_memory.py experiments/blood-engine/bench/results/compare_layouts_memory_400000_records_threads_run2.json
+The figures of the memory run (run 2) made again off its kept sweeps.
+--- output
+Tue Dec 29 19:55:47 UTC 2026
+load averages: 26.27 28.05 30.70
+
+anvil-chorus: 124 samples, 1146736 readings of living processes and 21971 of ended ones, left out; the furthest fall of a living one, bytes: resident 1572864, footprint 1048672; samples whose sweeps do not say: 2
+  resident: one process 95.8 MiB; the others at least 99.0, at most 143.1; not decided by these measurements
+    against at least: change 0.9878 (0.9014 to 1.1032); control 1.0419 (0.9923 to 1.0768)
+    against at most: change 0.6774 (0.6440 to 0.7320); control 1.0057 (0.9681 to 1.0493)
+  footprint: one process 94.9 MiB; the others at least 87.7, at most 130.4; not decided by these measurements
+    against at least: change 1.1085 (1.0117 to 1.2404); control 1.0438 (0.9979 to 1.0839)
+    against at most: change 0.7358 (0.6995 to 0.7950); control 1.0061 (0.9681 to 1.0503)
+
+zada-hedron-grinder: 124 samples, 1047178 readings of living processes and 30548 of ended ones, left out; the furthest fall of a living one, bytes: resident 8585216, footprint 7651616; samples whose sweeps do not say: 2
+  resident: one process 96.0 MiB; the others at least 99.1, at most 145.0; not decided by these measurements
+    against at least: change 0.9600 (0.9109 to 1.1157); control 0.9729 (0.8757 to 1.1429)
+    against at most: change 0.6607 (0.6447 to 0.7331); control 0.9991 (0.9133 to 1.0780)
+  footprint: one process 95.1 MiB; the others at least 87.1, at most 132.0; not decided by these measurements
+    against at least: change 1.0798 (1.0169 to 1.2456); control 0.9660 (0.8714 to 1.1476)
+    against at most: change 0.7191 (0.6998 to 0.7953); control 0.9990 (0.9138 to 1.0786)
+
+broodfire-hatchery: 124 samples, 2193705 readings of living processes and 18958 of ended ones, left out; the furthest fall of a living one, bytes: resident 49152, footprint 49152; samples whose sweeps do not say: 0
+  resident: one process 156.1 MiB; the others at least 158.5, at most 213.4; not decided by these measurements
+    against at least: change 1.0268 (0.9326 to 1.0833); control 0.9754 (0.9476 to 1.0733)
+    against at most: change 0.7593 (0.7307 to 0.7817); control 1.0009 (0.9876 to 1.0086)
+  footprint: one process 155.3 MiB; the others at least 145.0, at most 199.9; not decided by these measurements
+    against at least: change 1.1139 (1.0076 to 1.1853); control 0.9719 (0.9421 to 1.0795)
+    against at most: change 0.8068 (0.7758 to 0.8302); control 1.0013 (0.9869 to 1.0093)
+exit 0
+Tue Dec 29 19:55:57 UTC 2026
+load averages: 30.98 28.99 31.02

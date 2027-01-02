@@ -1,0 +1,92 @@
+namespace probe2
+
+const ROUNDS: u64 = 200_000
+
+@derive(Copy, Eq, std.arena.Ordinal)
+pub struct CardId { pub at: u8 }
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    try {
+    let names: Vec<str> = ["K\u{00ed}li the Resourceful", "D\u{00e1}in, Lord of the Iron Hills", "Bofur, Reliable Guardian // Concerted Care", "Tataru Taru", "Priest of Ancient Lore", "Stoic Farmer", "Fairgrounds Warden", "Deadeye Harpooner", "Ori, Plate Stacker", "Master Skald", "Aviary Mechanic", "Stockpiling Celebrant", "Aethergeode Miner", "Iron Hills Blacksmith", "Shattered Acolyte", "Hammers of Moradin", "Mirror Entity", "Appa, Steadfast Guardian", "Airbender Ascension", "Universal Automaton", "Felidar Guardian", "Restoration Angel", "Skyclave Apparition", "Solemn Simulacrum", "Esper Sentinel", "Bennie Bracks, Zoologist", "Mondrak, Glory Dominus", "Roaming Throne", "Moonshaker Cavalry", "Deep Gnome Terramancer", "Ephemerate", "Eerie Interlude", "The Eagles Are Coming!", "Teleportation Circle", "Conjurer's Closet", "Panharmonicon", "Anointed Procession", "Cathars' Crusade", "An Unexpected Party // At the Door", "Flowering of the White Tree", "The Arkenstone // Seek the Heart", "Maskwood Nexus", "Swords to Plowshares", "Path to Exile", "Generous Gift", "Winds of Abandon", "Austere Command", "Flawless Maneuver", "Clever Concealment", "The One Ring", "Tocasia's Welcome", "Caretaker's Talent", "Enlightened Tutor", "Sol Ring", "Arcane Signet", "Pearl Medallion", "Herald's Horn", "Smothering Tithe", "Land Tax", "Archaeomancer's Map", "Plains", "Eiganjo, Seat of the Empire", "Minas Tirith", "Three Tree City", "War Room", "Windbrisk Heights", "Emeria, the Sky Ruin", "Castle Ardenvale", "Emeria's Call // Emeria, Shattered Skyclave", "Witch Enchanter // Witch-Blessed Meadow", "Razorgrass Ambush // Razorgrass Field"]
+    let n = names.len()
+    let by_name: Map<str, u64> = Map.new()
+    let by_u32: Map<u32, u64> = Map.new()
+    let dense: Vec<u64> = []
+    let typed: std.arena.Arena<CardId, u64> = std.arena.Arena.new()
+    let bits: std.BitSet = std.BitSet.new()
+    let mask: [u64; 2] = [0; 2]
+    for i in 0..n {
+        by_name.insert(names[i].clone(), i)
+        by_u32.insert(i.to_u32(), i)
+        dense.push(i)
+        let _ = typed.alloc(i)
+        if i % 3 == 0 { let _ = bits.set(i); mask[i >> 6] = mask[i >> 6] | (1 << (i & 63)) }
+    }
+    let ids: Vec<u8> = [(i * 37 % n).to_u8() for i in 0..n]
+    let asked: Vec<str> = [names[id.to_u64()].clone() for id in ids]
+    let t0 = std.perf.now_ns()
+    let a: u64 = 0
+    for _ in 0..ROUNDS { for name in asked { a += by_name.get_cloned(name) ?? 0 } }
+    let t1 = std.perf.now_ns()
+    let b: u64 = 0
+    for _ in 0..ROUNDS { for id in ids { b += by_u32.get_cloned(id.to_u32().black_box()) ?? 0 } }
+    let t2 = std.perf.now_ns()
+    let c: u64 = 0
+    for _ in 0..ROUNDS { for id in ids { c += dense[id.to_u64().black_box()] } }
+    let t3 = std.perf.now_ns()
+    let d: u64 = 0
+    for _ in 0..ROUNDS { for id in ids { if bits.get(id.to_u64().black_box()) { d += 1 } } }
+    let t4 = std.perf.now_ns()
+    let e: u64 = 0
+    for _ in 0..ROUNDS { for id in ids { let i = id.to_u64().black_box(); if (mask[i >> 6] >> (i & 63)) & 1 == 1 { e += 1 } } }
+    let t5 = std.perf.now_ns()
+    let copied: u64 = 0
+    let hand: Vec<str> = [names[i].clone() for i in 0..7]
+    for _ in 0..ROUNDS { let other = hand.clone(); copied += other.len() }
+    let t6 = std.perf.now_ns()
+    let small: Vec<u8> = [i.to_u8() for i in 0..7]
+    for _ in 0..ROUNDS { let other = small.clone(); copied += other[2].black_box().to_u64() }
+    let t7 = std.perf.now_ns()
+    let fixed: [u8; 16] = [0; 16]
+    for i in 0..ROUNDS { fixed[i & 15] = i.to_u8(); let other = fixed; copied += other[3].black_box().to_u64() & 1 }
+    let t8 = std.perf.now_ns()
+    let each = ROUNDS * n
+    std.sys.Stdio.eprintln("n $n sums $a $b $c $d $e $copied")
+    std.sys.Stdio.eprintln("picoseconds a lookup: Map<str> ${(t1 - t0) * 1000 / each}  Map<u32> ${(t2 - t1) * 1000 / each}  Vec[id] ${(t3 - t2) * 1000 / each}  BitSet ${(t4 - t3) * 1000 / each}  [u64;2] mask ${(t5 - t4) * 1000 / each}")
+    std.sys.Stdio.eprintln("picoseconds a copy of 7 cards: Vec<str> ${(t6 - t5) * 1000 / ROUNDS}  Vec<u8> ${(t7 - t6) * 1000 / ROUNDS}  [u8;16] ${(t8 - t7) * 1000 / ROUNDS}")
+    let v: Vec<u16> = Vec.with_capacity(1000)
+    for i in 0..1000 { v.push(i.to_u16()) }
+    let before = v.cap()
+    v.clear()
+    std.sys.Stdio.eprintln("Vec cap before clear $before after ${v.cap()} size_of CardId ${std.mem.size_of<CardId>()} Option<u8> ${std.mem.size_of<Option<u8>>()} Cost-like ${std.mem.size_of<str>()}")
+    // binary, streamed: one buffer reused
+    let out = std.bytes.Bytes.with_capacity(65536)
+    for chunk in 0..3 {
+        out.clear()
+        for i in 0..1000 { out.push_u16_le((chunk * 1000 + i).to_u16()) }
+        std.sys.Stdio.write_out(out)?
+    }
+    if std.sys.Stdio.read_all_bytes(10)?.len() > 0 { let k = dense.len().black_box(); std.sys.Stdio.eprintln("past the end: ${dense[k]}") }
+    0
+    } catch { _ => { std.sys.Stdio.eprintln("failed"); 1 } }
+}
+
+pub fn bench_shuffle_99(mut b: std.perf.Bencher) -> u64 {
+    let deck: [u8; 99] = [0; 99]
+    for i in 0..99 { deck[i] = i.to_u8() }
+    let rng = std.rand.seeded(7)
+    while b.step() { rng.shuffle(mut deck) }
+    deck[0].to_u64()
+}
+
+/// The last 20 places alone: what a game draws, and a uniform sample as the whole shuffle's are.
+pub fn bench_shuffle_top_20(mut b: std.perf.Bencher) -> u64 {
+    let deck: [u8; 99] = [0; 99]
+    for i in 0..99 { deck[i] = i.to_u8() }
+    let rng = std.rand.seeded(7)
+    while b.step() {
+        let i: u64 = 99
+        while i > 79 { let j = rng.below(i); i -= 1; deck.swap(i, j) }
+    }
+    deck[98].to_u64()
+}

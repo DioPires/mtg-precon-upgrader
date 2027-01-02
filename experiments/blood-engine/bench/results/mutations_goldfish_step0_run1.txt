@@ -1,0 +1,146 @@
+Command, zsh, from a copy of the repository's working tree: a throwaway driver (not kept) that makes one of the edits below,
+runs `python -m pytest -q -x -p no:cacheprovider experiments/blood-engine/tests/test_goldfish_FILE.py` and puts the text back.
+Settings: BLOOD_PARITY_GAMES=160; the working tree of stage 2's step 0. Under each edit: the test that failed first.
+2026-12-29, 14:14 to 14:24 local time; one-minute load average 12 to 47.
+Unchanged, the four files pass: reference 13 tests, tables 81, wire 39, bench 7.
+
+killed - reference: whole floats not checked
+    adapter/goldfish_reference.py: ' or not value.is_integer():' -> ':'
+    test_goldfish_reference.py: test_a_record_that_the_wire_would_change_is_refused
+killed - reference: types not checked
+    adapter/goldfish_reference.py: 'type(value) is not (float if field in FLOATS else int) or ' -> ''
+    test_goldfish_reference.py: test_a_record_that_the_wire_would_change_is_refused
+killed - reference: libraries left over let through
+    adapter/goldfish_reference.py: 'if isinstance(deals, Orders) and len(dealt) !=' -> 'if False and len(dealt) !='
+    test_goldfish_reference.py: test_an_order_too_few_and_one_too_many_are_refused
+killed - reference: seed off by one
+    adapter/goldfish_reference.py: 'random.seed(deals.seed)' -> 'random.seed(deals.seed + 1)'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+killed - reference: the deals' library recorded before the shuffle
+    adapter/goldfish_reference.py: '            shuffle(library)\n' -> '            dealt.append(list(library)); shuffle(library); return\n'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+killed - reference: the dealt hand reversed
+    adapter/goldfish_reference.py: 'for card in start.hand]' -> 'for card in start.hand[::-1]]'
+    test_goldfish_reference.py: test_a_paid_mulligan_puts_the_dearest_spell_that_no_line_needs_on_the_bottom
+killed - merge: integers left in the float fields
+    adapter/goldfish_merge.py: '[float(value) for value in values] if field in FLOATS else values' -> 'values'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+killed - merge: assembled before its turn only
+    adapter/goldfish_merge.py: 'first <= turn' -> 'first < turn'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[zada-hedron-grinder]
+killed - merge: a field for its neighbour
+    adapter/goldfish_merge.py: '"pressure": "pressure"' -> '"pressure": "threats"'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+killed - merge: chunk sizes not checked
+    adapter/goldfish_merge.py: 'if [games for _, _, games, *_ in asked] != list(map(len, chunks)):' -> 'if False:'
+    test_goldfish_reference.py: test_sections_are_of_the_exports_chunks_alone
+killed - trace: nested can_cast recorded
+    adapter/goldfish_trace.py: '        if self.answering:\n            return real(pool, pips)\n' -> ''
+    test_goldfish_reference.py: test_the_counters_are_the_calls_the_interpreter_sees[zada-hedron-grinder]
+killed - trace: colours in the set's order
+    adapter/goldfish_trace.py: '(colour for colour in COLOURS if colour in atom)' -> 'atom'
+    test_goldfish_reference.py: test_the_trace_does_not_depend_on_the_hash_seed
+killed - trace: tapped sources unsorted
+    adapter/goldfish_trace.py: 'map(str, sorted(self.sources[source][0] for source in sources))' -> 'map(str, [self.sources[source][0] for source in sources])'
+    test_goldfish_reference.py: test_the_exports_games_recorded_replayed_and_merged_to_the_published_figures[anvil-chorus]
+SURVIVED - trace: sources not held
+    adapter/goldfish_trace.py: '(len(self.sources), atom.source))[0]' -> '(len(self.sources), None))[0]'
+    test_goldfish_reference.py: 13 passed in 7.23s
+killed - trace: keep not written
+    adapter/goldfish_trace.py: ' {self.keep(keep)}"' -> '"'
+    test_goldfish_reference.py: test_the_lines_of_a_hand_worked_trace
+killed - trace: a line's end left out of the digest
+    adapter/goldfish_trace.py: 'f"{line}\\n" for' -> 'f"{line}" for'
+    test_goldfish_reference.py: test_the_digest_is_crc_32
+killed - trace: refresh_pool not counted
+    adapter/goldfish_trace.py: '            self.calls[name] += 1' -> "            self.calls[name] += name != 'refresh_pool'"
+    test_goldfish_reference.py: test_the_counters_are_the_calls_the_interpreter_sees[anvil-chorus]
+killed - trace: the phase left out
+    adapter/goldfish_trace.py: '("c" if pool.post_combat else "m")' -> '"m"'
+    test_goldfish_reference.py: test_the_lines_of_a_hand_worked_trace
+killed - tables: a value of another type let through
+    adapter/goldfish_tables.py: 'type(found) is type(value) and found == value' -> 'found == value'
+    test_goldfish_tables.py: test_refused[a 0 for a false]
+killed - tables: numbers not in name order
+    adapter/goldfish_tables.py: 'return sorted(context["profiles"])' -> 'return list(context["profiles"])'
+    test_goldfish_tables.py: test_numbers_are_places_in_name_order
+killed - tables: The One Ring untapped
+    adapter/goldfish_tables.py: 'read(flag, "entersTapped") or (' -> 'read(flag, "entersTapped") and ('
+    test_goldfish_tables.py: test_cards_read_by_hand
+killed - tables: the mulligan's keep off the wrong set
+    adapter/goldfish_tables.py: 'mulligan_keep=name in context["mulliganKeep"]' -> 'mulligan_keep=name in context["earlyCasts"]'
+    test_goldfish_tables.py: test_cards_read_by_hand
+killed - tables: Maskwood Nexus changes nothing
+    adapter/goldfish_tables.py: 'for every in (False, True)' -> 'for every in (False, False)'
+    test_goldfish_tables.py: test_what_each_reducer_matches
+killed - tables: damage of one turn bounded
+    adapter/goldfish_tables.py: 'tables.turns * sum(' -> 'sum('
+    test_goldfish_tables.py: test_refused[damage that a sum cannot hold]
+killed - tables: unknown keys let through
+    adapter/goldfish_tables.py: 'if unknown or missing:' -> 'if missing:'
+    test_goldfish_tables.py: test_refused[a new key of the context]
+killed - tables: a line's tutors let through
+    adapter/goldfish_tables.py: 'if any(line["fetches"]):' -> 'if False:'
+    test_goldfish_tables.py: test_refused[a line a tutor fills]
+killed - tables: the total not checked
+    adapter/goldfish_tables.py: ' or cost["total"] != sum(cost[kind] for kind in kinds)' -> ''
+    test_goldfish_tables.py: test_refused[a total that is not the sum]
+killed - tables: MODULE without LOTUS_TOKEN
+    adapter/goldfish_tables.py: '    "LOTUS_TOKEN": Unread("the life-gain engine\'s and a combo line\'s, which are refused"),\n' -> ''
+    test_goldfish_tables.py: test_the_schema_names_every_module_value_a_game_can_read
+killed - tables: threat flag off isDraw
+    adapter/goldfish_tables.py: 'is_threat=read(flag, "isThreat")' -> 'is_threat=read(flag, "isDraw")'
+    test_goldfish_tables.py: test_the_tables_alone_give_the_same_games
+killed - wire: copies not counted
+    adapter/goldfish_wire.py: '    held = Counter(decklist)' -> '    held = Counter(set(decklist))'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals0-game 1 is not a permutation of the decklist: too many of [47],
+killed - wire: four libraries let through
+    adapter/goldfish_wire.py: 'MOST_SHUFFLES = 3' -> 'MOST_SHUFFLES = 4'
+    test_goldfish_wire.py: test_deals_that_the_decklist_cannot_give[deals3-game 1 has 0 libraries, not 1 to 3]
+killed - wire: any number of shuffles
+    adapter/goldfish_wire.py: 'if not whole(shuffles) or shuffles not in expected:' -> 'if False:'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[a library left over]
+killed - wire: damage not summed
+    adapter/goldfish_wire.py: 'before["cumulativeDamage"] + turn["combat"]' -> 'turn["cumulativeDamage"]'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[damage that is not the sum]
+killed - wire: another version let through
+    adapter/goldfish_wire.py: ' or answer["version"] != VERSION' -> ''
+    test_goldfish_wire.py: test_an_answer_of_another_shape_is_refused
+killed - wire: questions not held to their digest
+    adapter/goldfish_wire.py: '(len(questions), digest_of(questions)) != (work["asked"], work["digest"])' -> 'len(questions) != work["asked"]'
+    test_goldfish_wire.py: test_an_answer_that_no_game_gives_is_refused[a digest of other questions]
+killed - run: a refusal read as an answer
+    adapter/goldfish_run.py: 'if done.returncode:' -> 'if False:'
+    test_goldfish_wire.py: test_a_refusal_and_lines_that_are_no_timers
+killed - run: timers not checked
+    adapter/goldfish_run.py: 'if not timed:' -> 'if False:'
+    test_goldfish_wire.py: test_a_refusal_and_lines_that_are_no_timers
+killed - reach: outcomes swapped
+    bench/goldfish_reach.py: '"true" if value else "false"' -> '"false" if value else "true"'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+killed - reach: the filter not counted
+    bench/goldfish_reach.py: '[self.site("filter", test) for test in node.ifs]' -> 'node.ifs'
+    test_goldfish_bench.py: test_each_outcome_of_a_hand_worked_function_is_counted
+killed - reach: other games let through
+    bench/goldfish_reach.py: 'if found != expected:' -> 'if False:'
+    test_goldfish_bench.py: test_a_counting_copy_that_plays_other_games_is_refused
+killed - inventory: a spy taken for a deal
+    bench/goldfish_test_inventory.py: 'DEAL = {"commander' -> 'DEAL = {"hatch_from_library", "commander'
+    test_goldfish_bench.py: test_the_inventory_puts_each_test_in_its_group
+killed - inventory: failing tests let through
+    bench/goldfish_test_inventory.py: '        if code:' -> '        if False:'
+    test_goldfish_bench.py: test_an_inventory_of_failing_tests_is_no_inventory
+killed - baseline: the same side first
+    bench/goldfish_baseline.py: 'SIDES if number % 2 else reversed(SIDES)' -> 'SIDES'
+    test_goldfish_bench.py: test_python_is_timed_on_both_sides_in_turn
+killed - baseline: the warm-up in the figures
+    bench/goldfish_baseline.py: ' and not each["warm_up"]]' -> ']'
+    test_goldfish_bench.py: test_python_is_timed_on_both_sides_in_turn
+killed - baseline: results not compared
+    bench/goldfish_baseline.py: '!= 1:\n        sys.exit' -> '> 99:\n        sys.exit'
+    test_goldfish_bench.py: test_samples_that_disagree_stop_the_timing
+
+Run 2, of the one that survived, after test_a_source_that_left_does_not_give_its_number_to_a_later_one was added
+(with 4 records it survived again: the interpreter gave the first id back at the fifth; the test makes 100):
+killed - trace: sources not held
+    test_goldfish_reference.py: test_a_source_that_left_does_not_give_its_number_to_a_later_one

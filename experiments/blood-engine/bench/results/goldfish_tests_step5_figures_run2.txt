@@ -1,0 +1,112 @@
+Command, zsh, from the repository root: README.md's coverage command on the goldfish's tests: BLOOD_PARITY_GAMES=320 uv run --with coverage --with pytest python -m coverage run --rcfile=experiments/blood-engine/tests/coverage.ini -m pytest -q -rs experiments/blood-engine/tests/test_goldfish_*.py; then coverage combine and coverage report -m
+Settings: 320 games; no binary that sends figures is listed, so tests/test_goldfish_figures_blood.py has no test yet; machine paths are cut to '...'
+Thu Dec 31 15:13:51 UTC 2026
+15:13  up 14 days,  6:14, 12 users, load averages: 8.58 15.18 20.73
+........................................................................ [  3%]
+........................................................................ [  6%]
+........................................................................ [  9%]
+........................................................................ [ 13%]
+........................................................................ [ 16%]
+........................................................................ [ 19%]
+........................................................................ [ 22%]
+........................................................................ [ 26%]
+........................................................................ [ 29%]
+........................................................................ [ 32%]
+........................................................................ [ 35%]
+........................................................................ [ 39%]
+........................................................................ [ 42%]
+........................................................................ [ 45%]
+........................................................................ [ 48%]
+........................................................................ [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 58%]
+........................................................................ [ 61%]
+........................................................................ [ 65%]
+........................................................................ [ 68%]
+........................................................................ [ 71%]
+........................................................................ [ 74%]
+........................................................................ [ 78%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 91%]
+........................................................................ [ 94%]
+........................................................................ [ 97%]
+..................................................                       [100%]
+2210 passed in 1159.57s (0:19:19)
+.../data.py:213: CoverageWarning: Couldn't use data file '.../.coverage.HOST.PID': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Data file '.../.coverage.HOST.PID' isn't a coverage data file: Couldn't use data file '.../.coverage.HOST.PID': no such table: coverage_schema: (SQLITE_ERROR)
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Couldn't use data file '.../.coverage.HOST.PID': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Data file '.../.coverage.HOST.PID' isn't a coverage data file:
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Data file '.../.coverage.HOST.PID' isn't a coverage data file:
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Couldn't use data file '.../.coverage.HOST.PID': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Data file '.../.coverage.HOST.PID' isn't a coverage data file:
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Couldn't use data file '.../.coverage.HOST.PID': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Couldn't use data file '.../.coverage.HOST.PID': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Data file '.../.coverage.HOST.PID' isn't a coverage data file:
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Couldn't use data file '.../.coverage.HOST.PID': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+Combined 72 files, skipped 1011, 11 files errored
+.../data.py:213: CoverageWarning: Couldn't use data file '.../.coverage.HOST.PID': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Data file '.../.coverage.HOST.PID' isn't a coverage data file: Couldn't use data file '.../.coverage.HOST.PID': no such table: coverage_schema: (SQLITE_ERROR)
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Couldn't use data file '.../.coverage.HOST.PID': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Data file '.../.coverage.HOST.PID' isn't a coverage data file:
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Data file '.../.coverage.HOST.PID' isn't a coverage data file:
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Couldn't use data file '.../.coverage.HOST.PID': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Data file '.../.coverage.HOST.PID' isn't a coverage data file:
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Couldn't use data file '.../.coverage.HOST.PID': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Couldn't use data file '.../.coverage.HOST.PID': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Data file '.../.coverage.HOST.PID' isn't a coverage data file:
+  data._warn(str(exc))
+.../data.py:213: CoverageWarning: Couldn't use data file '.../.coverage.HOST.PID': database disk image is malformed: (SQLITE_CORRUPT)
+  data._warn(str(exc))
+Combined 0 files, 11 files errored
+Name                                                        Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------------------------------
+experiments/blood-engine/adapter/goldfish_figures.py          126      0   100%
+experiments/blood-engine/adapter/goldfish_merge.py             48      0   100%
+experiments/blood-engine/adapter/goldfish_reference.py         77      0   100%
+experiments/blood-engine/adapter/goldfish_run.py               31      0   100%
+experiments/blood-engine/adapter/goldfish_schema.py           206      0   100%
+experiments/blood-engine/adapter/goldfish_tables.py           619      0   100%
+experiments/blood-engine/adapter/goldfish_trace.py            195      6    97%   257, 331, 334-337
+experiments/blood-engine/adapter/goldfish_wire.py             171      0   100%
+experiments/blood-engine/adapter/run.py                       160     77    52%   83, 98, 129, 140, 146-147, 153-172, 183, 188, 192, 197, 202, 239-244, 263-274, 279-291, 296-297, 304-311, 317-319, 327-331
+experiments/blood-engine/adapter/wire.py                      183     58    68%   288-298, 302-304, 308-311, 315-316, 320-323, 339-343, 352-361, 366, 376-395, 399
+experiments/blood-engine/bench/compare.py                     290    197    32%   159, 164-173, 177-181, 185, 189-198, 202-204, 214-221, 225-239, 253-263, 271-283, 287, 292, 297, 306-321, 327-336, 345-348, 355-361, 373-376, 380-403, 409-430, 434, 448-452, 474-487, 491-494, 498-506, 510-541, 545
+experiments/blood-engine/bench/compare_layouts.py             125    125     0%   50-285
+experiments/blood-engine/bench/compare_stages.py              124    124     0%   29-228
+experiments/blood-engine/bench/goldfish_baseline.py            68      0   100%
+experiments/blood-engine/bench/goldfish_compare.py            232      2    99%   191, 360
+experiments/blood-engine/bench/goldfish_fields.py             182      0   100%
+experiments/blood-engine/bench/goldfish_parity.py             102      4    96%   127-129, 147
+experiments/blood-engine/bench/goldfish_reach.py              149      0   100%
+experiments/blood-engine/bench/goldfish_test_inventory.py     139      0   100%
+experiments/blood-engine/bench/held_memory.py                  66     66     0%   38-136
+experiments/blood-engine/bench/python_baseline.py             128     68    47%   38, 52, 70-72, 93-95, 111-145, 159-170, 175-200, 204-211, 215
+experiments/blood-engine/bench/recompute_memory.py             44     44     0%   13-79
+experiments/blood-engine/bench/shuffle_share.py                47     47     0%   15-80
+-----------------------------------------------------------------------------------------
+TOTAL                                                        3512    818    77%
+Exit code of the tests: 0
+Thu Dec 31 15:33:14 UTC 2026
+15:33  up 14 days,  6:33, 12 users, load averages: 21.67 17.57 18.45

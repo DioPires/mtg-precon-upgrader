@@ -1,0 +1,40 @@
+namespace probe
+
+/// Shared read-only by every thread.
+pub struct Table { pub weight: Vec<u16>, pub names: Vec<str> }
+
+pub struct Out { pub sum: u64, pub thread: u64, pub allocs: u64 }
+
+priv fn play(table: Table, seed: u64) -> Out {
+    let rng = std.rand.seeded(seed)
+    let deck: [u8; 99] = [0; 99]
+    for i in 0..99 { deck[i] = i.to_u8() }
+    let hand: Vec<u8> = Vec.with_capacity(20)
+    let before = std.perf.heap_allocs()
+    let sum: u64 = 0
+    for _ in 0..200_000 {
+        rng.shuffle(mut deck)
+        hand.clear()
+        for i in 0..17 { hand.push(deck[i]) }
+        for card in hand { sum += table.weight[card.to_u64()].to_u64() }
+    }
+    Out { sum, thread: std.perf.thread_id(), allocs: std.perf.heap_allocs() - before }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    let weight: Vec<u16> = [i.to_u16() for i in 0..99]
+    let table = Table { weight, names: ["a"] }
+    let seeds: Vec<u64> = [i for i in 0..16]
+    let start = std.perf.now_ns()
+    let outs = provide { std.tasks.PoolTasks } {
+        std.sys.Stdio.eprintln("width ${std.tasks.Tasks.width()}")
+        std.tasks.par_map_dynamic(seeds, 1, { seed => play(table, seed) })
+    }
+    let wall = std.perf.now_ns() - start
+    let threads: Set<u64> = Set.new()
+    let sum: u64 = 0
+    let allocs: u64 = 0
+    for out in outs { threads.insert(out.thread); sum += out.sum; allocs += out.allocs }
+    std.sys.Stdio.eprintln("sum $sum threads ${threads.len()} allocs_in_loops $allocs wall_ms ${wall / 1_000_000}")
+    0
+}

@@ -1,0 +1,29 @@
+Command, zsh, from the repository root: in each case, in the source's folder, BLOOD_CACHE_DIR=... BLOOD_TOOLCHAIN_AUTO=0 ~/.blood/bin/blood build --lto thin -o OUT; shasum OUT
+Settings: Blood 0.0.26, one build a case; the source is goldfish/ of the working tree, step 1 applied to commit 30d6a262
+Wed Dec 30 03:59:09 UTC 2026
+ 3:59  up 12 days, 18:59, 12 users, load averages: 7.12 10.71 11.28
+exit 0 87212baa3f4d4af40cdcc580175acd6edba62a95  in place, into build/anvil-2/goldfish, the usual cache
+exit 0 87212baa3f4d4af40cdcc580175acd6edba62a95  from a copy of the source in another folder, into another folder, the usual cache
+exit 0 87212baa3f4d4af40cdcc580175acd6edba62a95  the same, with an empty cache
+exit 0 fd0e6eb3712b7778020fe72b83c52d656c3d76db  the same as the second, under another file name
+Wed Dec 30 03:59:12 UTC 2026
+ 3:59  up 12 days, 18:59, 12 users, load averages: 7.51 10.74 11.28
+--- the script
+# From the repository root. $1: the raw file.
+R=experiments/blood-engine; T=$(mktemp -d)
+export BLOOD_CACHE_DIR=$HOME/.blood/cache BLOOD_TOOLCHAIN_AUTO=0
+b() { ( cd "$1" && ~/.blood/bin/blood build --lto thin -o "$2" >/dev/null 2>&1 ); echo "exit $? $(shasum < "$2" | cut -c1-40)  $3"; }
+{
+echo "Command, zsh, from the repository root: in each case, in the source's folder, BLOOD_CACHE_DIR=... BLOOD_TOOLCHAIN_AUTO=0 ~/.blood/bin/blood build --lto thin -o OUT; shasum OUT"
+echo "Settings: Blood 0.0.26, one build a case; the source is goldfish/ of the working tree, step 1 applied to commit 30d6a262"
+date -u; uptime
+mkdir -p $R/goldfish/build/anvil-2 $T/a $T/out
+cp $R/goldfish/*.blood $R/goldfish/blood-lint.json $T/a/
+b $R/goldfish $PWD/$R/goldfish/build/anvil-2/goldfish "in place, into build/anvil-2/goldfish, the usual cache"
+b $T/a $T/out/goldfish "from a copy of the source in another folder, into another folder, the usual cache"
+BLOOD_CACHE_DIR=$T/cache
+b $T/a $T/out/goldfish "the same, with an empty cache"
+BLOOD_CACHE_DIR=$HOME/.blood/cache
+b $T/a $T/out/another "the same as the second, under another file name"
+date -u; uptime
+} > $1

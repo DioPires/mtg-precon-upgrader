@@ -1,0 +1,60 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/falls.py uv run python $WORK/falls.py 3 experiments/blood-engine/bench/results/size_falls_records_run1.json.xz
+How far a living process of records falls below a size it had before: each chunk's process alone, 3 rounds. The readings: size_falls_records_run1.json.xz.
+--- output
+Tue Dec 29 19:54:59 UTC 2026
+load averages: 23.14 27.98 30.84
+--- falls.py
+"""python falls.py ROUNDS OUT: how far does a living process of `records` ever stand below a size that it had before? Each of the benchmark's 16
+chunks alone, at 100,000 and at 400,000 games a request, ROUNDS times, its sizes read as fast as one process can. The furthest fall: from the
+highest reading so far to a later one. Kept in OUT (xz, JSON): for each process its deck, games, the number of readings, and each reading whose
+sizes are not those of the reading before, [microseconds since its start, resident, footprint]; every reading between has the same sizes. Its last entry, with sizes of 0: the last reading of all."""
+import ctypes, json, lzma, statistics, subprocess, sys, threading, time
+sys.path[:0] = [f"experiments/blood-engine/{n}" for n in ("adapter", "bench")]
+import compare, held_memory, run, wire
+L = ctypes.CDLL(None); W = (ctypes.c_uint64 * held_memory.WORDS)(); now = time.perf_counter_ns; kept = []; SIZE = (held_memory.RESIDENT, held_memory.FOOTPRINT); M = held_memory.LAUNCHED
+for games in (100_000, 400_000):
+    for deck_id in wire.DECK_IDS:
+        deck, chunks = run.load(deck_id), compare.blood_chunks(run, games); N = 0; mine = []; gaps = []
+        for _ in range(int(sys.argv[1])):
+            for chunk in chunks:
+                text = run.wire.encode(run.wire.build_request(*deck, [chunk], "chunk")).encode()
+                p = subprocess.Popen([run.binary_of("records")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=run.on_threads(1)); began = now()
+                def talk(): p.stdin.write(text); p.stdin.close(); p.stdout.read()
+                out = threading.Thread(target=talk); out.start(); R = []
+                while held_memory.usage(L, p.pid, W) and not W[held_memory.ENDED]: R.append((now() - began, W[SIZE[0]], W[SIZE[1]]))
+                p.wait(); out.join(); N += len(R); gaps += [b[0] - a[0] for a, b in zip(R, R[1:])]
+                mine.append([[round(t / 1000), r, f] for (t, r, f), before in zip(R, [None, *R]) if before is None or before[1:] != (r, f)] + [[round(R[-1][0] / 1000), 0, 0]])
+        kept.append({"deck": deck_id, "games": games, "readings": N, "processes": mine}); gaps.sort()
+        print(f"{deck_id}, {games} games: {len(mine)} processes, {N} readings, a gap of {statistics.median(gaps)/1e3:.1f} us in the median, {gaps[int(.999*len(gaps))]/1e3:.0f} at the 99.9th percentile, {gaps[-1]/1e3:.0f} at most; {100*sum(g for g in gaps if g > 50_000)/sum(gaps):.1f}% of the time in gaps over 50 us")
+        for place, what in ((1, "resident"), (2, "footprint")):
+            falls = 0; early = (0, 0, 0); late = (0, 0, 0, 0)
+            for process in mine:
+                top = 0; end = process[-1][0]
+                for x in process[:-1]:
+                    falls += x[place] < top; top = max(top, x[place]); fall = top - x[place]
+                    if top < M: early = max(early, (fall, top, x[0]))
+                    else: late = max(late, (fall, top, x[0], end))
+            print(f"    {what}: before it had held 1 MiB, at most {early[0]//1024} KiB below an earlier size (of {early[1]//1024} KiB, {early[2]/1000} ms after the start); since, at most {late[0]//1024} KiB (of {late[1]//1024} KiB, {late[2]/1000} ms after the start of a process of {late[3]/1000} ms)", flush=True)
+open(sys.argv[2], "xb").write(lzma.compress(json.dumps(kept, separators=(",", ":")).encode()))
+--- run
+anvil-chorus, 100000 games: 48 processes, 727899 readings, a gap of 1.0 us in the median, 13 at the 99.9th percentile, 5438 at most; 7.8% of the time in gaps over 50 us
+    resident: before it had held 1 MiB, at most 608 KiB below an earlier size (of 720 KiB, 0.921 ms after the start); since, at most 48 KiB (of 3872 KiB, 18.657 ms after the start of a process of 18.685 ms)
+    footprint: before it had held 1 MiB, at most 128 KiB below an earlier size (of 288 KiB, 0.921 ms after the start); since, at most 48 KiB (of 3008 KiB, 18.673 ms after the start of a process of 18.685 ms)
+zada-hedron-grinder, 100000 games: 48 processes, 672328 readings, a gap of 0.8 us in the median, 10 at the 99.9th percentile, 7329 at most; 2.9% of the time in gaps over 50 us
+    resident: before it had held 1 MiB, at most 32 KiB below an earlier size (of 224 KiB, 0.664 ms after the start); since, at most 48 KiB (of 3872 KiB, 16.607 ms after the start of a process of 16.627 ms)
+    footprint: before it had held 1 MiB, at most 32 KiB below an earlier size (of 240 KiB, 0.602 ms after the start); since, at most 48 KiB (of 3008 KiB, 16.614 ms after the start of a process of 16.627 ms)
+broodfire-hatchery, 100000 games: 48 processes, 1021108 readings, a gap of 0.8 us in the median, 12 at the 99.9th percentile, 11030 at most; 5.7% of the time in gaps over 50 us
+    resident: before it had held 1 MiB, at most 0 KiB below an earlier size (of 1008 KiB, 1.082 ms after the start); since, at most 48 KiB (of 4384 KiB, 62.256 ms after the start of a process of 62.284 ms)
+    footprint: before it had held 1 MiB, at most 0 KiB below an earlier size (of 1008 KiB, 1.095 ms after the start); since, at most 48 KiB (of 3520 KiB, 62.268 ms after the start of a process of 62.284 ms)
+anvil-chorus, 400000 games: 48 processes, 2531201 readings, a gap of 1.0 us in the median, 18 at the 99.9th percentile, 22254 at most; 14.1% of the time in gaps over 50 us
+    resident: before it had held 1 MiB, at most 0 KiB below an earlier size (of 0 KiB, 0.0 ms after the start); since, at most 1536 KiB (of 10048 KiB, 62.417 ms after the start of a process of 62.417 ms)
+    footprint: before it had held 1 MiB, at most 0 KiB below an earlier size (of 0 KiB, 0.0 ms after the start); since, at most 1024 KiB (of 9184 KiB, 62.417 ms after the start of a process of 62.417 ms)
+zada-hedron-grinder, 400000 games: 48 processes, 1978618 readings, a gap of 1.0 us in the median, 15 at the 99.9th percentile, 36044 at most; 17.7% of the time in gaps over 50 us
+    resident: before it had held 1 MiB, at most 0 KiB below an earlier size (of 0 KiB, 0.0 ms after the start); since, at most 48 KiB (of 10144 KiB, 54.362 ms after the start of a process of 54.373 ms)
+    footprint: before it had held 1 MiB, at most 0 KiB below an earlier size (of 0 KiB, 0.0 ms after the start); since, at most 48 KiB (of 9296 KiB, 54.369 ms after the start of a process of 54.373 ms)
+broodfire-hatchery, 400000 games: 48 processes, 3375354 readings, a gap of 1.0 us in the median, 12 at the 99.9th percentile, 25828 at most; 11.2% of the time in gaps over 50 us
+    resident: before it had held 1 MiB, at most 0 KiB below an earlier size (of 0 KiB, 0.0 ms after the start); since, at most 48 KiB (of 14144 KiB, 82.079 ms after the start of a process of 82.09 ms)
+    footprint: before it had held 1 MiB, at most 0 KiB below an earlier size (of 0 KiB, 0.0 ms after the start); since, at most 48 KiB (of 13280 KiB, 82.083 ms after the start of a process of 82.09 ms)
+exit 0
+Tue Dec 29 19:55:16 UTC 2026
+load averages: 24.16 27.93 30.77

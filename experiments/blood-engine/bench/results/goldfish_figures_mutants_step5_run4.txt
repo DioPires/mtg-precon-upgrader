@@ -1,0 +1,93 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/figures_mutants.py
+Settings: 320 games; untimed
+Thu Dec 31 22:13:04 UTC 2026
+22:13  up 14 days, 13:13, 12 users, load averages: 10.26 11.71 13.56
+as it is: test_goldfish_bench.py -k beside_the_others: 1 passed, 63 deselected in 14.73s
+as it is: test_goldfish_bench.py -k beside_the_records or ratio: 2 passed, 62 deselected in 0.20s
+as it is: test_goldfish_bench.py -k does_not_send: 1 passed, 63 deselected in 0.36s
+as it is: test_goldfish_bench.py -k what_each_process: 2 passed, 62 deselected in 2.35s
+as it is: test_goldfish_bench.py -k wrong_figure or exports: 5 passed, 59 deselected in 7.81s
+as it is: test_goldfish_figures.py -k another_shape: 14 passed, 107 deselected in 2.88s
+as it is: test_goldfish_figures.py -k audit: 28 passed, 93 deselected in 4.21s
+as it is: test_goldfish_figures.py -k by_default: 1 passed, 120 deselected in 0.18s
+as it is: test_goldfish_figures.py -k by_hand: 1 passed, 120 deselected in 0.67s
+as it is: test_goldfish_figures.py -k for_no_answer: 14 passed, 107 deselected in 0.47s
+as it is: test_goldfish_figures.py -k is_named: 1 passed, 120 deselected in 0.41s
+as it is: test_goldfish_figures.py -k is_what_it_was: 1 passed, 120 deselected in 0.33s
+as it is: test_goldfish_figures.py -k make_no_chunk: 1 passed, 120 deselected in 0.19s
+as it is: test_goldfish_figures.py -k no_games_give: 35 passed, 86 deselected in 8.75s
+as it is: test_goldfish_figures.py -k other_turns: 13 passed, 108 deselected in 2.20s
+as it is: test_goldfish_figures.py -k past_a_bound: 11 passed, 110 deselected in 2.77s
+as it is: test_goldfish_figures.py -k published: 3 passed, 118 deselected in 7.91s
+as it is: test_goldfish_figures.py -k statement: 1 passed, 120 deselected in 0.22s
+as it is: test_goldfish_figures.py -k twice: 4 passed, 117 deselected in 0.97s
+as it is: test_goldfish_figures_blood.py -k exports_games: 6 passed, 154 deselected in 12.61s
+as it is: test_goldfish_figures_blood.py -k is_named: 6 passed, 154 deselected in 1.33s
+as it is: test_goldfish_figures_blood.py -k own_shuffles: 6 passed, 154 deselected in 2.75s
+as it is: test_goldfish_figures_blood.py -k refusal: 62 passed, 98 deselected in 4.46s
+seen: the answer always written (adapter/goldfish_wire.py): 1 failed, 120 deselected in 0.25s
+seen: any text for an answer (adapter/goldfish_wire.py): 3 failed, 11 passed, 107 deselected in 0.36s
+seen: an answer that may be null (adapter/goldfish_wire.py): 1 failed, 13 passed, 107 deselected in 0.36s
+seen: figures with a trace (adapter/goldfish_wire.py): 2 failed, 12 passed, 107 deselected in 0.34s
+seen: an audit of records (adapter/goldfish_wire.py): 1 failed, 13 passed, 107 deselected in 0.34s
+seen: an audit out of range (adapter/goldfish_wire.py): 2 failed, 12 passed, 107 deselected in 0.34s
+seen: the first chunk audited always (adapter/goldfish_wire.py): 1 failed, 120 deselected in 0.21s
+seen: an audit left out (adapter/goldfish_wire.py): 2 failed, 26 passed, 93 deselected in 1.92s
+seen: an audit not asked for (adapter/goldfish_wire.py): 12 failed, 2 passed, 107 deselected in 1.34s
+seen: another chunk's records (adapter/goldfish_wire.py): 2 failed, 26 passed, 93 deselected in 1.93s
+seen: an audit of other games (adapter/goldfish_wire.py): 2 failed, 26 passed, 93 deselected in 1.95s
+seen: an audited game unread (adapter/goldfish_wire.py): 1 failed, 27 passed, 93 deselected in 1.94s
+seen: chunks uncounted (adapter/goldfish_wire.py): 2 failed, 12 passed, 107 deselected in 1.30s
+seen: a key twice (adapter/goldfish_wire.py): 3 failed, 1 passed, 117 deselected in 0.58s
+seen: the audit not compared (adapter/goldfish_run.py): 3 failed, 25 passed, 93 deselected in 1.76s
+seen: the audited figures by their sums alone (adapter/goldfish_merge.py): 3 failed, 25 passed, 93 deselected in 1.77s
+seen: another chunk's name (adapter/goldfish_wire.py): 1 failed, 120 deselected in 0.29s
+seen: numbers of any type (adapter/goldfish_schema.py): 6 failed, 5 passed, 110 deselected in 1.16s
+seen: numbers below the least (adapter/goldfish_schema.py): 3 failed, 8 passed, 110 deselected in 1.24s
+seen: numbers past the most (adapter/goldfish_schema.py): 1 failed, 10 passed, 110 deselected in 1.29s
+seen: a count of no game (adapter/goldfish_figures.py): 1 failed, 10 passed, 110 deselected in 1.25s
+seen: ramp may fall (adapter/goldfish_figures.py): 1 failed, 34 passed, 86 deselected in 3.53s
+seen: threats may fall (adapter/goldfish_figures.py): 1 failed, 34 passed, 86 deselected in 3.47s
+seen: cumulative_damage may fall (adapter/goldfish_figures.py): 1 failed, 34 passed, 86 deselected in 3.45s
+seen: lands may fall (adapter/goldfish_figures.py): 1 failed, 34 passed, 86 deselected in 3.50s
+seen: pressure may fall (adapter/goldfish_figures.py): 1 failed, 34 passed, 86 deselected in 3.46s
+seen: one game behind (adapter/goldfish_figures.py): 6 failed, 29 passed, 86 deselected in 3.33s
+seen: boards of enough pressure (adapter/goldfish_figures.py): 3 failed, 32 passed, 86 deselected in 3.67s
+seen: boards of two threats (adapter/goldfish_figures.py): 1 failed, 34 passed, 86 deselected in 3.74s
+seen: boards of the commander (adapter/goldfish_figures.py): 1 failed, 34 passed, 86 deselected in 3.92s
+seen: boards of nearly enough (adapter/goldfish_figures.py): 1 failed, 34 passed, 86 deselected in 3.86s
+seen: boards the commander explains (adapter/goldfish_figures.py): 1 failed, 34 passed, 86 deselected in 3.91s
+seen: a line's turns (adapter/goldfish_figures.py): 2 failed, 33 passed, 86 deselected in 3.90s
+seen: a line's games (adapter/goldfish_figures.py): 3 failed, 32 passed, 86 deselected in 4.47s
+seen: a rule that refuses games (adapter/goldfish_figures.py): 3 failed, 118 deselected in 5.14s
+seen: a statement that is not there (adapter/goldfish_figures.py): 1 failed, 120 deselected in 0.21s
+seen: whole numbers for the floats (adapter/goldfish_merge.py): 1 failed, 120 deselected in 0.31s
+seen: each value once (adapter/goldfish_merge.py): 1 failed, 120 deselected in 0.31s
+seen: lists unsorted (adapter/goldfish_merge.py): 1 failed, 120 deselected in 0.30s
+seen: turns cut short (adapter/goldfish_merge.py): 1 failed, 120 deselected in 0.19s
+seen: the exporter's turns for an audit (adapter/goldfish_merge.py): 6 failed, 7 passed, 108 deselected in 1.95s
+seen: the ramp's list for the lands (adapter/goldfish_merge.py): 3 failed, 118 deselected in 5.08s
+seen: a line's turn late (adapter/goldfish_merge.py): 1 failed, 120 deselected in 0.25s
+seen: values in play order (bench/goldfish_compare.py): 1 failed, 63 deselected in 5.26s
+seen: the audit asked of each process (bench/goldfish_compare.py): 2 failed, 62 deselected in 0.98s
+seen: every answer of figures (bench/goldfish_compare.py): 2 failed, 62 deselected in 2.69s
+seen: other values let through (bench/goldfish_compare.py): 2 failed, 62 deselected in 0.35s
+seen: a label that sends none (bench/goldfish_compare.py): 1 failed, 63 deselected in 33.98s
+seen: the further games' figures not asked for (bench/goldfish_parity.py): 5 failed, 59 deselected in 5.09s
+seen: the export's figures not asked for (bench/goldfish_parity.py): 3 failed, 2 passed, 59 deselected in 6.86s
+seen: a wrong figure let through (bench/goldfish_parity.py): 4 failed, 1 passed, 59 deselected in 16.37s
+seen: the export's chunks unchecked (bench/goldfish_parity.py): 2 failed, 3 passed, 59 deselected in 12.46s
+seen: stand-in: lands for ramp (tests/goldfish_stand_in.py): 3 failed, 3 passed, 154 deselected in 11.92s
+seen: stand-in: a line a turn late (tests/goldfish_stand_in.py): 2 failed, 4 passed, 154 deselected in 11.65s
+seen: stand-in: counts of one (tests/goldfish_stand_in.py): 3 failed, 3 passed, 154 deselected in 2.08s
+seen: stand-in: null taken (tests/goldfish_stand_in.py): 1 failed, 61 passed, 98 deselected in 3.76s
+seen: stand-in: a trace taken (tests/goldfish_stand_in.py): 2 failed, 60 passed, 98 deselected in 3.28s
+seen: stand-in: any audit taken (tests/goldfish_stand_in.py): 7 failed, 55 passed, 98 deselected in 3.36s
+seen: stand-in: an audit of records taken (tests/goldfish_stand_in.py): 2 failed, 60 passed, 98 deselected in 3.26s
+seen: stand-in: the next chunk audited (tests/goldfish_stand_in.py): 3 failed, 3 passed, 154 deselected in 1.72s
+seen: stand-in: a partial answer (tests/goldfish_stand_in.py): 3 failed, 3 passed, 154 deselected in 1.05s
+seen: stand-in: the last fault named (tests/goldfish_stand_in.py): 3 failed, 3 passed, 154 deselected in 1.07s
+62 of 62 seen
+Exit code: 0
+Thu Dec 31 22:14:14 UTC 2026
+22:14  up 14 days, 13:14, 12 users, load averages: 15.25 12.91 13.87

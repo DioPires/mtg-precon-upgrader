@@ -1,0 +1,30 @@
+Command, zsh, from the repository root: uv run python -B experiments/blood-engine/bench/results/goldfish_step2_scripts/pairs.py $TMP/s2/w/anvil100k.json 10 broodfire-1=experiments/blood-engine/goldfish/build/broodfire-1/goldfish broodfire-2=experiments/blood-engine/goldfish/build/broodfire-2/goldfish
+Settings: 100,000 games off 160 seeds, trace off; fresh processes in turn; started at a 1-minute load under 25; the machine paths are cut. Machine paths are cut to '...' or a variable
+Thu Dec 31 05:40:41 UTC 2026
+ 5:40  up 13 days, 20:41, 12 users, load averages: 3.83 5.86 9.95
+broodfire-1 sha1 b3c180ee7284ba12450292627904bee97ebc2d31
+broodfire-2 sha1 b31b5f4b392f55d77a6bf54281f6edd92df6b25d
+1 load 3.8 {'broodfire-1': {'instructions': 24806646814, 'cycles': 6585939207, 'cpu_ms': 1540.0, 'loop_ms': 1477.1, 'peak_bytes': 75071488}, 'broodfire-2': {'instructions': 24848251412, 'cycles': 6560014652, 'cpu_ms': 1520.0, 'loop_ms': 1471.1, 'peak_bytes': 76529664}}
+2 load 3.8 {'broodfire-1': {'instructions': 24798901823, 'cycles': 6573966251, 'cpu_ms': 1520.0, 'loop_ms': 1475.5, 'peak_bytes': 75071488}, 'broodfire-2': {'instructions': 24847497270, 'cycles': 6589226994, 'cpu_ms': 1540.0, 'loop_ms': 1480.0, 'peak_bytes': 76529664}}
+3 load 3.7 {'broodfire-1': {'instructions': 24803018033, 'cycles': 6596524195, 'cpu_ms': 1540.0, 'loop_ms': 1479.9, 'peak_bytes': 75071488}, 'broodfire-2': {'instructions': 24849419369, 'cycles': 6586036977, 'cpu_ms': 1530.0, 'loop_ms': 1478.6, 'peak_bytes': 77725696}}
+4 load 3.7 {'broodfire-1': {'instructions': 24803245838, 'cycles': 6570105703, 'cpu_ms': 1530.0, 'loop_ms': 1473.6, 'peak_bytes': 75071488}, 'broodfire-2': {'instructions': 24848753208, 'cycles': 6557106560, 'cpu_ms': 1530.0, 'loop_ms': 1469.2, 'peak_bytes': 76513280}}
+5 load 3.7 {'broodfire-1': {'instructions': 24803104252, 'cycles': 6590527142, 'cpu_ms': 1550.0, 'loop_ms': 1475.6, 'peak_bytes': 75071488}, 'broodfire-2': {'instructions': 24846144931, 'cycles': 6561002735, 'cpu_ms': 1520.0, 'loop_ms': 1470.4, 'peak_bytes': 76529664}}
+6 load 3.7 {'broodfire-1': {'instructions': 24805163928, 'cycles': 6728514011, 'cpu_ms': 1560.0, 'loop_ms': 1508.6, 'peak_bytes': 75071488}, 'broodfire-2': {'instructions': 24855733542, 'cycles': 6607456463, 'cpu_ms': 1540.0, 'loop_ms': 1482.9, 'peak_bytes': 76529664}}
+7 load 3.7 {'broodfire-1': {'instructions': 24805158746, 'cycles': 6599679284, 'cpu_ms': 1550.0, 'loop_ms': 1489.7, 'peak_bytes': 75071488}, 'broodfire-2': {'instructions': 24851449595, 'cycles': 6629166701, 'cpu_ms': 1540.0, 'loop_ms': 1486.2, 'peak_bytes': 76513280}}
+8 load 3.8 {'broodfire-1': {'instructions': 24804902233, 'cycles': 6665229312, 'cpu_ms': 1550.0, 'loop_ms': 1500.3, 'peak_bytes': 76218368}, 'broodfire-2': {'instructions': 24855743566, 'cycles': 6580546900, 'cpu_ms': 1530.0, 'loop_ms': 1476.0, 'peak_bytes': 76513280}}
+9 load 3.7 {'broodfire-1': {'instructions': 24791859429, 'cycles': 6580156592, 'cpu_ms': 1530.0, 'loop_ms': 1479.4, 'peak_bytes': 75071488}, 'broodfire-2': {'instructions': 24841023919, 'cycles': 6537278617, 'cpu_ms': 1530.0, 'loop_ms': 1470.0, 'peak_bytes': 76529664}}
+10 load 3.7 {'broodfire-1': {'instructions': 24791601326, 'cycles': 6553266866, 'cpu_ms': 1530.0, 'loop_ms': 1471.7, 'peak_bytes': 75071488}, 'broodfire-2': {'instructions': 24840623625, 'cycles': 6567227976, 'cpu_ms': 1530.0, 'loop_ms': 1474.2, 'peak_bytes': 76529664}}
+the answers' sha1: {'broodfire-1': ['056448d7e1d07aa549f27c4cefe1a5f643ff71e8'], 'broodfire-2': ['056448d7e1d07aa549f27c4cefe1a5f643ff71e8']}
+instructions  broodfire-1    median 24,803,175,045.0 (24,791,601,326.0 to 24,806,646,814.0)
+instructions  broodfire-2    median 24,848,502,310.0 (24,840,623,625.0 to 24,855,743,566.0); over broodfire-1 1.0019 (1.0017 to 1.0020), more in 10 of 10 rounds
+cycles        broodfire-1    median 6,588,233,174.5 (6,553,266,866.0 to 6,728,514,011.0)
+cycles        broodfire-2    median 6,573,887,438.0 (6,537,278,617.0 to 6,629,166,701.0); over broodfire-1 0.9970 (0.9820 to 1.0045), more in 3 of 10 rounds
+cpu_ms        broodfire-1    median 1,540.0 (1,520.0 to 1,560.0)
+cpu_ms        broodfire-2    median 1,530.0 (1,520.0 to 1,540.0); over broodfire-1 0.9935 (0.9806 to 1.0132), more in 2 of 10 rounds
+loop_ms       broodfire-1    median 1,478.2 (1,471.7 to 1,508.6)
+loop_ms       broodfire-2    median 1,475.1 (1,469.2 to 1,486.2); over broodfire-1 0.9968 (0.9829 to 1.0030), more in 2 of 10 rounds
+peak_bytes    broodfire-1    median 75,071,488.0 (75,071,488.0 to 76,218,368.0)
+peak_bytes    broodfire-2    median 76,529,664.0 (76,513,280.0 to 77,725,696.0); over broodfire-1 1.0194 (1.0039 to 1.0354), more in 10 of 10 rounds
+Exit code: 0
+Thu Dec 31 05:41:15 UTC 2026
+ 5:41  up 13 days, 20:42, 12 users, load averages: 3.65 5.59 9.68

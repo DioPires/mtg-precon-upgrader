@@ -1,0 +1,80 @@
+Command, zsh, from the repository root: BLOOD_PARITY_GAMES=320 uv run --with pytest python -m pytest -v -rs experiments/blood-engine/tests/test_stages.py experiments/blood-engine/tests/test_goldfish_bench.py
+Settings: the tables of the binaries, the goldfish's bench and step 4's summary; machine paths are cut to '...' or a variable
+Thu Dec 31 11:13:25 UTC 2026
+11:13  up 14 days,  2:14, 13 users, load averages: 34.36 23.45 21.53
+============================= test session starts ==============================
+platform darwin -- Python 3.13.13, pytest-9.2.0, pluggy-1.7.0 -- .../python
+cachedir: .pytest_cache
+rootdir: ...
+configfile: pytest.ini
+collecting ... collected 64 items
+
+experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[stage1] PASSED [  1%]
+experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[lto] PASSED [  3%]
+experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[ids] PASSED [  4%]
+experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[buffers] PASSED [  6%]
+experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[payment] PASSED [  7%]
+experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[records] PASSED [  9%]
+experiments/blood-engine/tests/test_stages.py::test_a_listed_binary_is_the_one_recorded[threads] PASSED [ 10%]
+experiments/blood-engine/tests/test_stages.py::test_no_run_starts_another_binary_than_the_one_recorded[run_blood] PASSED [ 12%]
+experiments/blood-engine/tests/test_stages.py::test_no_run_starts_another_binary_than_the_one_recorded[answered] PASSED [ 14%]
+experiments/blood-engine/tests/test_stages.py::test_no_run_starts_another_binary_than_the_one_recorded[one-core] PASSED [ 15%]
+experiments/blood-engine/tests/test_stages.py::test_no_run_starts_another_binary_than_the_one_recorded[parallel] PASSED [ 17%]
+experiments/blood-engine/tests/test_stages.py::test_a_table_of_its_own_gives_its_own_binary_and_its_own_check PASSED [ 18%]
+experiments/blood-engine/tests/test_stages.py::test_a_binary_is_told_its_threads_and_not_left_to_the_caller_s PASSED [ 20%]
+experiments/blood-engine/tests/test_stages.py::test_a_binary_of_one_thread_is_not_started_for_several PASSED [ 21%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_each_outcome_of_a_hand_worked_function_is_counted PASSED [ 23%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_the_reach_of_a_decks_games[anvil-chorus] PASSED [ 25%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_the_reach_of_a_decks_games[zada-hedron-grinder] PASSED [ 26%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_the_reach_of_a_decks_games[broodfire-hatchery] PASSED [ 28%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_a_counting_copy_that_plays_other_games_is_refused PASSED [ 29%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_the_reach_of_the_games_of_tests PASSED [ 31%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_what_is_called_outside_a_game_is_not_counted PASSED [ 32%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_the_reach_of_failing_tests_is_none PASSED [ 34%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_are_held_to_pythons PASSED [ 35%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_a_game_that_differs_stops_the_run PASSED [ 37%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_another_exporter_is_held_to_the_pinned_ones_further_games PASSED [ 39%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_the_fields_that_a_decks_games_show PASSED [ 40%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_the_fields_that_a_decks_lines_have PASSED [ 42%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_the_fields_that_a_decks_engines_have PASSED [ 43%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_the_inventory_puts_each_test_in_its_group PASSED [ 45%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_what_of_a_context_is_beyond_the_schema PASSED [ 46%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_an_inventory_of_failing_tests_is_no_inventory PASSED [ 48%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_python_is_timed_on_both_sides_in_turn PASSED [ 50%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_every_side_is_timed_in_turn PASSED [ 51%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[another deck] PASSED [ 53%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[one seed] PASSED [ 54%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[other seeds] PASSED [ 56%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[fewer games] PASSED [ 57%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[no records] PASSED [ 59%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[another pinned one] PASSED [ 60%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_further_games_that_are_not_the_ones_asked_for_time_nothing[another patched one] PASSED [ 62%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_a_patched_exporter_is_not_timed_without_its_further_games PASSED [ 64%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_chunks_that_no_report_can_match_time_nothing[33] PASSED [ 65%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_chunks_that_no_report_can_match_time_nothing[47] PASSED [ 67%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_a_side_is_timed_only_by_the_comparison[one_core] PASSED [ 68%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_a_side_is_timed_only_by_the_comparison[processes] PASSED [ 70%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_each_process_of_a_smaller_pool_is_counted PASSED [ 71%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_a_timing_that_is_cut_short_leaves_its_samples PASSED [ 73%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_a_checkout_that_plays_other_games_is_not_timed PASSED [ 75%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_a_side_that_stops_stops_the_timing PASSED [ 76%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_a_ratio_is_of_the_samples_of_one_round PASSED [ 78%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_samples_that_disagree_stop_the_timing PASSED [ 79%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_the_medians_of_two_runs_are_of_their_rounds_together PASSED [ 81%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_a_figure_is_rounded_once PASSED [ 82%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_how_pooled_runs_differ_from_one PASSED [ 84%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_runs_that_do_not_pool_are_refused[a sample less] PASSED [ 85%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_runs_that_do_not_pool_are_refused[a round less] PASSED [ 87%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_runs_that_do_not_pool_are_refused[a round twice] PASSED [ 89%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_runs_that_do_not_pool_are_refused[a run twice] PASSED [ 90%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_runs_that_do_not_pool_are_refused[deck] PASSED [ 92%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_runs_that_do_not_pool_are_refused[binary] PASSED [ 93%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_runs_that_do_not_pool_are_refused[exporter] PASSED [ 95%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_runs_that_do_not_pool_are_refused[result] PASSED [ 96%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_runs_that_do_not_pool_are_refused[cores] PASSED [ 98%]
+experiments/blood-engine/tests/test_goldfish_bench.py::test_runs_of_other_lengths_are_not_pooled PASSED [100%]
+
+======================== 64 passed in 128.59s (0:02:08) ========================
+Exit code: 0
+Thu Dec 31 11:15:34 UTC 2026
+11:15  up 14 days,  2:16, 13 users, load averages: 20.91 22.75 21.57

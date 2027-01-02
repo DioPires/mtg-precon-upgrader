@@ -1,0 +1,30 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/coverage.sh zsh $WORK/coverage.sh
+The three lines under "Coverage of the adapter and the benchmark's Python" in README.md, in the script below: the first one's output cut to its last lines, the second one's to a count of the files it could not read. Settings: BLOOD_PARITY_GAMES=320; the seven listed binaries. Taken out of the output afterwards: the report's 17 warnings, one for each data file it could not read, which name folders of the machine and the machine; its last line of them, "Combined 0 files, 17 files errored", is left. The count of 9 above it is of one wording of the warning alone.
+--- output
+Tue Dec 29 17:43:41 UTC 2026
+load averages: 6.80 14.12 17.17
+--- coverage.sh
+export BLOOD_PARITY_GAMES=320 COVERAGE_FILE=$(mktemp -d)/.coverage
+uv run --with coverage --with pytest python -m coverage run --rcfile=experiments/blood-engine/tests/coverage.ini -m pytest -q experiments/blood-engine/tests | tail -3
+echo "data files not read: $(uv run --with coverage python -m coverage combine --rcfile=experiments/blood-engine/tests/coverage.ini 2>&1 | grep -c "Couldn't use data file")"
+uv run --with coverage python -m coverage report --rcfile=experiments/blood-engine/tests/coverage.ini -m 2>&1
+--- run
+........................................................................ [ 97%]
+....................................................                     [100%]
+1996 passed in 311.47s (0:05:11)
+data files not read: 9
+Combined 0 files, 17 files errored
+Name                                                Stmts   Miss  Cover   Missing
+---------------------------------------------------------------------------------
+experiments/blood-engine/adapter/run.py               160      0   100%
+experiments/blood-engine/adapter/wire.py              183      0   100%
+experiments/blood-engine/bench/compare.py             289      0   100%
+experiments/blood-engine/bench/compare_layouts.py      70      0   100%
+experiments/blood-engine/bench/compare_stages.py      124      0   100%
+experiments/blood-engine/bench/python_baseline.py     128      0   100%
+experiments/blood-engine/bench/shuffle_share.py        47      0   100%
+---------------------------------------------------------------------------------
+TOTAL                                                1001      0   100%
+exit 0
+Tue Dec 29 17:48:54 UTC 2026
+load averages: 21.61 16.12 16.81

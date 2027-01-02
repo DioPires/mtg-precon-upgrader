@@ -1,0 +1,16 @@
+Command, from the repository root: uv run --with pytest python -m pytest -q -s experiments/blood-engine/tests/test_same_records.py -k [threads or threads]
+Settings: 100,000 games a deck, the default (BLOOD_PARITY_GAMES not set); binary threads acf305fb. Each request on 1 thread and on 16, the exit code, stderr and every record of both checked (tests/test_same_records.py, as corrected in review round 1).
+--- output
+Tue Dec 29 18:43:39 UTC 2026
+load averages: 62.00 49.03 38.60
+
+threads and stage1, anvil-chorus, 100000 games: the same records; answers of the same bytes: one request 1 of 1, a request a chunk 16 of 16
+.
+threads and stage1, zada-hedron-grinder, 100000 games: the same records; answers of the same bytes: one request 1 of 1, a request a chunk 16 of 16
+.
+threads and stage1, broodfire-hatchery, 100000 games: the same records; answers of the same bytes: one request 1 of 1, a request a chunk 16 of 16
+.
+3 passed, 18 deselected in 24.03s
+exit 0
+Tue Dec 29 18:44:03 UTC 2026
+load averages: 69.11 51.81 39.91

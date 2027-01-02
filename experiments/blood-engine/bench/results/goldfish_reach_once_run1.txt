@@ -1,0 +1,16 @@
+Command, zsh, from the repository root: uv run python -B experiments/blood-engine/bench/results/goldfish_step2_scripts/once.py
+Settings: three pools made by hand
+Wed Dec 30 16:16:29 UTC 2026
+16:16  up 13 days,  7:17, 11 users, load averages: 39.68 37.59 29.31
+two lands: ranks [1, 1], paid True
+  5165 range(len(once) + 1): {'empty': 0, 'exhausted': 0, 'left': 1}
+  5166 itertools.combinations(once, count): {'empty': 0, 'exhausted': 0, 'left': 1}
+a land and a one-shot source, which has to pay: ranks [1, 2], paid True
+  5165 range(len(once) + 1): {'empty': 0, 'exhausted': 0, 'left': 1}
+  5166 itertools.combinations(once, count): {'empty': 0, 'exhausted': 1, 'left': 1}
+two lands and a one-shot source, which does not: ranks [1, 1, 2], paid True
+  5165 range(len(once) + 1): {'empty': 0, 'exhausted': 0, 'left': 1}
+  5166 itertools.combinations(once, count): {'empty': 0, 'exhausted': 0, 'left': 1}
+Exit code: 0
+Wed Dec 30 16:16:32 UTC 2026
+16:16  up 13 days,  7:17, 11 users, load averages: 37.54 37.19 29.21

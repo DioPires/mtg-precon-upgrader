@@ -1,0 +1,30 @@
+Command, zsh, from the repository root: uv run --with pytest python -B experiments/blood-engine/bench/results/goldfish_step5_scripts/mutate_label.py zones-1
+Settings: 320 games, 2 random decks a draw; untimed
+Fri Jan  1 14:26:07 UTC 2027
+14:26  up 15 days,  5:26, 12 users, load averages: 28.48 23.91 24.08
+no edit: SURVIVES
+      631 passed, 6613 deselected in 191.24s (0:03:11)
+the zones before the turn's attack: fails at an assertion
+      1 failed, 17 passed, 6613 deselected in 18.21s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[zones-1-broodfire-hatchery]: AssertionError: chunk 2 assert "dict{'lands'...1,9:1,10:3}]}" == "dict{'lands'...1,9:1,10:3}]}" Skipping 4902 identical leading characters in diff, use -v to show Skipping 41 identical trailing characters in diff, us
+the zones without the spell being cast: fails at an assertion
+      1 failed, 9 passed, 6613 deselected in 13.89s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_exports_games_and_the_published_figures[zones-1-zada-hedron-grinder]: AssertionError: chunk 3 assert "dict{'lands'...2,9:5,10:6}]}" == "dict{'lands'...2,9:5,10:5}]}" Skipping 4747 identical leading characters in diff, use -v to show - :1,9:1,10:1},dict{1:0,2:0,3:0,4:0,5:0,6:1,7:1,8:2,9
+the holds' zones as an assembly line reads them: fails at an assertion
+      1 failed, 8 passed, 6613 deselected in 10.83s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[zones-1-zada-hedron-grinder]: AssertionError: chunk 0 assert {'threats': [...]}, ...], ...} == {} Left contains 7 more items: {'assembled': [[0, 0, 0, 1, 1, 1, 2, 2, 5, 6], [0, 0, 0, 0, 0, 1, 3, 5, 6, 9]], 'available_mana': [{'counts': [2, 49, 9]
+the turn's zones as an assembly line reads them: fails at an assertion
+      1 failed, 8 passed, 6613 deselected in 11.28s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[zones-1-zada-hedron-grinder]: AssertionError: chunk 0 assert {'available_m...0, 0, 0, ...]} == {} Left contains 2 more items: {'available_mana': [{'counts': [2, 49, 9], 'values': [0, 1, 3]}, {'counts': [1, 49, 10], 'values': [0, 2, 4]}, {'counts'
+the zones of the turn before: fails at an assertion
+      1 failed, 8 passed, 6613 deselected in 11.12s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[zones-1-zada-hedron-grinder]: AssertionError: chunk 0 assert {'combo_letha...0, 0, 0, ...]} == {} Left contains 1 more item: {'combo_lethal': [0, 0, 0, 0, 0, 0, 1, 2, 2, 4]} Use -v to get more diff
+a combo is asked for once it was ready: fails at an assertion
+      1 failed, 8 passed, 6613 deselected in 9.52s
+      ASSERTED experiments/blood-engine/tests/test_goldfish_figures_blood.py::test_the_answer_before_the_adapter_reads_it[zones-1-zada-hedron-grinder]: AssertionError: chunk 0 assert {'available_m...0, 0, 0, ...]} == {} Left contains 2 more items: {'available_mana': [{'counts': [2, 49, 9], 'values': [0, 1, 3]}, {'counts': [1, 49, 10], 'values': [0, 2, 4]}, {'counts'
+the assembly lines before the combo: fails at an assertion
+      1 failed, 96 passed, 6613 deselected in 77.48s (0:01:17)
+      ASSERTED experiments/blood-engine/tests/test_goldfish_blood.py::test_the_exports_games_and_the_published_figures[zones-1-zada-hedron-grinder]: AssertionError: chunk 0, game 3 assert Game(shuffles..._compared=0))) == Game(shuffles..._compared=0))) Omitting 3 identical items, use -vv to show Differing attributes: ['work'] Drill down into differing attribute w
+Exit code: 0
+Fri Jan  1 14:32:30 UTC 2027
+14:32  up 15 days,  5:33, 12 users, load averages: 40.08 31.73 27.59

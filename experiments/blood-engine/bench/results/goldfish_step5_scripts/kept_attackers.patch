@@ -1,0 +1,34 @@
+Step 5 of the goldfish, its first change: the list of a turn's attackers is the game's own storage, not made anew each
+turn. Measured on 2026-12-31 as the label kept-attackers and not kept (results-stage2.md, "The first change"). On the
+source of broodfire-2, commit 78d35e91, which 103f90bb still has. Built with --lto thin into a file named goldfish it
+gives sha1 be422756e12be08af3934a6ce49a31c101be1baa. From the repository root: git apply THIS_FILE.
+
+diff --git a/experiments/blood-engine/goldfish/combat.blood b/experiments/blood-engine/goldfish/combat.blood
+index 78fdd0e..13f0f4e 100644
+--- a/experiments/blood-engine/goldfish/combat.blood
++++ b/experiments/blood-engine/goldfish/combat.blood
+@@ -14,3 +14,6 @@ pub fn Game.attack(mut game: Game, tables: Tables, turn: u32) {
+     game.find_holds(tables, .None, paid)
+-    let attackers: Vec<goldfish.ids.PermanentId> = []
++    // The game's list, so that no turn makes one; out of the game meanwhile, since calls that
++    // change the game read it.
++    let attackers = std.mem.take(mut game.attackers)
++    attackers.clear()
+     for permanent in game.board.permanents {
+@@ -60,2 +63,3 @@ pub fn Game.attack(mut game: Game, tables: Tables, turn: u32) {
+     }
++    game.attackers = move attackers
+     game.damage += game.combat
+diff --git a/experiments/blood-engine/goldfish/game.blood b/experiments/blood-engine/goldfish/game.blood
+index d1e31d8..ccb24de 100644
+--- a/experiments/blood-engine/goldfish/game.blood
++++ b/experiments/blood-engine/goldfish/game.blood
+@@ -46,2 +46,4 @@ pub struct Game {
+     priv costs: Vec<Cost>
++    /// Who attacks: for `Game.attack` alone, which empties it before it fills it.
++    pub attackers: Vec<goldfish.ids.PermanentId>
+ }
+@@ -74,2 +76,3 @@ pub fn Game.new(level: goldfish.wire.Trace) -> Game {
+         costs: [],
++        attackers: [],
+     }

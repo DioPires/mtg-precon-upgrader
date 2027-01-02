@@ -1,0 +1,363 @@
+Command, from the repository root: zsh $WORK/show.sh $WORK/mutate_harness.py uv run python $WORK/mutate_harness.py .
+Settings: the harness as corrected in review round 1 of change 6; binaries as recorded. Run 3 stopped before its first edit. Personal paths stripped.
+--- output
+Tue Dec 29 18:26:00 UTC 2026
+load averages: 29.36 29.23 26.22
+--- mutate_harness.py
+"""python mutate_harness.py REPO [NUMBER...]: each edit of one of the harness's files (bench/compare.py where none is named) in a scratch copy of
+the experiment, against the one test named (of tests/test_bench.py where no file is). "caught": pytest's exit code 1, its "1 failed", and an assertion of the test as what failed first, which stands beside it: no other exception counts."""
+import re, shutil, subprocess, sys, tempfile
+from pathlib import Path
+REPO = Path(sys.argv[1]).resolve(); TOP = Path(tempfile.mkdtemp()).resolve(); COPY = TOP / "experiments" / "blood-engine"
+shutil.copytree(REPO / "experiments" / "blood-engine", COPY, ignore=shutil.ignore_patterns("results", "__pycache__"))
+(COPY / "bench" / "results").symlink_to(REPO / "experiments" / "blood-engine" / "bench" / "results")
+for name in ("scripts", "data", "tests"):
+    (TOP / name).symlink_to(REPO / name)
+WHOLE = {name: (COPY / name).read_text() for name in ("bench/compare.py", "bench/compare_stages.py", "bench/compare_layouts.py", "bench/held_memory.py", "adapter/run.py")}
+E="test_each_label_s_samples_are_its_binary_s_at_every_position"; C="test_the_command_line_reports_every_figure_of_every_deck"
+V="test_a_sample_out_of_bounds_is_void_and_the_run_fails"; R="test_labels_and_groups_that_do_not_fit_are_refused"
+A="test_every_listed_binary_is_timed_on_the_same_records"; O="test_the_order_of_the_sides_is_a_williams_design"
+B="test_each_side_is_as_often_at_each_position_and_after_each_other"; G="test_one_void_sample_leaves_its_group_out_for_every_side"
+F="test_the_figures_come_from_the_samples_they_name"; U="test_a_label_is_set_against_the_first_by_the_samples_of_one_group"
+L="test_labels_of_other_records_are_not_compared"; X="test_what_the_process_before_is_across_the_groups"
+VOID='not any(each.get("void") for each in group.values())'
+M=[
+("return row[::-1] if k % 2 and number // k % 2 else row","return row",O+"[PAB-order1]"),
+("return row[::-1] if k % 2 and number // k % 2 else row","return row",B+"[5]"),
+("return row[::-1] if k % 2 and number // k % 2 else row","return row[::-1] if number // k % 2 else row",O+"[PABC-order2]"),
+("dict.fromkeys((step, k - step))","dict.fromkeys((k - step, step))",O+"[PABCD-order3]"),
+("first = [0, *(each for step in range(1, k // 2 + 1) for each in dict.fromkeys((step, k - step)))]","first = list(range(k))",B+"[4]"),
+("first = [0, *(each for step in range(1, k // 2 + 1) for each in dict.fromkeys((step, k - step)))]","first = list(range(k))",E),
+("sides[(each + number) % k]","sides[each % k]",A),
+("sides[(each + number) % k]","sides[(each - number) % k]",O+"[PABCD-order3]"),
+("sides[(each + number) % k]","sides[(each + 2 * number) % k]",X+"[5-others3-itself3]"),
+('["--labels", label]','["--labels", "stage1"]',"test_the_label_reaches_the_side_s_process"),
+('details.pop("chunks", record)','(details.pop("chunks", record), record)[1]',L+"[chunks-that-cancel]"),
+("expected[language] = expected[language] or played[\"fingerprint\"]\n                if played[\"fingerprint\"] != expected[language]:",
+ "expected[label] = expected.get(label) or played[\"fingerprint\"]\n                if played[\"fingerprint\"] != expected[label]:",L+"[other-deals]"),
+('"chunks": chunks}\n\n\ndef python_parallel','"chunks": [chunks]}\n\n\ndef python_parallel',A),
+('nargs="+", action="extend"','nargs="+"',R+"[twice-in-two-options]"),
+('nargs="+", action="extend"','nargs="+"',R+"[two-options-add-up]"),
+("if args.side and len(args.labels) > 1:","if False:",R+"[a-side-of-two]"),
+("if len(set(args.labels)) < len(args.labels):","if False:",R+"[twice]"),
+("if args.pairs % balanced:","if False:",R+"[1-groups]"),
+("math.lcm(*(2 * len(sides)","math.lcm(*(len(sides)",R+"[9-groups]"),
+(VOID,VOID.replace("any","all"),G),
+(VOID,'not group.get(labels[0], {}).get("void")',G),(VOID,'not group.get(labels[-1], {}).get("void")',G),
+("for group in played[1:] if","for group in played if",G),("for group in played[1:] if","for group in played if",E),
+(VOID,"True",V),
+('if not check["held"]]','if not check["held"] and blood is group[labels[0]]]',V),
+('["position"] == place for','["position"] <= place for',G),
+("beside(PYTHON, label, held))","beside(PYTHON, labels[0], held))",G),("beside(PYTHON, label, held))","beside(PYTHON, labels[0], held))",E),
+('beside(labels[0], label, (','beside(label, labels[0], (',G),('beside(labels[0], label, (','beside(label, labels[0], (',E),
+("for label in labels[1:]}}","for label in labels}}",A),
+("group[label] = played\n","group[label] = played if number != 3 else groups[layout][2][label]\n",E),
+('return python_baseline.summary([read(first, key) / read(other, other_key) for first, other in pairs])',
+ 'return python_baseline.summary([read(first, key) / read(other, other_key) for first, other in pairs]) | {"median": statistics.fmean([read(first, key) / read(other, other_key) for first, other in pairs])}',U),
+('return python_baseline.summary([read(first, key) / read(other, other_key) for first, other in pairs])',
+ 'return python_baseline.summary([read(first, key) / read(other, other_key) for first, other in pairs]) | {"median": statistics.fmean([read(first, key) / read(other, other_key) for first, other in pairs])}',F),
+('ratio(one_core, "loop_s", "loop_s")','ratio(one_core, "wall_s", "wall_s")',U),
+('ratio(one_core, "binary.cpu_s", "binary.cpu_s")','ratio(one_core, "cpu_s", "cpu_s")',U),
+('found["parallel"] = {key: ratio(parallel','found["parallel"] = {key: ratio(one_core',U),
+("{next(iter(result['figures']))} over","{label} over",E),
+("bench_decks(report, args.decks, args.labels,","bench_decks(report, args.decks, args.labels[:1],","test_a_binary_that_changes_during_the_run_writes_no_results[the-second]"),
+("binaries(args.labels)","binaries(args.labels[:1])","test_nothing_runs_without_the_recorded_binary[the-second]"),
+("args.pairs = args.pairs or balanced","args.pairs = args.pairs or 2 * balanced",C),
+# The records fingerprinted before the side's peak is read; the peak test takes the largest gap of three samples.
+*(((('    records = details.pop("chunks", record)\n', '    told = python_baseline.fingerprint(details.pop("chunks", record))\n'),
+    ('"fingerprint": python_baseline.fingerprint(records)', '"fingerprint": told')), None,
+   f"test_a_side_s_peak_leaves_out_its_fingerprint[{side}]") for side in ("python", "blood")),
+("return row[::-1] if k % 2 and number // k % 2 else row","return row",V),
+]
+OLD=len(M)
+P="test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks"; T="test_compare_layouts.py::"; S="test_stages.py::"; Q="test_compare_stages.py::"
+SIDE1,SIDE16,SIDEP=P+"[blood_one_core-1-1-3]",P+"[blood_parallel-16-1-63]",P+"[blood_one_process-1-16-3]"
+RUN,LAY,STG="adapter/run.py","bench/compare_layouts.py","bench/compare_stages.py"
+CLI=T+"test_the_command_line_reports_every_deck_with_its_control_and_curve"; TOLD=T+"test_each_process_is_told_its_threads"
+PEAK=T+"test_peaks_and_cpu_time_are_added_up_over_the_processes"; ONE=Q+"test_the_command_line_reports_every_deck_with_its_control"
+TELL=S+"test_a_binary_is_told_its_threads_and_not_left_to_the_caller_s"; ALONE=S+"test_a_binary_of_one_thread_is_not_started_for_several"
+# Several threads (change 6).
+M+=[
+('"parallel": 1, "one_process": WORKERS}','"parallel": 1, "one_process": 1}',SIDEP),
+('    del details["loop_s"]       # its chunks overlap: their loops add up to no time that passed\n','',SIDEP),
+('                                  THREADS["parallel"])\n','                                  THREADS["one_process"])\n',SIDE16),
+('THREADS = {"one_core": 1,','THREADS = {"one_core": 2,',SIDE1),
+('stderr=subprocess.PIPE, env=env)','stderr=subprocess.PIPE)',SIDEP),
+('math.lcm(','max(',R+"[in-every-layout]"),
+('for layout, pairs in (("parallel", parallel), ("one_process", one_process)):','for layout, pairs in (("parallel", parallel),):',F),
+('("parallel", parallel), ("one_process", one_process)) if pairs}','("parallel", parallel)) if pairs}',F),
+('"one_process": ("python_parallel",','"one_process": ("python_one_core",',A),
+('"one_process": ("python_parallel", "blood_one_process")','"one_process": ("python_parallel", "blood_parallel")',A),
+('if THREADS[layout] == 1 or run.STAGES[label].threaded]','if THREADS[layout] == 1]',A),
+('for level in range(int(printed("sysctl", "-n", "hw.nperflevels")))]','for level in range(1)]',C),
+('"threads": {layout: THREADS[layout] for','"threads": {layout: 1 for',A),
+('run.binary_of(label, THREADS[side.removeprefix("blood_")])','run.binary_of(label)',"test_a_side_of_several_threads_takes_no_binary_of_one"),
+(RUN,'{**os.environ, "BLOOD_THREADS": str(threads)}','{"BLOOD_THREADS": str(threads), **os.environ}',TELL),
+(RUN,'if threads > 1 and not stage.threaded:','if False:',ALONE),
+(RUN,'return started(binary_of(label, threads), request, threads)','return started(binary_of(label, threads), request, 1)',TELL),
+(RUN,'                          env=on_threads(threads))','                          env=on_threads(1))',TELL),
+(STG,'encoding="utf-8", env=env)','encoding="utf-8")',Q+"test_a_binary_is_timed_on_one_thread_whatever_the_caller_s_setting"),
+(STG,'"threads": THREADS,','"threads": 16,',ONE),
+(STG,'        if measure in judged:','        if measure in JUDGED:',CLI),
+(LAY,'"peak_bytes": compare.peak_sum(took)','"peak_bytes": max(each["peak_bytes"] for each in took)',PEAK),
+(LAY,'"largest_peak_bytes": max(each["peak_bytes"] for each in took)','"largest_peak_bytes": compare.peak_sum(took)',PEAK),
+(LAY,'sum(each["cpu_s"] for each in took)','took[0]["cpu_s"]',PEAK),
+(LAY,'each_on = threads or compare.THREADS["parallel"]','each_on = threads or compare.THREADS["one_process"]',TOLD),
+(LAY,'now: compare.THREADS["one_process"]}\n','now: 1}\n',TOLD),
+(LAY,'"again": before}','"again": now}',TOLD),
+(LAY,'(place + number) % len(CURVE)','place',TOLD),
+(LAY,'for number in range(curve + 1 if curve else 0)','for number in range(curve)',CLI),
+(LAY,'for played in rounds[1:] for each in played','for played in rounds for each in played',CLI),
+(LAY,'"whole_s": decoded - start','"whole_s": answered - start',CLI),
+(LAY,'"wall_s": answered - encoded','"wall_s": answered - start',CLI),
+(LAY,'([chunks] if threads else [[chunk] for chunk in chunks])','([[chunk] for chunk in chunks])',CLI),
+(LAY,'"now": compare.THREADS["one_process"]}, "method"','"now": 1}, "method"',CLI),
+(LAY,'"answer_sha1": run.sha1(text.encode())','"answer_sha1": run.sha1(texts[0])',CLI),
+(LAY,'    if other := {','    if False and {',T+"test_a_curve_of_other_answers_is_not_told"),
+(LAY,'    if args.before == args.now:','    if False:',T+"test_labels_that_do_not_fit_are_refused[one-binary-twice]"),
+(LAY,'choices=threaded,','choices=run.STAGES,',T+"test_labels_that_do_not_fit_are_refused[a-binary-of-one-thread]"),
+(STG,'                    if found != records:','                    if False:',T+"test_a_binary_of_other_records_is_not_compared"),
+]
+EIGHTY_FOUR=len(M)
+# The review's fixes: the memory held at once.
+HELD="bench/held_memory.py"; MEM=T+"test_memory_is_told_between_what_was_seen_and_what_can_have_been"; PS=T+"test_the_sampler_reads_what_ps_reads_of_the_binary_s_processes_alone"
+AT=T+"test_what_was_held_at_once_is_what_two_sweeps_in_a_row_saw"; ALIVE=T+"test_what_can_have_been_held_at_once_is_the_peaks_of_those_there_together"
+SAW=T+"test_a_sample_tells_what_the_sampler_saw"; SAYS=T+"test_one_process_holds_less_only_under_the_lower_bound_and_more_only_over_the_upper"
+M+=[
+(LAY,'if start <= moment <= end)','if start <= moment)',ALIVE+"[one-after-another]"),
+(LAY,'if start <= moment <= end)','if start <= moment < end)',ALIVE+"[one-starts-as-the-other-ends]"),
+(LAY,'    return max(sum(peak','    return min(sum(peak',ALIVE+"[some-together]"),
+(LAY,'(began, time.perf_counter())','(began, began)',MEM),
+(LAY,'"held_least_bytes": max(held, took["largest_peak_bytes"])','"held_least_bytes": held',SAW+"[less-than-the-largest-peak]"),
+(LAY,'"held_least_bytes": max(held, took["largest_peak_bytes"])','"held_least_bytes": took["largest_peak_bytes"]',SAW+"[more-than-the-largest-peak]"),
+(LAY,'for place in (0, 1))','for place in (0, 0))',SAW+"[more-than-the-largest-peak]"),
+(LAY,'seen = [sweep for sweep in sweeps if sweep[1]]','seen = sweeps',SAW+"[less-than-the-largest-peak]"),
+(LAY,'[statistics.median(apart), max(apart)]','[max(apart), max(apart)]',SAW+"[more-than-the-largest-peak]"),
+(LAY,'if least["change"]["high"] < min(1, least["control"]["low"]):','if least["change"]["high"] < least["control"]["low"]:',SAYS+"[under-a-control-that-is-off-and-more-than-the-lower-bound]"),
+(LAY,'if least["change"]["high"] < min(1, least["control"]["low"]):','if least["change"]["high"] < 1:',SAYS+"[under-the-upper-bound-alone]"),
+(LAY,'if most["change"]["low"] > max(1, most["control"]["high"]):','if most["change"]["low"] > most["control"]["high"]:',SAYS+"[over-a-control-that-is-off-and-less-than-the-upper-bound]"),
+(LAY,'if most["change"]["low"] > max(1, most["control"]["high"]):','if most["change"]["low"] > 1:',SAYS+"[over-the-lower-bound-alone]"),
+(LAY,'least, most = figures["held_least_bytes"], figures["alive_bytes"]','most, least = figures["held_least_bytes"], figures["alive_bytes"]',SAYS+"[under-the-upper-bound-alone]"),
+(LAY,'< compare_stages.LEAST_PAIRS:','< 19:',SAYS+"[too-few-pairs]"),
+(LAY,'judged=() if memory else JUDGED','judged=JUDGED',MEM),
+(LAY,'measures=MEASURES + SAMPLED if memory else MEASURES','measures=MEASURES + SAMPLED[:1] if memory else MEASURES',MEM),
+(LAY,'"memory": args.memory, "threads"','"memory": False, "threads"',MEM),
+(LAY,'    if "memory_verdict" in result:','    if "memory_verdict" not in result:',MEM),
+(LAY,'JUDGED = ("wall_s",)','JUDGED = ("wall_s", "peak_bytes")',CLI),
+(LAY,'then = parser.add_mutually_exclusive_group()','then = parser',T+"test_a_curve_beside_the_sampler_is_refused"),
+(HELD,'min(held, after[pid]) for','held for',AT+"[the-less-of-both-readings]"),
+(HELD,'after[pid]) for pid, held in before.items() if pid in after)','after.get(pid, held)) for pid, held in before.items())',AT+"[one-ended-before-the-other]"),
+(HELD,'    return max((sum(','    return min((sum(',AT+"[the-highest-moment]"),
+(HELD,'pid: read[place] for','pid: read[0] for',AT+"[the-highest-moment]"),
+(HELD,' and path.value == wanted:',':',PS),
+(HELD,'2 + 6, 2 + 7','2 + 7, 2 + 6',PS),
+(HELD,'RESIDENT, FOOTPRINT = 4, 2 + 35, 2 + 6','RESIDENT, FOOTPRINT = 4, 2 + 35, 2 + 5',PS),
+(HELD,'os.path.realpath(binary)]','str(binary) + "s"]',PS),
+]
+M=[each if len(each) == 4 else ("bench/compare.py", *each) for each in M]
+NUMBERS = [int(each) for each in sys.argv[2:]] or range(1, len(M) + 1)
+M = [M[number - 1] for number in NUMBERS]
+caught = 0; gone = []
+def played(test):
+    done = subprocess.run(["uv", "run", "--with", "pytest", "python", "-B", "-m", "pytest", "-q", "-x", "--no-header", "-p",
+                           "no:cacheprovider", str(COPY / "tests") + "/" + (test if "::" in test else "test_bench.py::" + test)], cwd=REPO, capture_output=True, text=True)
+    return done.returncode, done.stdout.splitlines()
+for test in dict.fromkeys(test for *_, test in M):
+    code, lines = played(test)
+    print("as it is:", test, "|", lines[-1], flush=True)
+    assert code == 0, lines
+for number, (name, old, new, test) in enumerate(M, 1):
+    number = NUMBERS[number - 1]
+    path, whole = COPY / name, WHOLE[name]
+    edits = old if new is None else ((old, new),)
+    text = whole
+    if any(whole.count(a) != 1 for a, _ in edits):
+        gone.append(number); print(number, "ANCHOR GONE", edits, flush=True); continue
+    for a, b in edits:
+        text = text.replace(a, b)
+    path.write_text(text)
+    code, lines = played(test)
+    path.write_text(whole)
+    why = next((line for line in lines if line.startswith("E ")), "-").replace(str(TOP), "COPY")
+    # Caught: by an assertion of the test, `assert` or `pytest.raises`, and by no other exception.
+    hit = code == 1 and lines[-1].startswith("1 failed") and bool(re.match(r"E +(AssertionError|assert |Failed: DID NOT RAISE)", why))
+    caught += hit
+    print(number, name, "caught" if hit else f"*** NOT CAUGHT, exit {code}", "|", test, "|", edits[-1][1][-70:].replace("\n", " "), "|", why[:130], flush=True)
+shutil.rmtree(TOP)
+print("caught", caught, "of", len(M), "; distinct edits", len({(str(old), new) for _, old, new, _ in M}), "; anchors gone", gone, flush=True)
+--- run
+as it is: test_the_order_of_the_sides_is_a_williams_design[PAB-order1] | 1 passed in 0.06s
+as it is: test_each_side_is_as_often_at_each_position_and_after_each_other[5] | 1 passed in 0.06s
+as it is: test_the_order_of_the_sides_is_a_williams_design[PABC-order2] | 1 passed in 0.06s
+as it is: test_the_order_of_the_sides_is_a_williams_design[PABCD-order3] | 1 passed in 0.05s
+as it is: test_each_side_is_as_often_at_each_position_and_after_each_other[4] | 1 passed in 0.06s
+as it is: test_each_label_s_samples_are_its_binary_s_at_every_position | 1 passed in 13.38s
+as it is: test_every_listed_binary_is_timed_on_the_same_records | 1 passed in 44.56s
+as it is: test_what_the_process_before_is_across_the_groups[5-others3-itself3] | 1 passed in 0.05s
+as it is: test_the_label_reaches_the_side_s_process | 1 passed in 0.29s
+as it is: test_labels_of_other_records_are_not_compared[chunks-that-cancel] | 1 passed in 0.75s
+as it is: test_labels_of_other_records_are_not_compared[other-deals] | 1 passed in 0.56s
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[twice-in-two-options] | 1 passed in 0.13s
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[two-options-add-up] | 1 passed in 0.18s
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[a-side-of-two] | 1 passed in 0.17s
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[twice] | 1 passed in 0.17s
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[1-groups] | 1 passed in 0.14s
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[9-groups] | 1 passed in 0.15s
+as it is: test_one_void_sample_leaves_its_group_out_for_every_side | 1 passed in 0.04s
+as it is: test_a_sample_out_of_bounds_is_void_and_the_run_fails | 1 passed in 6.10s
+as it is: test_a_label_is_set_against_the_first_by_the_samples_of_one_group | 1 passed in 0.05s
+as it is: test_the_figures_come_from_the_samples_they_name | 1 passed in 0.05s
+as it is: test_a_binary_that_changes_during_the_run_writes_no_results[the-second] | 1 passed in 5.95s
+as it is: test_nothing_runs_without_the_recorded_binary[the-second] | 1 passed in 0.19s
+as it is: test_the_command_line_reports_every_figure_of_every_deck | 1 passed in 10.22s
+as it is: test_a_side_s_peak_leaves_out_its_fingerprint[python] | 1 passed in 10.76s
+as it is: test_a_side_s_peak_leaves_out_its_fingerprint[blood] | 1 passed in 1.51s
+as it is: test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks[blood_one_process-1-16-3] | 1 passed in 0.22s
+as it is: test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks[blood_parallel-16-1-63] | 1 passed in 0.21s
+as it is: test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks[blood_one_core-1-1-3] | 1 passed in 0.23s
+as it is: test_labels_and_groups_that_do_not_fit_are_refused[in-every-layout] | 1 passed in 0.14s
+as it is: test_a_side_of_several_threads_takes_no_binary_of_one | 1 passed in 0.05s
+as it is: test_stages.py::test_a_binary_is_told_its_threads_and_not_left_to_the_caller_s | 1 passed in 0.17s
+as it is: test_stages.py::test_a_binary_of_one_thread_is_not_started_for_several | 1 passed in 0.01s
+as it is: test_compare_stages.py::test_a_binary_is_timed_on_one_thread_whatever_the_caller_s_setting | 1 passed in 0.31s
+as it is: test_compare_stages.py::test_the_command_line_reports_every_deck_with_its_control | 1 passed in 1.30s
+as it is: test_compare_layouts.py::test_the_command_line_reports_every_deck_with_its_control_and_curve | 1 passed in 3.25s
+as it is: test_compare_layouts.py::test_peaks_and_cpu_time_are_added_up_over_the_processes | 1 passed in 0.56s
+as it is: test_compare_layouts.py::test_each_process_is_told_its_threads | 1 passed in 0.89s
+as it is: test_compare_layouts.py::test_a_curve_of_other_answers_is_not_told | 1 passed in 0.92s
+as it is: test_compare_layouts.py::test_labels_that_do_not_fit_are_refused[one-binary-twice] | 1 passed in 0.13s
+as it is: test_compare_layouts.py::test_labels_that_do_not_fit_are_refused[a-binary-of-one-thread] | 1 passed in 0.12s
+as it is: test_compare_layouts.py::test_a_binary_of_other_records_is_not_compared | 1 passed in 0.34s
+as it is: test_compare_layouts.py::test_what_can_have_been_held_at_once_is_the_peaks_of_those_there_together[one-after-another] | 1 passed in 0.04s
+as it is: test_compare_layouts.py::test_what_can_have_been_held_at_once_is_the_peaks_of_those_there_together[one-starts-as-the-other-ends] | 1 passed in 0.04s
+as it is: test_compare_layouts.py::test_what_can_have_been_held_at_once_is_the_peaks_of_those_there_together[some-together] | 1 passed in 0.03s
+as it is: test_compare_layouts.py::test_memory_is_told_between_what_was_seen_and_what_can_have_been | 1 passed in 2.16s
+as it is: test_compare_layouts.py::test_a_sample_tells_what_the_sampler_saw[less-than-the-largest-peak] | 1 passed in 0.05s
+as it is: test_compare_layouts.py::test_a_sample_tells_what_the_sampler_saw[more-than-the-largest-peak] | 1 passed in 0.04s
+as it is: test_compare_layouts.py::test_one_process_holds_less_only_under_the_lower_bound_and_more_only_over_the_upper[under-a-control-that-is-off-and-more-than-the-lower-bound] | 1 passed in 0.04s
+as it is: test_compare_layouts.py::test_one_process_holds_less_only_under_the_lower_bound_and_more_only_over_the_upper[under-the-upper-bound-alone] | 1 passed in 0.03s
+as it is: test_compare_layouts.py::test_one_process_holds_less_only_under_the_lower_bound_and_more_only_over_the_upper[over-a-control-that-is-off-and-less-than-the-upper-bound] | 1 passed in 0.03s
+as it is: test_compare_layouts.py::test_one_process_holds_less_only_under_the_lower_bound_and_more_only_over_the_upper[over-the-lower-bound-alone] | 1 passed in 0.04s
+as it is: test_compare_layouts.py::test_one_process_holds_less_only_under_the_lower_bound_and_more_only_over_the_upper[too-few-pairs] | 1 passed in 0.03s
+as it is: test_compare_layouts.py::test_a_curve_beside_the_sampler_is_refused | 1 passed in 0.04s
+as it is: test_compare_layouts.py::test_what_was_held_at_once_is_what_two_sweeps_in_a_row_saw[the-less-of-both-readings] | 1 passed in 0.04s
+as it is: test_compare_layouts.py::test_what_was_held_at_once_is_what_two_sweeps_in_a_row_saw[one-ended-before-the-other] | 1 passed in 0.04s
+as it is: test_compare_layouts.py::test_what_was_held_at_once_is_what_two_sweeps_in_a_row_saw[the-highest-moment] | 1 passed in 0.04s
+as it is: test_compare_layouts.py::test_the_sampler_reads_what_ps_reads_of_the_binary_s_processes_alone | 1 passed in 0.94s
+1 bench/compare.py caught | test_the_order_of_the_sides_is_a_williams_design[PAB-order1] | return row | E       AssertionError: assert ['PAB', 'ABP'...', 'BPA', ...] == ['PAB', 'ABP'...', 'APB', ...]
+2 bench/compare.py caught | test_each_side_is_as_often_at_each_position_and_after_each_other[5] | return row | E           AssertionError: assert Counter({(0, ...4, (4, 0): 4}) == {(0, 1): 2, (...0, 4): 2, ...}
+3 bench/compare.py caught | test_the_order_of_the_sides_is_a_williams_design[PABC-order2] | return row[::-1] if number // k % 2 else row | E       AssertionError: assert ['PACB', 'ABP..., 'CPBA', ...] == ['PACB', 'ABP..., 'ABPC', ...]
+4 bench/compare.py caught | test_the_order_of_the_sides_is_a_williams_design[PABCD-order3] | dict.fromkeys((k - step, step)) | E       AssertionError: assert ['PDACB', 'AP... 'BCADP', ...] == ['PADBC', 'AB... 'CBDAP', ...]
+5 bench/compare.py caught | test_each_side_is_as_often_at_each_position_and_after_each_other[4] | first = list(range(k)) | E           AssertionError: assert Counter({(0, ...6, (3, 0): 6}) == {(0, 1): 2, (...1, 0): 2, ...}
+6 bench/compare.py caught | test_each_label_s_samples_are_its_binary_s_at_every_position | first = list(range(k)) | E       AssertionError: assert [('one_core',...'large'), ...] == [('one_core',...'large'), ...]
+7 bench/compare.py caught | test_every_listed_binary_is_timed_on_the_same_records | sides[each % k] | E       AssertionError: assert {'one_core': ...ds': [0, 16]}} == {'one_core': ...ads': [8, 8]}}
+8 bench/compare.py caught | test_the_order_of_the_sides_is_a_williams_design[PABCD-order3] | sides[(each - number) % k] | E       AssertionError: assert ['PADBC', 'DP... 'CBDAP', ...] == ['PADBC', 'AB... 'CBDAP', ...]
+9 bench/compare.py caught | test_what_the_process_before_is_across_the_groups[5-others3-itself3] | sides[(each + 2 * number) % k] | E       assert {(2, 2, 2, 3), (2, 2, 3, 3)} == {(2, 2, 3, 3)}
+10 bench/compare.py caught | test_the_label_reaches_the_side_s_process | ["--labels", "stage1"] | E       AssertionError: assert ({'started': ...', ...}, None) == ({}, 'anvil-c... exit code 2')
+11 bench/compare.py caught | test_labels_of_other_records_are_not_compared[chunks-that-cancel] | (details.pop("chunks", record), record)[1] | E       AssertionError: assert ({'started': ...h-O', ...}, 0) == ({}, 1)
+12 bench/compare.py caught | test_labels_of_other_records_are_not_compared[other-deals] | erprint"]                 if played["fingerprint"] != expected[label]: | E       AssertionError: assert ({'started': ...h-O', ...}, 0) == ({}, 1)
+13 bench/compare.py caught | test_every_listed_binary_is_timed_on_the_same_records | "chunks": [chunks]}   def python_parallel | E       AssertionError: anvil-chorus: blood_parallel (stage1) gave another record: 9d7635f54c1a446c3efa99ff8692f8a7d7b18b201abc9ac
+14 bench/compare.py caught | test_labels_and_groups_that_do_not_fit_are_refused[twice-in-two-options] | nargs="+" | E       AssertionError: assert (0, 'started:...s 40.3 MiB\n') == (2, '')
+15 bench/compare.py caught | test_labels_and_groups_that_do_not_fit_are_refused[two-options-add-up] | nargs="+" | E       AssertionError: assert (0, 'started:...s 40.9 MiB\n') == (2, '')
+16 bench/compare.py caught | test_labels_and_groups_that_do_not_fit_are_refused[a-side-of-two] | if False: | E       assert (0, '{"wall_s...nt": 22}}}\n') == (2, '')
+17 bench/compare.py caught | test_labels_and_groups_that_do_not_fit_are_refused[twice] | if False: | E       AssertionError: assert (0, 'started:...0 max 1.00\n') == (2, '')
+18 bench/compare.py caught | test_labels_and_groups_that_do_not_fit_are_refused[1-groups] | if False: | E       AssertionError: assert (0, 'started:...9 max 0.99\n') == (2, '')
+19 bench/compare.py caught | test_labels_and_groups_that_do_not_fit_are_refused[9-groups] | math.lcm(*(len(sides) | E       AssertionError: assert (0, 'started:...9 max 0.99\n') == (2, '')
+20 bench/compare.py caught | test_one_void_sample_leaves_its_group_out_for_every_side | not all(each.get("void") for each in group.values()) | E       AssertionError: assert {'one_core': ...': [1, 1, 0]}} == {'one_core': ...': [1, 0, 0]}}
+21 bench/compare.py caught | test_one_void_sample_leaves_its_group_out_for_every_side | not group.get(labels[0], {}).get("void") | E       AssertionError: assert {'one_core': ...': [1, 1, 0]}} == {'one_core': ...': [1, 0, 0]}}
+22 bench/compare.py caught | test_one_void_sample_leaves_its_group_out_for_every_side | not group.get(labels[-1], {}).get("void") | E       AssertionError: assert {'one_core': ...': [1, 0, 0]}} == {'one_core': ...': [1, 0, 0]}}
+23 bench/compare.py caught | test_one_void_sample_leaves_its_group_out_for_every_side | for group in played if | E       AssertionError: assert {'one_core': ...': [1, 0, 1]}} == {'one_core': ...': [1, 0, 0]}}
+24 bench/compare.py caught | test_each_label_s_samples_are_its_binary_s_at_every_position | for group in played if | E       AssertionError: assert {'one_core': ...[2, 2, 3, 2]}} == {'one_core': ...[2, 2, 2, 2]}}
+25 bench/compare.py caught | test_a_sample_out_of_bounds_is_void_and_the_run_fails | True | E       AssertionError: assert {'stage1': {'...8896]}}, ...}} == {'stage1': {'..._memory': {}}}
+26 bench/compare.py caught | test_a_sample_out_of_bounds_is_void_and_the_run_fails | if not check["held"] and blood is group[labels[0]]] | E       assert "void samples...grinder': 14}" == "void samples...grinder': 28}"
+27 bench/compare.py caught | test_one_void_sample_leaves_its_group_out_for_every_side | ["position"] <= place for | E       AssertionError: assert {'one_core': ...': [1, 1, 1]}} == {'one_core': ...': [1, 0, 0]}}
+28 bench/compare.py caught | test_one_void_sample_leaves_its_group_out_for_every_side | beside(PYTHON, labels[0], held)) | E       AssertionError: assert {'plain': [{'...od': [10.0]}]} == {'plain': [{'...blood': [5]}]}
+29 bench/compare.py caught | test_each_label_s_samples_are_its_binary_s_at_every_position | beside(PYTHON, labels[0], held)) | E       AssertionError: assert {'plain': [1.....0, 1.0, ...]} == {'plain': [1,...2, 2, 2, ...]}
+30 bench/compare.py caught | test_one_void_sample_leaves_its_group_out_for_every_side | beside(label, labels[0], ( | E       AssertionError: assert ('blank', {'m...ples': [2.0]}) == ('blank', {'m...ples': [0.5]})
+31 bench/compare.py caught | test_each_label_s_samples_are_its_binary_s_at_every_position | beside(label, labels[0], ( | E       AssertionError: assert {'large': {'m...0, 2.0, ...]}} == {'large': {'m...5, 0.5, ...]}}
+32 bench/compare.py caught | test_every_listed_binary_is_timed_on_the_same_records | for label in labels}} | E       AssertionError: assert (['stage1', '...ecords', ...]) == (['stage1', '...', 'threads'])
+33 bench/compare.py caught | test_each_label_s_samples_are_its_binary_s_at_every_position | group[label] = played if number != 3 else groups[layout][2][label]  | E       AssertionError: assert [('one_core',...'large'), ...] == [('one_core',...'large'), ...]
+34 bench/compare.py caught | test_a_label_is_set_against_the_first_by_the_samples_of_one_group | read(first, key) / read(other, other_key) for first, other in pairs])} | E       AssertionError: assert {'median': 2...., 0.125, 6.0]} == {'median': 1.....5, 0.125, 6]}
+35 bench/compare.py caught | test_the_figures_come_from_the_samples_they_name | read(first, key) / read(other, other_key) for first, other in pairs])} | E       AssertionError: assert {'median': 13...5, 8.0, 30.0]} == {'median': 8....5, 8.0, 30.0]}
+36 bench/compare.py caught | test_a_label_is_set_against_the_first_by_the_samples_of_one_group | ratio(one_core, "wall_s", "wall_s") | E       AssertionError: assert {'loop_one_co..., 18.0]}, ...} == {'loop_one_co...25, 18]}, ...}
+37 bench/compare.py caught | test_a_label_is_set_against_the_first_by_the_samples_of_one_group | ratio(one_core, "cpu_s", "cpu_s") | E       AssertionError: assert {'loop_one_co..., 18.0]}, ...} == {'loop_one_co...25, 18]}, ...}
+38 bench/compare.py caught | test_a_label_is_set_against_the_first_by_the_samples_of_one_group | found["parallel"] = {key: ratio(one_core | E       AssertionError: assert {'loop_one_co..., 18.0]}, ...} == {'loop_one_co...25, 18]}, ...}
+39 bench/compare.py caught | test_each_label_s_samples_are_its_binary_s_at_every_position | {label} over | E       assert '\n  plain over large: loop_one_core wall_s: ratio min 0.12 median 1.00 max 8.00\n' in 'started: 2026-12-29T18:31:5
+40 bench/compare.py caught | test_a_binary_that_changes_during_the_run_writes_no_results[the-second] | bench_decks(report, args.decks, args.labels[:1], | E       AssertionError: assert {'started': '...-Mach-O', ...} == {}
+41 bench/compare.py caught | test_nothing_runs_without_the_recorded_binary[the-second] | binaries(args.labels[:1]) | E       AssertionError: assert ({}, 'anvil-c...ild and run)') == ({}, 'lto: /p...ild and run)')
+42 bench/compare.py caught | test_the_command_line_reports_every_figure_of_every_deck | args.pairs = args.pairs or 2 * balanced | E       assert (320, 8, True) == (320, 4, True)
+43 bench/compare.py caught | test_a_side_s_peak_leaves_out_its_fingerprint[python] | "fingerprint": told | E       assert 65536 > 1048576
+44 bench/compare.py caught | test_a_side_s_peak_leaves_out_its_fingerprint[blood] | "fingerprint": told | E       assert 65536 > 1048576
+45 bench/compare.py caught | test_a_sample_out_of_bounds_is_void_and_the_run_fails | return row | E       AssertionError: assert ['python', 's...'python', ...] == ['python', 's...'python', ...]
+46 bench/compare.py caught | test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks[blood_one_process-1-16-3] | "parallel": 1, "one_process": 1} | E       AssertionError: assert (1, '1\n') == (1, '16\n')
+47 bench/compare.py caught | test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks[blood_one_process-1-16-3] |  | E       AssertionError: assert ('loop_s' in {'wall_s': 0.1594283339800313, 'cpu_s': 0.01124699999999998, 'loop_s': 0.000713168, 'b
+48 bench/compare.py caught | test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks[blood_parallel-16-1-63] |                                   THREADS["one_process"])  | E       AssertionError: assert (16, '16\n16\...16\n16\n16\n') == (16, '1\n1\n1...1\n1\n1\n1\n')
+49 bench/compare.py caught | test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks[blood_one_core-1-1-3] | THREADS = {"one_core": 2, | E       AssertionError: assert (1, '2\n') == (1, '1\n')
+50 bench/compare.py caught | test_a_side_plays_the_binary_of_its_label_and_adds_the_peaks[blood_one_process-1-16-3] | stderr=subprocess.PIPE) | E       AssertionError: assert (1, '7\n') == (1, '16\n')
+51 bench/compare.py caught | test_labels_and_groups_that_do_not_fit_are_refused[in-every-layout] | max( | E       AssertionError: assert (0, 'started:...7 max 0.88\n') == (2, '')
+52 bench/compare.py caught | test_the_figures_come_from_the_samples_they_name | for layout, pairs in (("parallel", parallel),): | E       AssertionError: assert {'one_process', 'parallel'} <= dict_keys(['l...peak_memory'])
+53 bench/compare.py caught | test_the_figures_come_from_the_samples_they_name | ("parallel", parallel)) if pairs} | E       AssertionError: assert {'one_core': ...ytes': [10]}}} == {'one_core': ...ytes': [15]}}}
+54 bench/compare.py caught | test_every_listed_binary_is_timed_on_the_same_records | "one_process": ("python_one_core", | E       AssertionError: assert {'blood_one_p...hon_one_core'} == {'blood_one_p...hon_parallel'}
+55 bench/compare.py caught | test_every_listed_binary_is_timed_on_the_same_records | "one_process": ("python_parallel", "blood_parallel") | E       AssertionError: assert {'blood_paral...hon_parallel'} == {'blood_one_p...hon_parallel'}
+56 bench/compare.py caught | test_every_listed_binary_is_timed_on_the_same_records | if THREADS[layout] == 1] | E       AssertionError: assert {'one_core': ...2, ...], ...}} == {'one_core': ...ads': [8, 8]}}
+57 bench/compare.py caught | test_the_command_line_reports_every_figure_of_every_deck | for level in range(1)] | E       AssertionError: assert 6 == 18
+58 bench/compare.py caught | test_every_listed_binary_is_timed_on_the_same_records | "threads": {layout: 1 for | E       AssertionError: assert {'one_core': ...e_process': 1} == {'one_core': ..._process': 16}
+59 bench/compare.py caught | test_a_side_of_several_threads_takes_no_binary_of_one | run.binary_of(label) | E       Failed: DID NOT RAISE ValueError
+60 adapter/run.py caught | test_stages.py::test_a_binary_is_told_its_threads_and_not_left_to_the_caller_s | {"BLOOD_THREADS": str(threads), **os.environ} | E       AssertionError: assert '7\n' == '1\n'
+61 adapter/run.py caught | test_stages.py::test_a_binary_of_one_thread_is_not_started_for_several | if False: | E       Failed: DID NOT RAISE ValueError
+62 adapter/run.py caught | test_stages.py::test_a_binary_is_told_its_threads_and_not_left_to_the_caller_s | return started(binary_of(label, threads), request, 1) | E       AssertionError: assert '1\n' == '16\n'
+63 adapter/run.py caught | test_stages.py::test_a_binary_is_told_its_threads_and_not_left_to_the_caller_s |                           env=on_threads(1)) | E       AssertionError: assert '1\n' == '16\n'
+64 bench/compare_stages.py caught | test_compare_stages.py::test_a_binary_is_timed_on_one_thread_whatever_the_caller_s_setting | encoding="utf-8") | E       AssertionError: assert (None, '7\n7\...7\n7\n7\n7\n') == (None, '1\n1\...1\n1\n1\n1\n')
+65 bench/compare_stages.py caught | test_compare_stages.py::test_the_command_line_reports_every_deck_with_its_control | "threads": 16, | E       assert 16 == 1
+66 bench/compare_stages.py caught | test_compare_layouts.py::test_the_command_line_reports_every_deck_with_its_control_and_curve |         if measure in JUDGED: | E           AssertionError: assert {'wall_s': No...w pairs', ...} == {'wall_s': 't...s': None, ...}
+67 bench/compare_layouts.py caught | test_compare_layouts.py::test_peaks_and_cpu_time_are_added_up_over_the_processes | "peak_bytes": max(each["peak_bytes"] for each in took) | E       AssertionError: assert {'peak_bytes'...2.0], [0.75])} == {'peak_bytes'...[12], [0.75])}
+68 bench/compare_layouts.py caught | test_compare_layouts.py::test_peaks_and_cpu_time_are_added_up_over_the_processes | "largest_peak_bytes": compare.peak_sum(took) | E       AssertionError: assert {'peak_bytes'...2.0], [0.75])} == {'peak_bytes'...[12], [0.75])}
+69 bench/compare_layouts.py caught | test_compare_layouts.py::test_peaks_and_cpu_time_are_added_up_over_the_processes | took[0]["cpu_s"] | E       AssertionError: assert {'peak_bytes'....75], [0.75])} == {'peak_bytes'...[12], [0.75])}
+70 bench/compare_layouts.py caught | test_compare_layouts.py::test_each_process_is_told_its_threads | each_on = threads or compare.THREADS["one_process"] | E       AssertionError: assert (None is None and ['a16', 'a16'...', 'a16', ...] == ['a1', 'a1', ...1', 'a1', ...]
+71 bench/compare_layouts.py caught | test_compare_layouts.py::test_each_process_is_told_its_threads | now: 1}  | E       AssertionError: assert (None is None and ['a1', 'a1', ...1', 'a1', ...] == ['a1', 'a1', ...1', 'a1', ...]
+72 bench/compare_layouts.py caught | test_compare_layouts.py::test_each_process_is_told_its_threads | "again": now} | E       AssertionError: assert (None is None and ['a1', 'a1', ...1', 'a1', ...] == ['a1', 'a1', ...1', 'a1', ...]
+73 bench/compare_layouts.py caught | test_compare_layouts.py::test_each_process_is_told_its_threads | place | E       AssertionError: assert (None is None and ['a1', 'a1', ...1', 'a1', ...] == ['a1', 'a1', ...1', 'a1', ...]
+74 bench/compare_layouts.py caught | test_compare_layouts.py::test_the_command_line_reports_every_deck_with_its_control_and_curve | for number in range(curve) | E           assert [[1, 2, 4, 8,... 4, 8, 16, 1]] == [[1, 2, 4, 8,... 8, 16, 1, 2]]
+75 bench/compare_layouts.py caught | test_compare_layouts.py::test_the_command_line_reports_every_deck_with_its_control_and_curve | for played in rounds for each in played | E               assert [0.0070702499...7080314308405] == [0.0063677500...7080314308405]
+76 bench/compare_layouts.py caught | test_compare_layouts.py::test_the_command_line_reports_every_deck_with_its_control_and_curve | "whole_s": answered - start | E               assert 0.07689116697292775 == 0.07523370801936835 ± 7.5e-08
+77 bench/compare_layouts.py caught | test_compare_layouts.py::test_the_command_line_reports_every_deck_with_its_control_and_curve | "wall_s": answered - start | E               assert 0.06772220716811717 == 0.061648791073821485 ± 6.2e-08
+78 bench/compare_layouts.py caught | test_compare_layouts.py::test_the_command_line_reports_every_deck_with_its_control_and_curve | ([[chunk] for chunk in chunks]) | E               AssertionError: assert ('threads', 16, 16) == ('threads', 1, 16)
+79 bench/compare_layouts.py caught | test_compare_layouts.py::test_the_command_line_reports_every_deck_with_its_control_and_curve | "now": 1}, "method" | E       AssertionError: assert {'before': 1, 'now': 1} == {'before': 1, 'now': 16}
+80 bench/compare_layouts.py caught | test_compare_layouts.py::test_the_command_line_reports_every_deck_with_its_control_and_curve | "answer_sha1": run.sha1(texts[0]) | E           AssertionError: assert (20 == (4 * 5) and False is True)
+81 bench/compare_layouts.py caught | test_compare_layouts.py::test_a_curve_of_other_answers_is_not_told |     if False and { | E       Failed: DID NOT RAISE ValueError
+82 bench/compare_layouts.py caught | test_compare_layouts.py::test_labels_that_do_not_fit_are_refused[one-binary-twice] |     if False: | E       AssertionError: assert ((0, 'started:...to 1.1225)\n') == (2, '')
+83 bench/compare_layouts.py caught | test_compare_layouts.py::test_labels_that_do_not_fit_are_refused[a-binary-of-one-thread] | choices=run.STAGES, | E       assert ((1, "started:...'now': 16}\n") == (2, '')
+84 bench/compare_stages.py caught | test_compare_layouts.py::test_a_binary_of_other_records_is_not_compared |                     if False: | E       assert ({'started': ...', ...}, None) == ({}, "anvil-c...le, stage1's")
+85 bench/compare_layouts.py caught | test_compare_layouts.py::test_what_can_have_been_held_at_once_is_the_peaks_of_those_there_together[one-after-another] | if start <= moment) | E       assert 18 == 7
+86 bench/compare_layouts.py caught | test_compare_layouts.py::test_what_can_have_been_held_at_once_is_the_peaks_of_those_there_together[one-starts-as-the-other-ends] | if start <= moment < end) | E       assert 7 == 12
+87 bench/compare_layouts.py caught | test_compare_layouts.py::test_what_can_have_been_held_at_once_is_the_peaks_of_those_there_together[some-together] |     return min(sum(peak | E       assert 5 == 12
+88 bench/compare_layouts.py caught | test_compare_layouts.py::test_memory_is_told_between_what_was_seen_and_what_can_have_been | (began, began) | E           assert 29310976 <= 4407296
+89 bench/compare_layouts.py caught | test_compare_layouts.py::test_a_sample_tells_what_the_sampler_saw[less-than-the-largest-peak] | "held_least_bytes": held | E       assert (300, 300, 40, 2, [3.0, 3.0]) == (300, 900, 40, 2, [3, 3])
+90 bench/compare_layouts.py caught | test_compare_layouts.py::test_a_sample_tells_what_the_sampler_saw[more-than-the-largest-peak] | "held_least_bytes": took["largest_peak_bytes"] | E       assert (1400, 900, 1...4, [2.0, 6.0]) == (1400, 1400, 110, 4, [2, 6])
+91 bench/compare_layouts.py caught | test_compare_layouts.py::test_a_sample_tells_what_the_sampler_saw[more-than-the-largest-peak] | for place in (0, 0)) | E       assert (1400, 1400, ...4, [2.0, 6.0]) == (1400, 1400, 110, 4, [2, 6])
+92 bench/compare_layouts.py caught | test_compare_layouts.py::test_a_sample_tells_what_the_sampler_saw[less-than-the-largest-peak] | seen = sweeps | E       assert (300, 900, 40, 3, [2.0, 3.0]) == (300, 900, 40, 2, [3, 3])
+93 bench/compare_layouts.py caught | test_compare_layouts.py::test_a_sample_tells_what_the_sampler_saw[more-than-the-largest-peak] | [max(apart), max(apart)] | E       assert (1400, 1400, ...4, [6.0, 6.0]) == (1400, 1400, 110, 4, [2, 6])
+94 bench/compare_layouts.py caught | test_compare_layouts.py::test_one_process_holds_less_only_under_the_lower_bound_and_more_only_over_the_upper[under-a-control-that-is-off-and-more-than-the-lower-bound] | if least["change"]["high"] < least["control"]["low"]: | E       AssertionError: assert 'less' == 'not decided ... measurements'
+95 bench/compare_layouts.py caught | test_compare_layouts.py::test_one_process_holds_less_only_under_the_lower_bound_and_more_only_over_the_upper[under-the-upper-bound-alone] | if least["change"]["high"] < 1: | E       AssertionError: assert 'less' == 'not decided ... measurements'
+96 bench/compare_layouts.py caught | test_compare_layouts.py::test_one_process_holds_less_only_under_the_lower_bound_and_more_only_over_the_upper[over-a-control-that-is-off-and-less-than-the-upper-bound] | if most["change"]["low"] > most["control"]["high"]: | E       AssertionError: assert 'more' == 'not decided ... measurements'
+97 bench/compare_layouts.py caught | test_compare_layouts.py::test_one_process_holds_less_only_under_the_lower_bound_and_more_only_over_the_upper[over-the-lower-bound-alone] | if most["change"]["low"] > 1: | E       AssertionError: assert 'more' == 'not decided ... measurements'
+98 bench/compare_layouts.py caught | test_compare_layouts.py::test_one_process_holds_less_only_under_the_lower_bound_and_more_only_over_the_upper[under-the-upper-bound-alone] | most, least = figures["held_least_bytes"], figures["alive_bytes"] | E       AssertionError: assert 'less' == 'not decided ... measurements'
+99 bench/compare_layouts.py caught | test_compare_layouts.py::test_one_process_holds_less_only_under_the_lower_bound_and_more_only_over_the_upper[too-few-pairs] | < 19: | E       AssertionError: assert 'less' == 'too few pairs'
+100 bench/compare_layouts.py caught | test_compare_layouts.py::test_memory_is_told_between_what_was_seen_and_what_can_have_been | judged=JUDGED | E       AssertionError: assert ['wall_s'] == []
+101 bench/compare_layouts.py caught | test_compare_layouts.py::test_memory_is_told_between_what_was_seen_and_what_can_have_been | measures=MEASURES + SAMPLED[:1] if memory else MEASURES | E       AssertionError: assert {'alive_bytes..._least_bytes'} <= dict_keys(['w...least_bytes'])
+102 bench/compare_layouts.py caught | test_compare_layouts.py::test_memory_is_told_between_what_was_seen_and_what_can_have_been | "memory": False, "threads" | E       assert (False is True)
+103 bench/compare_layouts.py caught | test_compare_layouts.py::test_memory_is_told_between_what_was_seen_and_what_can_have_been |     if "memory_verdict" not in result: | E       assert '\n  memory held at once: too few pairs\n' in 'started: 2026-12-29T18:40:29+00:00\npython: 3.13.13 (main, May 10 20
+104 bench/compare_layouts.py caught | test_compare_layouts.py::test_the_command_line_reports_every_deck_with_its_control_and_curve | JUDGED = ("wall_s", "peak_bytes") | E           AssertionError: assert {'wall_s': 't...s': None, ...} == {'wall_s': 't...s': None, ...}
+105 bench/compare_layouts.py caught | test_compare_layouts.py::test_a_curve_beside_the_sampler_is_refused | then = parser | E       Failed: DID NOT RAISE SystemExit
+106 bench/held_memory.py caught | test_compare_layouts.py::test_what_was_held_at_once_is_what_two_sweeps_in_a_row_saw[the-less-of-both-readings] | held for | E       assert (600, 50) == (500, 30)
+107 bench/held_memory.py caught | test_compare_layouts.py::test_what_was_held_at_once_is_what_two_sweeps_in_a_row_saw[one-ended-before-the-other] | after.get(pid, held)) for pid, held in before.items()) | E       assert (500, 1) == (200, 1)
+108 bench/held_memory.py caught | test_compare_layouts.py::test_what_was_held_at_once_is_what_two_sweeps_in_a_row_saw[the-highest-moment] |     return min((sum( | E       assert (1, 1) == (5, 8)
+109 bench/held_memory.py caught | test_compare_layouts.py::test_what_was_held_at_once_is_what_two_sweeps_in_a_row_saw[the-highest-moment] | pid: read[0] for | E       assert (5, 5) == (5, 8)
+110 bench/held_memory.py caught | test_compare_layouts.py::test_the_sampler_reads_what_ps_reads_of_the_binary_s_processes_alone | : | E       assert {100, 105, 11...0, 99563, ...} == {99560, 99563}
+111 bench/held_memory.py caught | test_compare_layouts.py::test_the_sampler_reads_what_ps_reads_of_the_binary_s_processes_alone | 2 + 7, 2 + 6 | E       assert 164725504 >= 165937152
+112 bench/held_memory.py caught | test_compare_layouts.py::test_the_sampler_reads_what_ps_reads_of_the_binary_s_processes_alone | RESIDENT, FOOTPRINT = 4, 2 + 35, 2 + 5 | E       assert 0 >= 165953536
+113 bench/held_memory.py caught | test_compare_layouts.py::test_the_sampler_reads_what_ps_reads_of_the_binary_s_processes_alone | str(binary) + "s"] | E       assert set() == {3382, 3385}
+caught 113 of 113 ; distinct edits 104 ; anchors gone []
+exit 0
+Tue Dec 29 18:40:44 UTC 2026
+load averages: 42.31 38.89 33.46
