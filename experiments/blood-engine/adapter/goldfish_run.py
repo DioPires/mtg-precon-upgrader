@@ -81,7 +81,7 @@ STAGES = {
 RULES = "rules-1"
 STEPS = {
     # Step 3: who a payment is for, the order of lands, the tie by life; games dealt from after their mulligan.
-    RULES: run.Stage("PENDING", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
+    RULES: run.Stage("1a6caa6b", run.EXPERIMENT / "goldfish", ("--lto", "thin"),
                      run.EXPERIMENT / "goldfish" / "build" / "rules-1" / "goldfish",
                      "750d6b506f6ac950cf573d1a1bbf3bcd74157026"),
 }

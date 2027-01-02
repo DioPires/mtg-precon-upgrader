@@ -798,7 +798,7 @@ Stage 2 ports a second simulator, the goldfish: `simulate_goldfish_game` in `scr
 
 | Label | Source | Flags | sha1 | What it is |
 |---|---|---|---|---|
-| `rules-1` | `goldfish/` at the commit of step 3, `PENDING` in the table until the commit after it names it | `--lto thin` | `750d6b50` | Step 3: who a payment is for, the order of lands, the find that costs no life; games from after their mulligans |
+| `rules-1` | `goldfish/` at `1a6caa6b`, the commit of step 3 | `--lto thin` | `750d6b50` | Step 3: who a payment is for, the order of lands, the find that costs no life; games from after their mulligans |
 
 Build it from the working tree, from the repository root; the recipe for an older label is the record's (Its binaries, below), with the commit of the entry:
 
